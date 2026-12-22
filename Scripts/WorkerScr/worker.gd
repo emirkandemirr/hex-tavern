@@ -18,6 +18,7 @@ var home_base = null   # Ev (Taverna)
 # -- HAFIZA VE GÖRSEL --
 var tasinan_kaynak_turu = ""
 var tasinan_miktar = 0
+var bekleyen_kaynak = null   # eli doluyken verilen emir: önce teslim, sonra buraya
 @onready var carried_item_sprite = $CarriedItem
 
 const JOB_TEXTURES = {
@@ -83,7 +84,9 @@ func move_and_check_arrival(target, delta, destination_type):
 
 # Varış Mantığı
 func on_arrival(place):
-	if place == "target":
+	if place == "target" and tasinan_miktar > 0:
+		current_state = State.RETURNING   # eli dolu yürütüldü: yükü kaybetmeden eve
+	elif place == "target":
 		# Kaynağa vardık
 		if is_instance_valid(target_tree):
 			# Kaynağın türünü öğren
@@ -128,7 +131,10 @@ func on_arrival(place):
 		tasinan_miktar = 0
 		
 		# Döngü: Mesleğim varsa tekrar işe dön
-		if assigned_job != "none":
+		if is_instance_valid(bekleyen_kaynak):
+			go_harvest(bekleyen_kaynak)
+			bekleyen_kaynak = null
+		elif assigned_job != "none":
 			find_and_go_to_resource()
 		else:
 			current_state = State.IDLE
@@ -159,6 +165,10 @@ func find_and_go_to_resource():
 
 # -- EMİRLER --
 func go_harvest(resource_node):
+	if tasinan_miktar > 0:
+		bekleyen_kaynak = resource_node
+		current_state = State.RETURNING
+		return
 	target_tree = resource_node
 	# Görsel ayar: Kaynağın biraz altına (+40) git ki önünde dur
 	target_position = resource_node.global_position + Vector2(0, 50) 
@@ -167,6 +177,7 @@ func go_harvest(resource_node):
 func move_to(pos: Vector2):
 	target_position = pos
 	target_tree = null
+	bekleyen_kaynak = null
 	current_state = State.MOVING
 
 # Teslimatta yukari suzulup kaybolan yazi

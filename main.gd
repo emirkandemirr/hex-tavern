@@ -224,7 +224,7 @@ func _unhandled_input(event):
 				if is_tile_free(current_ghost.position):
 					place_building()
 				else:
-					print("Yer dolu!")
+					play_sfx("error")
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				cancel_building()
 		return
@@ -540,6 +540,11 @@ func start_placing_building(building_scene):
 	world_map.add_child(current_ghost)
 
 func place_building():
+	# Hayalet açıkken para başka yere harcanmış olabilir: kaynak eksiye düşmesin
+	if not GameManager.can_afford(BUILDINGS[placing_id]["cost"]):
+		play_sfx("error")
+		cancel_building()
+		return
 	GameManager.spend(BUILDINGS[placing_id]["cost"])
 	apply_building_effect(placing_id)
 	var placing_id_saved = placing_id
@@ -890,6 +895,8 @@ func setup_autosave():
 	add_child(t)
 
 func save_now():
+	if not is_inside_tree():
+		return  # ertelenmiş kayıt, sahne değiştikten sonra çalıştı
 	var jobs = []
 	for child in world_map.get_children():
 		if "assigned_job" in child and child.assigned_job != "none":
