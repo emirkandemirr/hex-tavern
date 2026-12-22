@@ -10,11 +10,26 @@ const PPU := 131.0 / 1.7320508                 # 2D piksel / 3D birim
 const SIN_E := 110.0 / (2.0 * PPU)             # hex 131x110 px -> kamera yükselişi ~46.65 derece
 const HEX_FIT := Vector3(1.0 / 0.985, 1.0, 1.0 / 0.985)   # kit hex yarıçapı 0.985 -> projedeki 1.0
 
+const CharView = preload("res://Scripts/View3D/char_view.gd")
+
 const BUILDING_MODELS := {
 	"res://Scenes/Buildings/tavern.tscn": "building_tavern",
 	"res://Scenes/Buildings/Windmill.tscn": "building_mill",
+	"res://Scenes/Buildings/Blacksmith.tscn": "building_blacksmith",
+	"res://Scenes/Buildings/Lumbermill.tscn": "building_lumbermill",
+	"res://Scenes/Buildings/dice_tower.tscn": "building_dice_tower",
 }
-# Modeli henüz üretilmemiş yapılar: eski resim, ayakta duran düzlem olarak (taban çizgisi px)
+# Taverna görünümleri: seviye 0-1 / 2-3 / 4-6
+const TAVERN_TIERS := ["building_tavern", "building_tavern_l2", "building_tavern_l3"]
+# Toprak hex'ler: TileSet kaynak numarası -> model
+const DIRT_MODELS := {0: "tile_dirt_a", 8: "tile_dirt_b", 9: "tile_dirt_c", 10: "tile_dirt_d"}
+const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "stone": "char_miner"}
+const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
+const GROW_TIME := 0.6        # taverna büyüme animasyonu
+const DICE_TIME := 0.5        # zar kulesi tepkisi
+const SPIN_SPEED := 0.9
+
+# Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)
 const OLD_SPRITES := {
 	"res://Scenes/Buildings/dice_tower.tscn": 34.0,
 	"res://Scenes/Buildings/Blacksmith.tscn": 74.0,
@@ -34,10 +49,14 @@ var mat_palette: StandardMaterial3D
 var mat_glow: StandardMaterial3D
 var mat_fog: StandardMaterial3D
 var meshes := {}          # model adı -> Mesh
-var grounds := {}         # "grass"/"dirt"/"fog" -> MultiMeshInstance3D
+var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
+var grounds := {}         # "grass"/"fog"/toprak kaynak no -> MultiMeshInstance3D
 var views := {}           # 2D düğüm -> {root, kind, ...}
-var flat_sprites := {}    # Sprite2D -> Sprite3D (işçi, yük, müşteri)
+var flat_sprites := {}    # Sprite2D -> Sprite3D (modeli olmayan işçi, yük, müşteri)
+var chars := {}           # 2D düğüm (işçi ya da müşteri resmi) -> CharView
 var ground_dirty := true
+var dt := 0.0
+var clock := 0.0          # görünüm saati (sn)
 var cos_e := sqrt(1.0 - SIN_E * SIN_E)
 
 func setup(p_main: Node):
@@ -51,12 +70,23 @@ func _ready():
 	process_priority = 100   # 2D hareketlerden sonra eşitle
 	setup_materials()
 	setup_environment()
-	for k in ["grass", "dirt", "fog"]:
+	# karakterler oyun sırasında belirir: ilk belirişte takılmasın diye önceden yükle
+	for n in WORKER_MODELS.values() + ["char_guest_a", "char_guest_b", "char_guest_c"] + TAVERN_TIERS:
+		has_model(n)
+	var dirt_fallback: Mesh = null
+	for k in ["grass", "fog"] + DIRT_MODELS.keys():
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = MultiMesh.new()
 		mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		mi.multimesh.mesh = make_dirt_mesh() if k == "dirt" else model_mesh("tile_grass")
-		if k == "fog":
+		if not DIRT_MODELS.has(k):
+			mi.multimesh.mesh = model_mesh("tile_grass")
+		elif has_model(DIRT_MODELS[k]):
+			mi.multimesh.mesh = model_mesh(DIRT_MODELS[k])
+		else:
+			if dirt_fallback == null:
+				dirt_fallback = make_dirt_mesh()
+			mi.multimesh.mesh = dirt_fallback
+		if k is String and k == "fog":
 			mi.material_override = mat_fog
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
@@ -66,6 +96,7 @@ func _ready():
 	fog_layer.self_modulate.a = 0.0
 	tile_map.changed.connect(func(): ground_dirty = true)
 	fog_layer.changed.connect(func(): ground_dirty = true)
+	GameManager.zar_atildi.connect(_on_dice)
 	sync()
 
 # ---------- koordinat ----------
@@ -140,8 +171,15 @@ func setup_environment():
 	add_child(tavern_light)
 
 # ---------- modeller ----------
+func has_model(n: String) -> bool:
+	if not scenes.has(n):
+		var path := KIT + n + ".glb"
+		scenes[n] = load(path) if ResourceLoader.exists(path) else null
+	return scenes[n] != null
+
 func model_scene(n: String) -> Node3D:
-	var inst: Node3D = load(KIT + n + ".glb").instantiate()
+	has_model(n)
+	var inst: Node3D = scenes[n].instantiate()
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var m = mi.mesh.surface_get_material(s)
@@ -151,7 +189,8 @@ func model_scene(n: String) -> Node3D:
 
 func model_mesh(n: String) -> Mesh:
 	if not meshes.has(n):
-		var inst: Node3D = load(KIT + n + ".glb").instantiate()
+		has_model(n)
+		var inst: Node3D = scenes[n].instantiate()
 		var mi: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0]
 		var m: Mesh = mi.mesh.duplicate()
 		for s in m.get_surface_count():
@@ -160,7 +199,38 @@ func model_mesh(n: String) -> Mesh:
 		inst.free()
 	return meshes[n]
 
-# GEÇİCİ toprak hex'i: tile_dirt 3. aşamada üretilecek. Renkler kit paletinden.
+# Düğüm ağaçta olmasa da çalışsın diye global_transform yerine üst zinciri çarpılır
+func local_xform(n: Node3D, root: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var p: Node = n
+	while p != null and p != root:
+		if p is Node3D:
+			t = p.transform * t
+		p = p.get_parent()
+	return t
+
+# Modelin en tepesi (bacanın ağzı): en üstteki köşelerin ortası
+func model_top(root: Node3D) -> Vector3:
+	var pts := PackedVector3Array()
+	var top := -INF
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var t := local_xform(mi, root)
+		for v in mi.mesh.get_faces():
+			pts.append(t * v)
+			top = maxf(top, pts[-1].y)
+	var sum := Vector3.ZERO
+	var count := 0
+	for v in pts:
+		if v.y > top - 0.02:
+			sum += v
+			count += 1
+	return sum / maxf(count, 1.0)
+
+# 3D noktanın, zemindeki kökene göre ekrandaki 2D karşılığı (px)
+func to2(v: Vector3) -> Vector2:
+	return Vector2(v.x, v.z * SIN_E - v.y * cos_e) * PPU
+
+# Yedek toprak hex'i: tile_dirt_* dosyaları yoksa kullanılır. Renkler kit paletinden.
 func make_dirt_mesh() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -206,7 +276,9 @@ func make_dirt_mesh() -> Mesh:
 	return st.commit()
 
 # ---------- eşitleme ----------
-func _process(_delta):
+func _process(delta):
+	dt = delta
+	clock += delta
 	sync()
 
 func sync():
@@ -225,7 +297,7 @@ func sync_camera():
 func kind_of(n: Node) -> String:
 	if "resource_type" in n and n.is_in_group("resources"):
 		return n.resource_type
-	if BUILDING_MODELS.has(n.scene_file_path):
+	if BUILDING_MODELS.has(n.scene_file_path) and has_model(BUILDING_MODELS[n.scene_file_path]):
 		return BUILDING_MODELS[n.scene_file_path]
 	if OLD_SPRITES.has(n.scene_file_path):
 		return "old"
@@ -234,36 +306,137 @@ func kind_of(n: Node) -> String:
 	return ""
 
 func sync_nodes():
-	for n in views.keys():
-		if not is_instance_valid(n) or n.is_queued_for_deletion():
-			views[n]["root"].queue_free()
-			views.erase(n)
-			ground_dirty = true
-	for n in flat_sprites.keys():
-		if not is_instance_valid(n) or n.is_queued_for_deletion():
-			flat_sprites[n].queue_free()
-			flat_sprites.erase(n)
-	for n in world_map.get_children():
+	for i in world_map.get_child_count():
+		var n := world_map.get_child(i)
+		if views.has(n):
+			update_view(n, views[n])
+			if views[n]["kind"] == "building_tavern":
+				sync_guests(n)
+			continue
 		var k := kind_of(n)
-		if k == "":
-			continue
 		if k == "worker":
-			sync_flat(n.get_node("Sprite2D"), 26.0, n)
-			sync_flat(n.get_node("CarriedItem"), 9.0, n)
-			continue
-		if not views.has(n):
+			sync_worker(n)
+		elif k != "":
 			views[n] = make_view(n, k)
+			n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
 			ground_dirty = true
-		update_view(n, views[n])
-		if k == "building_tavern":
-			for c in n.get_children():
-				if c is Sprite2D and c.texture != null and c.texture.resource_path.contains("guest_"):
-					sync_flat(c, 18.0, n)
+			update_view(n, views[n])
+
+# 2D düğüm silinince 3D karşılığı da gider
+func _forget(n: Node):
+	if views.has(n):
+		views[n]["root"].queue_free()
+		views.erase(n)
+		ground_dirty = true
+	for d in [chars, flat_sprites]:
+		if d.has(n):
+			d[n].queue_free()
+			d.erase(n)
+
+# ---------- karakterler ----------
+func make_char(n: Node, model: String) -> CharView:
+	var c := CharView.new()
+	c.setup(model_scene(model))
+	add_child(c)
+	chars[n] = c
+	n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
+	return c
+
+func sync_worker(n: Node2D):
+	var sp: Sprite2D = n.get_node("Sprite2D")
+	var item: Sprite2D = n.get_node("CarriedItem")
+	var c: CharView = chars.get(n)
+	if c == null:
+		# mesleksiz işçi 2D'de olduğu gibi oduncu görünür
+		var model: String = WORKER_MODELS.get(n.assigned_job, WORKER_MODELS["wood"])
+		if not has_model(model):
+			sync_flat(sp, 26.0, n)
+			sync_flat(item, 9.0, n)
+			return
+		c = make_char(n, model)
+		sp.self_modulate.a = 0.0      # visible oyun kodunca kullanılıyor, ona dokunma
+	# yük: gerçekten taşınan tür, bilinmiyorsa mesleğin türü
+	var kind := ""
+	if item.visible:
+		kind = n.tasinan_kaynak_turu if n.tasinan_kaynak_turu != "" else n.assigned_job
+		if not c.has_carry(kind) and has_model("prop_carry_" + kind):
+			c.add_carry(kind, model_scene("prop_carry_" + kind))
+	c.show_carry(kind)
+	if kind == "" or c.has_carry(kind):
+		item.self_modulate.a = 0.0
+		if flat_sprites.has(item):
+			flat_sprites[item].visible = false
+	else:
+		sync_flat(item, 9.0, n)
+	# hasat 2D'de tek karede olup biter: vuruşu varmadan hemen önce başlat, varışta insin
+	if n.current_state == n.State.MOVING and is_instance_valid(n.target_tree) \
+			and n.global_position.distance_to(n.target_position) < n.speed * STRIKE_LEAD:
+		c.strike()
+	c.tick(to3(sp.global_position + Vector2(0.0, 26.0)), dt, 1.0 if n.visible and sp.visible else 0.0)
+
+func sync_guests(tavern: Node2D):
+	for i in tavern.get_child_count():
+		var s := tavern.get_child(i) as Sprite2D
+		if s == null or s.texture == null:
+			continue
+		var c: CharView = chars.get(s)
+		if c == null:
+			if flat_sprites.has(s):
+				sync_flat(s, 18.0, tavern)
+				continue
+			var file := s.texture.resource_path.get_file()
+			if not file.begins_with("guest_"):
+				continue
+			var model := "char_" + file.get_basename()
+			if not has_model(model):
+				sync_flat(s, 18.0, tavern)
+				continue
+			c = make_char(s, model)
+			s.self_modulate.a = 0.0
+		# 2D'de saydamlaşarak kaybolur, burada küçülerek
+		c.tick(to3(s.global_position + Vector2(0.0, 18.0)), dt, s.modulate.a if s.visible else 0.0)
+
+# ---------- yapılar ----------
+func tavern_model() -> String:
+	var tier := 0 if GameManager.tavern_level <= 1 else (1 if GameManager.tavern_level <= 3 else 2)
+	while tier > 0 and not has_model(TAVERN_TIERS[tier]):
+		tier -= 1      # o seviyenin modeli yoksa bir alttakini göster
+	return TAVERN_TIERS[tier]
+
+func set_model(v: Dictionary, model: String):
+	var root: Node3D = v["root"]
+	if v.has("model_node"):
+		root.remove_child(v["model_node"])
+		v["model_node"].queue_free()
+	var m := model_scene(model)
+	root.add_child(m)
+	v["model"] = model
+	v["model_node"] = m
+	v["meshes"] = root.find_children("*", "MeshInstance3D", true, false)
+	var spins := []
+	for p in m.find_children("*", "Node3D", true, false):
+		var pn := String(p.name)
+		if pn.begins_with("spin_x_"):
+			spins.append([p, Vector3.RIGHT, p.basis])
+		elif pn.begins_with("spin_z_") or pn == "mill_sails":
+			spins.append([p, Vector3.BACK, p.basis])
+	v["spins"] = spins
+
+func _on_dice(_n):
+	for n in views:
+		if views[n]["kind"] == "building_dice_tower":
+			views[n]["dice"] = 0.0
+
+# Demircinin 2D dumanını modelin bacasına taşı
+func align_smoke(n: Node2D, m: Node3D):
+	for c in n.get_children():
+		if c is CPUParticles2D:
+			c.position = n.get_node("Sprite2D").position + to2(model_top(m))
 
 func make_view(n: Node2D, k: String) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
-	var v := {"root": root, "kind": k, "ghost": false, "sails": null}
+	var v := {"root": root, "kind": k, "ghost": false, "spins": [], "meshes": []}
 	var sp: Sprite2D = n.get_node("Sprite2D")
 	match k:
 		"wood":
@@ -293,14 +466,17 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 			if n.has_node("Ground"):
 				n.get_node("Ground").visible = false
 		_:
-			root.add_child(model_scene(k))
-			v["sails"] = root.find_child("mill_sails", true, false)
+			set_model(v, tavern_model() if k == "building_tavern" else k)
+			if k == "building_blacksmith":
+				align_smoke(n, v["model_node"])
 			if n.has_node("Ground"):
 				n.get_node("Ground").visible = false
 			if "glows" in n:
 				for g in n.glows:
 					g.visible = false
 	sp.visible = false
+	if v["meshes"].is_empty():
+		v["meshes"] = root.find_children("*", "MeshInstance3D", true, false)
 	return v
 
 func update_view(n: Node2D, v: Dictionary):
@@ -312,7 +488,7 @@ func update_view(n: Node2D, v: Dictionary):
 		if main.current_ghost != n:
 			ground_dirty = true      # yerleşme animasyonu bitince zemin doğru hücreye otursun
 	if v["kind"].begins_with("building_"):
-		root.scale = Vector3(n.scale.x, n.scale.y, n.scale.x)
+		root.scale = Vector3(n.scale.x, n.scale.y, n.scale.x) * building_pulse(v)
 	if v["kind"] == "old":
 		place_flat(sp, v["flat"], v["base"], root.position)
 		v["flat"].modulate = sp.modulate * n.modulate * main.day_modulate.color
@@ -328,17 +504,41 @@ func update_view(n: Node2D, v: Dictionary):
 			root.scale = Vector3.ONE * k
 		else:
 			root.scale.y = k
-	if v["sails"] != null:
-		v["sails"].rotation.z = Time.get_ticks_msec() / 1000.0 * 0.9 + n.position.x
+	for s in v["spins"]:
+		s[0].basis = s[2] * Basis(s[1], fmod(clock * SPIN_SPEED + n.position.x, TAU))
 	# yerleştirme hayaleti: yarı saydam, yeşil/kırmızı
 	var ghost: bool = main.current_ghost == n
 	if ghost or v["ghost"]:
 		if v["ghost"] != ghost:
 			ground_dirty = true
 		v["ghost"] = ghost
-		for mi in root.find_children("*", "MeshInstance3D", true, false):
+		for mi in v["meshes"]:
 			mi.transparency = 0.35 if ghost else 0.0
 			mi.material_overlay = ghost_overlay(n.modulate) if ghost else null
+
+# Yapının anlık esnemesi: taverna yükselince büyüme, zar atılınca ezilip sıçrama
+func building_pulse(v: Dictionary) -> Vector3:
+	var k := Vector3.ONE
+	if v["kind"] == "building_tavern":
+		var want := tavern_model()
+		if want != v["model"]:
+			set_model(v, want)
+			v["grow"] = 0.0
+		if v.has("grow"):
+			v["grow"] += dt / GROW_TIME
+			if v["grow"] >= 1.0:
+				v.erase("grow")
+			else:
+				var t: float = v["grow"] - 1.0
+				k *= 0.7 + 0.3 * (1.0 + 2.7 * t * t * t + 1.7 * t * t)    # hafif taşıp oturur
+	if v.has("dice"):
+		v["dice"] += dt / DICE_TIME
+		if v["dice"] >= 1.0:
+			v.erase("dice")
+		else:
+			var y: float = -sin(v["dice"] * TAU * 1.5) * (1.0 - v["dice"]) * 0.2
+			k *= Vector3(1.0 - y * 0.6, 1.0 + y, 1.0 - y * 0.6)
+	return k
 
 var _overlay: StandardMaterial3D
 func ghost_overlay(c: Color) -> Material:
@@ -374,6 +574,7 @@ func sync_flat(sp: Sprite2D, base_px: float, owner2d: Node2D):
 		var s := new_flat(sp)
 		add_child(s)
 		flat_sprites[sp] = s
+		sp.tree_exiting.connect(_forget.bind(sp), CONNECT_ONE_SHOT)
 		sp.self_modulate.a = 0.0     # visible oyun kodunca kullanılıyor, ona dokunma
 	var s3: Sprite3D = flat_sprites[sp]
 	s3.visible = sp.visible and owner2d.visible
@@ -395,11 +596,17 @@ func rebuild_ground():
 			full_hex[c] = true
 		else:
 			grass[c] = true
-	var lists := {"grass": [], "dirt": [], "fog": []}
+	var lists := {}
+	for k in grounds:
+		lists[k] = []
 	for c in tile_map.get_used_cells():
 		if full_hex.has(c):
 			continue
-		lists["grass" if grass.has(c) or tile_map.get_cell_source_id(c) == 1 else "dirt"].append(c)
+		var src := tile_map.get_cell_source_id(c)
+		if grass.has(c) or src == 1:
+			lists["grass"].append(c)
+		else:
+			lists[src if DIRT_MODELS.has(src) else 0].append(c)
 	lists["fog"] = fog_layer.get_used_cells()
 	for k in lists:
 		var mm: MultiMesh = grounds[k].multimesh

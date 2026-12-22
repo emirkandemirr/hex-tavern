@@ -2,7 +2,7 @@
 import fs from "fs"; import path from "path";
 const dirs = process.argv.slice(2).length ? process.argv.slice(2) : ["Assets/Models"];
 const budget = n => n.startsWith("tile_") ? 1500 : n.startsWith("building_") ? 3500 : n.startsWith("char_") ? 800 : 500;
-const KNOWN = ["tile_wheat"];   // bilinen borç: düzelince listeden çıkar
+const KNOWN = [];   // bilinen borç: düzelince listeden çıkar
 let bad = 0, count = 0;
 for (const d of dirs) for (const f of fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith(".glb")) : []) {
   count++; const n = f.slice(0, -4), b = fs.readFileSync(path.join(d, f)), err = [];

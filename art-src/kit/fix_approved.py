@@ -4,7 +4,7 @@ import bpy, bmesh, os
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC, OUT = os.path.join(ROOT, "hextavern_test_set"), os.path.join(ROOT, "Assets", "Models")
 for f in sorted(os.listdir(SRC)):
-    if not f.endswith(".glb"): continue
+    if not f.endswith(".glb") or f in ("tile_wheat.glb", "building_tavern.glb"): continue  # bu ikisi stüdyoda yenilendi
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, f))
     for o in [o for o in bpy.data.objects if o.type == "MESH"]:
         bm = bmesh.new(); bm.from_mesh(o.data)
