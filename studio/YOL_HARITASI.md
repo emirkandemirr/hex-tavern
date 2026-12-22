@@ -25,3 +25,9 @@ Usage bittiği için iş başlatılmadı. Devam edince buradan başla.
 
 ## Hâlâ cevapsız
 Duraklat/2x düğmesi, boş yere yürüyen oduncu, Harabe.
+
+## Onay (kullanıcı, 22 Aralık 2026: "önerilerin bana uygun")
+Sıra 0.5 > 0.6 > 0.7 > 0.8; kaynaklar değirmen/kereste/demirciye; taverna içi geliştirilebilir (masa, ocak, oda); ordu tavernadan toplanır, bira moral verir. Tasarımlar yapılmadan önce gösterilecek. Duraklat/2x, oduncu ve Harabe bu onaya dahil sayılmadı.
+
+## Yön süzgeci (ekip liderinin önerisi)
+"Yol kenarındaki bir tavernanın etrafında şehir büyür." Yeni her sistem tavernadan beslenmeli ve tavernaya geri dönmeli; dönmüyorsa eklenmez.
