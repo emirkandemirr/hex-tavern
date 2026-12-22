@@ -37,3 +37,10 @@ Sıra 0.5 > 0.6 > 0.7 > 0.8; kaynaklar değirmen/kereste/demirciye; taverna içi
 - Bot 12 işçide duruyor ve haftada 4,5-7 bin kazanıyor; gerçek oyuncu iki katından fazlasını kazandı. Ekonomi.md'deki "40 işçi geliri artırmaz" sonucu bu oyunda tutmadı.
 - Muhtemel sebep: işçi bedeli hep 50 altın, sınır yok. 0.5'te ilk ele alınacak denge sorunu; %25'i aşan değişiklik kullanıcıya sorulur.
 - Bota "çok işçi alan oyuncu" profili eklenmeli.
+
+## 0.5 iş sırası ("devam" gelince buradan)
+1. kod-sistem: bota "çok işçi alan" profil (sınırsız işçi, 34+ bölge). Önce bugünkü oyunda koş: kullanıcının ~15 bin/hafta sonucuna yaklaşmıyorsa bot düzelmeden denge kararı verme.
+2. kod-sistem: artan işçi bedeli (ONAYLI). 2-3 eğriyi üç profille ölç. İlk 5 işçi ucuz kalsın, "5 işçi çalıştır" hedefi zorlaşmasın. Bedel toplam işçi sayısından hesaplansın, eski kayıtlar açılsın, düğmede güncel bedel yazsın.
+3. kod-sistem + seviye-harita: değirmen, kereste, demirci başta hazır; kaynak kendi yapısına. Bonus ve yapı hedefleri buna göre ayarlansın.
+4. Misafir sıklığı: 2-3 ayarı ölç, uygulamadan kullanıcıya göster.
+5. tasarim-deneyim: hedefler bitince gelen yeni görevlerin taslağı, uygulamadan kullanıcıya göster.

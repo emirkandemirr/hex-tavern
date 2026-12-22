@@ -18,3 +18,4 @@
 | 2026-12-22 | Arayüz baştan tasarlanacak: tavernanın eşyaları (`tasarim/arayuz_yonu.md`) | kullanıcı isteği, yön ekip lideri |
 | 2026-12-22 | Yazı tipi Alegreya (OFL, Google Fonts), `Assets/Fonts/` | kullanıcı |
 | 2026-12-22 | Büyüme yönü: kaynak kendi yapısına, daha çok görev, şehir, ordu ve komşu köyler, taverna içi (`YOL_HARITASI.md`) | kullanıcı; ayrıntılar onay bekliyor |
+| 2026-12-22 | İşçi bedeli her alımda artacak (0.5). Mevcut işçiler kalır. Eğri botla seçilecek | kullanıcı |
