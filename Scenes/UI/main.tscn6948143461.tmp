@@ -1,0 +1,173 @@
+[gd_scene load_steps=14 format=3 uid="uid://8kkh3sucr1ub"]
+
+[ext_resource type="Script" uid="uid://bg7mmmb01scmm" path="res://main.gd" id="1_otj8o"]
+[ext_resource type="Texture2D" uid="uid://dh3ca20711uwm" path="res://Assets/Art/UI/icon_stone.png" id="2_smf5i"]
+[ext_resource type="Texture2D" uid="uid://bmpi6yspl5i2e" path="res://Assets/Art/UI/icon_wood.png" id="3_o0om2"]
+[ext_resource type="Texture2D" uid="uid://ci614da5jdc63" path="res://Assets/Art/UI/icon_wheat.png" id="4_tvx3w"]
+[ext_resource type="Texture2D" uid="uid://iq8cdbwjlkt1" path="res://Assets/Art/Icons/icon_money_token.png" id="5_cfy4c"]
+[ext_resource type="PackedScene" uid="uid://d1mkqufj16wjg" path="res://Scenes/Buildings/tavern.tscn" id="6_tvx3w"]
+[ext_resource type="PackedScene" uid="uid://s7jmqtgji6ea" path="res://Scenes/World/world_map.tscn" id="7_tvx3w"]
+[ext_resource type="Script" uid="uid://cfrasomyjmdi7" path="res://Scenes/Components/CameraControl.gd" id="8_4jq3l"]
+[ext_resource type="PackedScene" uid="uid://bsv8gw8lb1rj2" path="res://Resources/Items/tree.tscn" id="8_7dvw4"]
+[ext_resource type="PackedScene" uid="uid://1wv8epldodnt" path="res://Scripts/WorkerScr/worker.tscn" id="8_ayamy"]
+[ext_resource type="PackedScene" uid="uid://6mbd51hy5bhp" path="res://Resources/Items/StoneMine.tscn" id="9_7dvw4"]
+[ext_resource type="PackedScene" uid="uid://cmakdqvno7nwb" path="res://Resources/Items/WheatFarm.tscn" id="10_y7ngx"]
+[ext_resource type="Texture2D" uid="uid://bhjstu8s2ensu" path="res://Assets/Art/UI/bg.png" id="12_smf5i"]
+
+[node name="Main" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_otj8o")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="ResourcePanel" type="HBoxContainer" parent="CanvasLayer"]
+custom_minimum_size = Vector2(0, 70)
+offset_left = 324.0
+offset_top = 1.0
+offset_right = 1592.0
+offset_bottom = 187.0
+scale = Vector2(0.6618305, 0.66936886)
+theme_override_constants/separation = 180
+alignment = 1
+
+[node name="TextureRect" type="TextureRect" parent="CanvasLayer/ResourcePanel"]
+layout_mode = 2
+texture = ExtResource("2_smf5i")
+expand_mode = 2
+
+[node name="StoneLabel" type="Label" parent="CanvasLayer/ResourcePanel/TextureRect"]
+layout_mode = 0
+offset_left = 163.18376
+offset_top = 71.70934
+offset_right = 203.18376
+offset_bottom = 94.70934
+scale = Vector2(2.6922762, 2.6528394)
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextureRect2" type="TextureRect" parent="CanvasLayer/ResourcePanel"]
+layout_mode = 2
+texture = ExtResource("3_o0om2")
+expand_mode = 2
+
+[node name="WoodLabel" type="Label" parent="CanvasLayer/ResourcePanel/TextureRect2"]
+layout_mode = 0
+offset_left = 165.8582
+offset_top = 64.23962
+offset_right = 205.8582
+offset_bottom = 87.23962
+scale = Vector2(2.9616258, 3.1248062)
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextureRect3" type="TextureRect" parent="CanvasLayer/ResourcePanel"]
+layout_mode = 2
+texture = ExtResource("4_tvx3w")
+expand_mode = 2
+
+[node name="WheatLabel" type="Label" parent="CanvasLayer/ResourcePanel/TextureRect3"]
+layout_mode = 0
+offset_left = 151.91219
+offset_top = 74.69723
+offset_right = 191.91219
+offset_bottom = 97.69723
+scale = Vector2(3.2773108, 2.8203986)
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TextureRect4" type="TextureRect" parent="CanvasLayer/ResourcePanel"]
+layout_mode = 2
+texture = ExtResource("5_cfy4c")
+
+[node name="GoldLabel" type="Label" parent="CanvasLayer/ResourcePanel/TextureRect4"]
+layout_mode = 0
+offset_left = 169.6961
+offset_top = 76.19117
+offset_right = 209.6961
+offset_bottom = 99.19117
+scale = Vector2(3.207725, 2.9397695)
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BuildButton" type="Button" parent="CanvasLayer"]
+offset_left = 1731.0
+offset_top = 1035.0
+offset_right = 1892.0
+offset_bottom = 1066.0
+text = "Oduncu Al (50 Altın)"
+
+[node name="FarmerButton" type="Button" parent="CanvasLayer"]
+offset_left = 1731.0
+offset_top = 961.0
+offset_right = 1892.0
+offset_bottom = 992.0
+text = "Çiftçi Al (50 Altın)"
+
+[node name="MinerButton" type="Button" parent="CanvasLayer"]
+offset_left = 1729.0
+offset_top = 1000.0
+offset_right = 1895.0
+offset_bottom = 1031.0
+text = "Madenci Al (50 Altın)"
+
+[node name="WorldMap" parent="." instance=ExtResource("7_tvx3w")]
+y_sort_enabled = true
+position = Vector2(-53, 134)
+
+[node name="Tavern" parent="WorldMap" instance=ExtResource("6_tvx3w")]
+position = Vector2(762, 436)
+
+[node name="Worker2" parent="WorldMap" instance=ExtResource("8_ayamy")]
+position = Vector2(1229, 384)
+assigned_job = "stone"
+
+[node name="Worker3" parent="WorldMap" instance=ExtResource("8_ayamy")]
+position = Vector2(908, 124)
+assigned_job = "wheat"
+
+[node name="Worker" parent="WorldMap" instance=ExtResource("8_ayamy")]
+position = Vector2(1181, 626)
+assigned_job = "wood"
+
+[node name="Tree" parent="WorldMap" instance=ExtResource("8_7dvw4")]
+position = Vector2(429, 322)
+
+[node name="Tree2" parent="WorldMap" instance=ExtResource("8_7dvw4")]
+position = Vector2(626, 240)
+
+[node name="Tree3" parent="WorldMap" instance=ExtResource("8_7dvw4")]
+position = Vector2(496, 239)
+
+[node name="StoneMine" parent="WorldMap" instance=ExtResource("9_7dvw4")]
+position = Vector2(955, 348)
+
+[node name="WheatFarm" parent="WorldMap" instance=ExtResource("10_y7ngx")]
+position = Vector2(564, 521)
+
+[node name="WheatFarm2" parent="WorldMap" instance=ExtResource("10_y7ngx")]
+position = Vector2(762, 600)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(965, 542)
+zoom = Vector2(1.5, 1.5)
+script = ExtResource("8_4jq3l")
+
+[node name="BackgroundLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="TextureRect" type="TextureRect" parent="BackgroundLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("12_smf5i")
+expand_mode = 1
+
+[connection signal="pressed" from="CanvasLayer/BuildButton" to="." method="_on_build_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/FarmerButton" to="." method="_on_farmer_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/MinerButton" to="." method="_on_miner_button_pressed"]

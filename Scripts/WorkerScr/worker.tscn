@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://1wv8epldodnt"]
+
+[ext_resource type="Script" uid="uid://dgcjcuw4ydqd1" path="res://Scripts/WorkerScr/worker.gd" id="1_v4t7g"]
+[ext_resource type="Texture2D" uid="uid://b4t64muprccp3" path="res://Assets/Art/UI/lumberjack.png" id="2_isspl"]
+[ext_resource type="Texture2D" uid="uid://bmpi6yspl5i2e" path="res://Assets/Art/UI/icon_wood.png" id="3_isspl"]
+
+[node name="Worker" type="CharacterBody2D" unique_id=1470639420]
+script = ExtResource("1_v4t7g")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2007143322]
+position = Vector2(70, 65)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("2_isspl")
+
+[node name="CarriedItem" type="Sprite2D" parent="." unique_id=1003513838]
+visible = false
+position = Vector2(75.99999, 82)
+scale = Vector2(0.11804878, 0.11914893)
+texture = ExtResource("3_isspl")

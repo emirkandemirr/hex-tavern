@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://cmakdqvno7nwb"]
+
+[ext_resource type="Script" uid="uid://b6qjdkokl1x2g" path="res://Resources/Items/tree.gd" id="1_y204j"]
+[ext_resource type="Texture2D" path="res://Assets/Art/Hi/farmWheat.png" id="2_y204j"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
+radius = 78.33813
+
+[node name="WheatFarm" type="Node2D" unique_id=113137361 groups=["resources"]]
+scale = Vector2(1.09, 1.09)
+script = ExtResource("1_y204j")
+resource_type = "wheat"
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1246897770]
+position = Vector2(82, 90)
+scale = Vector2(0.4585, 0.4585)
+texture = ExtResource("2_y204j")
+
+[node name="Hitbox" type="Area2D" parent="." unique_id=2064302768]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=903674291]
+position = Vector2(79.13043, 93.91305)
+shape = SubResource("CircleShape2D_denup")

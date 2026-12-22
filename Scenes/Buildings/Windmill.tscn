@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scenes/Buildings/windmill.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Assets/Art/Hi/windmill/f00.png" id="1_tex"]
+
+[node name="Windmill" type="Node2D" groups=["buildings"]]
+script = ExtResource("1_script")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("1_tex")

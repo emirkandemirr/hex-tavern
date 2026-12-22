@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://bsv8gw8lb1rj2"]
+
+[ext_resource type="Script" uid="uid://b6qjdkokl1x2g" path="res://Resources/Items/tree.gd" id="1_denup"]
+[ext_resource type="Texture2D" path="res://Assets/Art/Hi/tree.png" id="1_ypv7g"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
+radius = 78.33813
+
+[node name="Tree" type="Node2D" unique_id=288698467 groups=["resources"]]
+scale = Vector2(1.15, 1.15)
+script = ExtResource("1_denup")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1148441546]
+position = Vector2(82, 90)
+scale = Vector2(0.435, 0.435)
+texture = ExtResource("1_ypv7g")
+
+[node name="Crown" type="Sprite2D" parent="Sprite2D"]
+visible = false
+
+[node name="Hitbox" type="Area2D" parent="." unique_id=1497837781]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox" unique_id=98323967]
+position = Vector2(79.13043, 93.91305)
+shape = SubResource("CircleShape2D_denup")
