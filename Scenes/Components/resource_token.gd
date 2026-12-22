@@ -23,12 +23,12 @@ func _draw():
 	draw_circle(Vector2(1.5, 3.0), 22.0, Color(0, 0, 0, 0.35))
 	draw_circle(Vector2.ZERO, 22.0, Color(0.36, 0.22, 0.10))
 	draw_circle(Vector2.ZERO, 19.5, Color(0.97, 0.91, 0.74))
-	var font = ThemeDB.fallback_font
+	var font = preload("res://Assets/Fonts/baslik.tres")
 	var txt = str(number)
-	var fs = 24
+	var fs = 27
 	var sz = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var col = Color(0.78, 0.10, 0.10) if hot else Color(0.22, 0.13, 0.06)
-	draw_string(font, Vector2(-sz.x / 2.0, 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(font, Vector2(-sz.x / 2.0, 7.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	# olasılık noktaları (Catan'daki gibi): 6 ve 8 en sık
 	var dots = 6 - abs(7 - number)
 	var x0 = -(dots - 1) * 2.4

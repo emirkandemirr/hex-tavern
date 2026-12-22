@@ -101,8 +101,7 @@ func setup_fog():
 	world_map.move_child(fog_layer, tile_map.get_index() + 1)
 	refresh_fog()
 	hint_label = Label.new()
-	hint_label.add_theme_font_size_override("font_size", 22)
-	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	UIStyle.label(hint_label, 21)
 	hint_label.add_theme_constant_override("outline_size", 8)
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_label.z_index = 10
@@ -193,8 +192,10 @@ var placing_id = ""
 var placed_buildings = []   # kayit icin: {id, x, y}
 var goal_label: Label
 var win_label: Label
+var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
+var sound_icon: TextureRect
 var build_buttons = {}
 var tavern_button: Button
 var token_button: Button
@@ -312,14 +313,14 @@ func update_hint():
 
 func hint_text(cell: Vector2i, res) -> String:
 	if current_ghost != null:
-		return "Sol tık: kur   •   Sağ tık veya Esc: vazgeç"
+		return "Sol tık: kur\nSağ tık veya Esc: vazgeç"
 	if GameManager.token_hand != 0:
 		return "Elindeki jeton [%d]: bir kaynağa tıkla" % GameManager.token_hand
 	if fog_layer.get_cell_source_id(cell) != -1:
 		var h = "Bölgeyi aç: %d altın" % unlock_cost()
 		var tr_ = cell_trace(cell)
 		if tr_ != "":
-			h += ("  •  Kesin: %s" if luck_protected() else "  •  İz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
+			h += ("\nKesin: %s" if luck_protected() else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
 	if res == null:
 		return ""
@@ -391,19 +392,12 @@ func _unhandled_input(event):
 
 # ---------------- ZAR JETONLARI ----------------
 func refresh_token_button():
-	var n = GameManager.token_hand
-	var ok = false
-	if n != 0:
-		set_text_if_changed(token_button, "Zar jetonu\nElinde: %d" % n)
+	var status = ""
+	if GameManager.token_hand != 0:
+		status = "Elinde: %d" % GameManager.token_hand
 	elif GameManager.tokens_bought >= GameManager.MAX_TOKENS:
-		set_text_if_changed(token_button, "Zar jetonu\n" + limit_text(GameManager.MAX_TOKENS))
-	else:
-		var c = GameManager.token_cost()
-		set_text_if_changed(token_button, "Zar jetonu\n%d altın" % c)
-		ok = GameManager.resources["gold"] >= c
-	if token_button.icon == null:
-		token_button.icon = menu_icon("dice_tower")
-	token_button.modulate = Color.WHITE if ok else Color(1, 0.45, 0.45)
+		status = limit_text(GameManager.MAX_TOKENS)
+	refresh_card(token_button, {"gold": GameManager.token_cost()}, status)
 
 func token_of(res: Node) -> Node2D:
 	return res.get_node_or_null("Token")
@@ -531,6 +525,8 @@ func is_tile_free(target_pos: Vector2) -> bool:
 	
 	return true # YER BOŞ
 
+const MENU_RISE = 210.0      # menünün ekrana çıktığı yol
+
 func toggle_build_menu():
 	var tween = create_tween()
 	is_menu_open = !is_menu_open
@@ -538,7 +534,7 @@ func toggle_build_menu():
 		menu_info.visible = is_menu_open
 	
 	if is_menu_open:
-		var target_pos = build_menu_start_pos + Vector2(0, -150) 
+		var target_pos = build_menu_start_pos + Vector2(0, -MENU_RISE)
 		tween.tween_property(build_menu, "position", target_pos, 0.3).set_trans(Tween.TRANS_CUBIC)
 	else:
 		tween.tween_property(build_menu, "position", build_menu_start_pos, 0.3).set_trans(Tween.TRANS_CUBIC)
@@ -566,34 +562,28 @@ func try_start_building(id: String):
 	else:
 		error(missing_text(BUILDINGS[id]["cost"]))
 
-# Altın bir satırda, öbür kaynaklar altında
-func cost_text(cost: Dictionary) -> String:
-	var parts = []
-	for k in cost:
-		if k != "gold":
-			parts.append("%d %s" % [cost[k], GameManager.RES_TR[k]])
-	return "%d altın\n%s" % [cost["gold"], "  ".join(parts)]
-
 func limit_text(n: int) -> String:
-	return "En çok %d · tamam" % n
+	return "En çok %d, tamam" % n
 
 # ---- yapı menüsü bilgi şeridi ----
 var menu_info: PanelContainer
 var menu_info_label: Label
+var menu_shelf: Panel
 var info_id = ""
 
 func setup_menu_info():
 	menu_info = PanelContainer.new()
-	UIStyle.panel(menu_info, 0.92)
+	menu_info.add_theme_stylebox_override("panel", StyleBoxEmpty.new())      # rafın ön tahtasına yazılı
 	menu_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_info.set_anchors_preset(Control.PRESET_CENTER)
-	menu_info.offset_left = -656
-	menu_info.offset_right = 720
-	menu_info.offset_top = 250
-	menu_info.offset_bottom = 304
+	menu_info.offset_left = -600
+	menu_info.offset_right = 666
+	menu_info.offset_top = 446
+	menu_info.offset_bottom = 480
 	menu_info.visible = false
 	menu_info_label = Label.new()
-	UIStyle.label(menu_info_label, 22)
+	UIStyle.label(menu_info_label, 19)
+	menu_info_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	menu_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_info.add_child(menu_info_label)
 	build_menu.add_child(menu_info)
@@ -621,7 +611,7 @@ func info_text(id: String) -> String:
 			var price = tav.beer_price + 3 * lv
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
 				return "Bira fiyatı %d altın, turda işlenen bira %d. Taverna en üst seviyede." % [price, tav.batch_size()]
-			return "Bira fiyatı %d → %d altın, turda işlenen bira %d → %d" % [price, price + 3, tav.batch_size(), tav.batch_size() + 1]
+			return "Bira fiyatı %d yerine %d altın, turda işlenen bira %d yerine %d" % [price, price + 3, tav.batch_size(), tav.batch_size() + 1]
 		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
 	return "Bir yapının üstüne gel, ne işe yaradığını gör."
 
@@ -639,6 +629,10 @@ func setup_build_buttons():
 	token_button = Button.new()
 	box.add_child(token_button)
 	token_button.pressed.connect(buy_token)
+	for id in build_buttons:
+		setup_card(build_buttons[id], BUILDINGS[id]["name"], id, [["gold"], ["wood", "stone"]])
+	setup_card(tavern_button, "Taverna", "tavern", [["gold"], ["wood", "stone"]])
+	setup_card(token_button, "Zar jetonu", "dice_tower", [["gold"]])
 	setup_menu_info()
 	refresh_build_buttons()
 
@@ -658,50 +652,62 @@ func upgrade_tavern():
 
 const KIT_UI = "res://Assets/Art/UI/kit/"
 
-func menu_icon(id: String) -> Texture2D:
-	return UIStyle.badge(load(KIT_UI + "icon_%s.png" % id), 76, 0.8)
+const CARD_PIC = 78
 
-func style_menu_button(b: Button):
-	if b.has_meta("styled"):
-		return  # her kaynak değişiminde yeniden stil kurmak ~10 ms kasma yapıyordu
-	b.set_meta("styled", true)
-	b.custom_minimum_size = Vector2(264, 98)
-	UIStyle.button(b, 18)
-	b.add_theme_constant_override("h_separation", 8)
+# Taverna portresi 3D'de görünen seviyeyi izler: building_tavern_l2 -> icon_tavern_l2 (dosya yoksa ilk portre)
+func tavern_portrait() -> String:
+	var view = get_node_or_null("View3D")
+	if view != null:
+		var id = view.tavern_model().trim_prefix("building_")
+		if ResourceLoader.exists(KIT_UI + "icon_%s.png" % id):
+			return id
+	return "tavern"
+
+# Yapı kartı: solda resim, sağda ad ve ikonlu bedel (ya da "tamam" yazısı)
+func setup_card(b: Button, title: String, icon_id: String, cost_rows: Array):
+	b.custom_minimum_size = Vector2(264, 108)
+	UIStyle.button(b, 19, "card", Vector4(102, 10, 8, 68))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text = title
+	var pic = UIStyle.icon(icon_id, CARD_PIC)
+	UIStyle.inside(b, pic, Rect2(17, 11, CARD_PIC, CARD_PIC))
+	var cost = UIStyle.Cost.new(cost_rows, 24, 18)
+	UIStyle.inside(b, cost, Rect2(102, 38, 150, 50))
+	var status = UIStyle.text("", 18, true)
+	UIStyle.inside(b, status, Rect2(102, 44, 150, 30))
+	b.set_meta("pic", pic)
+	b.set_meta("cost", cost)
+	b.set_meta("status", status)
 
-
-# Metin atamak (gölge/kontur yeniden şekillendirme) pahalı: yalnızca değişince yaz
-func set_text_if_changed(b: Button, t: String):
-	if b.get_meta("last_text", "") != t:
-		b.set_meta("last_text", t)
-		b.text = t
+# status boş değilse satın alınacak bir şey yoktur, bedel yerine o yazar
+func refresh_card(b: Button, cost: Dictionary, status: String):
+	var l: Label = b.get_meta("status")
+	if l.text != status:
+		l.text = status
+	b.get_meta("cost").visible = status == ""
+	if status == "":
+		b.get_meta("cost").show_cost(cost, GameManager.resources)
+	UIStyle.set_kind(b, "card", status != "" or not GameManager.can_afford(cost))
 
 func refresh_build_buttons():
-	for b in build_buttons.values():
-		style_menu_button(b)
-	if tavern_button:
-		style_menu_button(tavern_button)
-	if token_button:
-		style_menu_button(token_button)
-		refresh_token_button()
-	if tavern_button:
-		var maxed = GameManager.tavern_level >= GameManager.MAX_TAVERN_LEVEL
-		var c = GameManager.tavern_upgrade_cost()
-		set_text_if_changed(tavern_button, "Taverna sv.%d\n" % GameManager.tavern_level + (limit_text(GameManager.MAX_TAVERN_LEVEL) if maxed else cost_text(c)))
-		if tavern_button.icon == null:
-			tavern_button.icon = menu_icon("tavern")
-		tavern_button.modulate = Color.WHITE if (not maxed and GameManager.can_afford(c)) else Color(1, 0.45, 0.45)
+	if token_button == null:
+		return
+	refresh_token_button()
+	var maxed = GameManager.tavern_level >= GameManager.MAX_TAVERN_LEVEL
+	var title = "Taverna sv. %d" % GameManager.tavern_level
+	if tavern_button.text != title:
+		tavern_button.text = title
+	var portrait = tavern_portrait()
+	if tavern_button.get_meta("portrait", "tavern") != portrait:
+		tavern_button.set_meta("portrait", portrait)
+		tavern_button.get_meta("pic").texture = UIStyle.art(KIT_UI + "icon_%s.png" % portrait, CARD_PIC)
+	refresh_card(tavern_button, GameManager.tavern_upgrade_cost(), limit_text(GameManager.MAX_TAVERN_LEVEL) if maxed else "")
 	for id in build_buttons:
-		var b = build_buttons[id]
 		var maxn = GameManager.MAX_TOOL_LEVEL if id == "blacksmith" else GameManager.MAX_DELIVERY_BONUS
-		set_text_if_changed(b, BUILDINGS[id]["name"] + "\n" + (limit_text(maxn) if at_limit(id) else cost_text(BUILDINGS[id]["cost"])))
-		if b.icon == null:
-			b.icon = menu_icon(id)
-		var ok = (not at_limit(id)) and GameManager.can_afford(BUILDINGS[id]["cost"])
-		b.modulate = Color.WHITE if ok else Color(1, 0.45, 0.45)
-	for b in [build_button, farmer_button, miner_button]:
-		b.modulate = Color.WHITE if GameManager.resources["gold"] >= WORKER_COST else Color(1, 0.45, 0.45)
+		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(maxn) if at_limit(id) else "")
+	for b in worker_info:
+		worker_info[b]["cost"].show_cost({"gold": WORKER_COST}, GameManager.resources)
+		UIStyle.set_kind(b, "btn", GameManager.resources["gold"] < WORKER_COST)
 	set_menu_info(info_id)
 
 func apply_building_effect(id: String):
@@ -805,6 +811,7 @@ func _on_resource_changed(type, amount):
 		if stone_label: stone_label.text = str(amount)
 	elif type == "beer":
 		if beer_label: beer_label.text = str(amount)
+	fit_beam()
 
 func update_ui_all():
 	if gold_label: gold_label.text = str(GameManager.resources["gold"])
@@ -831,12 +838,9 @@ func update_worker_counts():
 	GameManager.check_goals()
 	update_goal_ui()
 
-	if build_button:
-		build_button.text = "Oduncu al · %d altın\nÇalışan: %d" % [WORKER_COST, wood_count]
-	if farmer_button:
-		farmer_button.text = "Çiftçi al · %d altın\nÇalışan: %d" % [WORKER_COST, wheat_count]
-	if miner_button:
-		miner_button.text = "Madenci al · %d altın\nÇalışan: %d" % [WORKER_COST, stone_count]
+	for d in [[build_button, wood_count], [farmer_button, wheat_count], [miner_button, stone_count]]:
+		if worker_info.has(d[0]):
+			worker_info[d[0]]["count"].text = "%d çalışıyor" % d[1]
 
 
 # ---------------- GÜN IŞIĞI DÖNGÜSÜ ----------------
@@ -911,71 +915,119 @@ func setup_grade():
 	layer.add_child(rect)
 
 # ---------------- UI TEMASI ----------------
+var beam: Panel              # kaynak kirişi
+var worker_info = {}         # işçi düğmesi -> {cost, count}
+const BEAM_ICON = 58.0
+
 func setup_ui_theme():
 	var layer = $CanvasLayer
-	var rp = Panel.new()
-	rp.position = Vector2(286, 8)
-	rp.size = Vector2(1184, 126)
-	rp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIStyle.panel(rp, 0.55)
-	layer.add_child(rp)
-	layer.move_child(rp, 0)
-	var defs = [[farmer_button, KIT_UI + "worker_wheat.png"], [miner_button, KIT_UI + "worker_stone.png"], [build_button, KIT_UI + "worker_wood.png"]]
+	setup_beam()
 	var y = 822
-	for d in defs:
+	for d in [[farmer_button, "Çiftçi al", "worker_wheat"], [miner_button, "Madenci al", "worker_stone"], [build_button, "Oduncu al", "worker_wood"]]:
 		var b: Button = d[0]
-		UIStyle.button(b, 20)
-		b.icon = UIStyle.badge(load(d[1]), 50, 0.78)
+		UIStyle.button(b, 20, "btn", Vector4(84, 8, 8, 40))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.size = Vector2(286, 76)
+		b.text = d[1]
 		b.position = Vector2(14, y)   # sağ kenar 300: yapı menüsü 304'te başlar
+		b.size = Vector2(286, 78)
 		y += 82
-		UIStyle.hover_pop(b, 1.04)
-	for tr in $CanvasLayer/ResourcePanel.get_children():
-		if tr is TextureRect and tr.texture != null:
-			tr.texture = UIStyle.badge(tr.texture, 192, 0.66, 0.22)
+		UIStyle.inside(b, UIStyle.Hex.new("hex_plate"), Rect2(18, 3, 58, 65))
+		UIStyle.inside(b, UIStyle.picture(UIStyle.art(KIT_UI + d[2] + ".png", 74), 74), Rect2(10, -9, 74, 74))
+		var cost = UIStyle.Cost.new([["gold"]], 28, 20)
+		UIStyle.inside(b, cost, Rect2(204, 9, 70, 30))
+		var count = UIStyle.text("", 18, true)
+		UIStyle.inside(b, count, Rect2(84, 36, 180, 26))
+		worker_info[b] = {"cost": cost, "count": count}
+	update_worker_counts()
 	var mp = Panel.new()
+	menu_shelf = mp
 	mp.set_anchors_preset(Control.PRESET_CENTER)
 	mp.offset_left = -656
-	mp.offset_right = 720
-	mp.offset_top = 312
-	mp.offset_bottom = 438
+	mp.offset_right = 722
+	mp.offset_top = 314
+	mp.offset_bottom = 492
 	mp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UIStyle.panel(mp, 0.9)
+	UIStyle.panel(mp, "shelf")
 	build_menu.add_child(mp)
 	build_menu.move_child(mp, 0)
 	var row = btn_build_blacksmith.get_parent()
-	row.offset_left = -648
-	row.offset_right = 712
+	row.add_theme_constant_override("separation", 3)
+	row.offset_left = -633
+	row.offset_right = 699
+	row.offset_top = 336
+	row.offset_bottom = 444
 	if btn_toggle_menu:
-		# düğme rozet kadar: görünmez kenar tıklamayı yutmasın
-		btn_toggle_menu.texture_normal = UIStyle.badge(btn_toggle_menu.texture_normal, 200, 0.6)
+		# düğme altıgen kadar: görünmez kenar tıklamayı yutmasın
+		btn_toggle_menu.texture_normal = null
 		btn_toggle_menu.ignore_texture_size = true
-		btn_toggle_menu.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		btn_toggle_menu.offset_left = -224
-		btn_toggle_menu.offset_top = -232
+		btn_toggle_menu.offset_left = -190
+		btn_toggle_menu.offset_top = -210
 		btn_toggle_menu.offset_right = -24
-		btn_toggle_menu.offset_bottom = -32
+		btn_toggle_menu.offset_bottom = -20
 		btn_toggle_menu.tooltip_text = "Yapı menüsü"
-		UIStyle.hover_pop(btn_toggle_menu, 1.07)
 		btn_toggle_menu.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var hex = UIStyle.Hex.new("hex_btn")
+		btn_toggle_menu.add_child(hex)
+		hex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		UIStyle.inside(btn_toggle_menu, UIStyle.icon("hammer", 92), Rect2(35, 40, 92, 92))
+	refresh_build_buttons()
+
+# Kaynak kirişi: tavana zincirle asılı, içindeki sayılar kadar geniş
+func setup_beam():
+	var layer = $CanvasLayer
+	beam = Panel.new()
+	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIStyle.panel(beam, "plank")
+	layer.add_child(beam)
+	layer.move_child(beam, 0)
+	for i in 2:
+		var c = UIStyle.chain(22)
+		layer.add_child(c)
+		layer.move_child(c, 0)
+		beam.resized.connect(func(): c.position = Vector2(beam.position.x + (16 if i == 0 else beam.size.x - 40), -4))
+	var row = $CanvasLayer/ResourcePanel
+	row.scale = Vector2.ONE
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	row.custom_minimum_size = Vector2.ZERO
 	var tip_texts = {stone_label: "Taş", wood_label: "Odun", wheat_label: "Buğday: 4 tanesi 1 bira eder", gold_label: "Altın",
 		beer_label: "Bira: siparişe ayrılmayanı kendiliğinden satılır"}
 	for l in tip_texts:
+		var icon: TextureRect = l.get_parent()
+		icon.texture = UIStyle.art(icon.texture.resource_path, int(BEAM_ICON))
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(BEAM_ICON, BEAM_ICON)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		icon.tooltip_text = tip_texts[l]
+		UIStyle.label(l, 34)
+		UIStyle.title(l)
+		l.add_theme_constant_override("outline_size", 8)
 		l.scale = Vector2.ONE
-		l.add_theme_font_size_override("font_size", 60)   # panel 0,67 ölçekli: ekranda 40 px
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.get_parent().tooltip_text = tip_texts[l]
-	await get_tree().process_frame
-	for l in tip_texts:
-		var icon = l.get_parent() as Control
-		l.size = Vector2(0, icon.size.y)
-		l.position = Vector2(icon.size.x * 0.92, 0)
-	# çerçeve son sayıyı (5 basamak) içine alsın
-	var last = beer_label.get_parent().get_global_rect()
-	rp.size.x = last.end.x + 130 - rp.position.x
+		l.position = Vector2(BEAM_ICON + 8, 0)
+		l.size = Vector2(0, BEAM_ICON)
+	fit_beam()
+
+func fit_beam():
+	if beam == null:
+		return
+	var labels = [stone_label, wood_label, wheat_label, gold_label, beer_label]
+	var widest = 58.0            # üç basamak; kiriş her sayıda oynamasın
+	for l in labels:
+		widest = maxf(widest, l.get_minimum_size().x)
+	if beam.get_meta("widest", 0.0) == widest:
+		return
+	beam.set_meta("widest", widest)
+	var step = BEAM_ICON + 8 + widest + 22
+	var w = step * labels.size() - 22 + 100
+	beam.position = Vector2(roundf((1920 - w) / 2.0), 12)
+	beam.size = Vector2(w, 88)
+	var row = $CanvasLayer/ResourcePanel
+	row.add_theme_constant_override("separation", roundi(step - BEAM_ICON))
+	row.position = beam.position + Vector2(48, 13)
+	row.reset_size()
 
 # ---------------- HEDEF UI ----------------
 func setup_goal_ui():
@@ -983,23 +1035,24 @@ func setup_goal_ui():
 	var gp = PanelContainer.new()
 	goal_panel = gp
 	gp.resized.connect(place_orders_panel)
-	gp.position = Vector2(24, 150)
-	UIStyle.panel(gp)
+	gp.position = Vector2(20, 16)
+	gp.add_theme_stylebox_override("panel", UIStyle.box("parchment", "", Vector4(34, 14, 26, 18)))
 	var gv = VBoxContainer.new()
-	gv.add_theme_constant_override("separation", 8)
+	gv.add_theme_constant_override("separation", 4)
 	gp.add_child(gv)
 	goal_label = Label.new()
-	UIStyle.label(goal_label, 22)
+	UIStyle.ink(goal_label, 23)
+	UIStyle.title(goal_label)
 	gv.add_child(goal_label)
 	goal_how = Label.new()
-	UIStyle.label(goal_how, 20)
-	goal_how.custom_minimum_size = Vector2(428, 0)   # panel 460 px
+	UIStyle.ink(goal_how, 18)
+	goal_how.custom_minimum_size = Vector2(390, 0)   # panel 450 px
 	goal_how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gv.add_child(goal_how)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	goal_step = Label.new()
-	UIStyle.label(goal_step, 20)
+	UIStyle.ink(goal_step, 18)
 	row.add_child(goal_step)
 	goal_bar = ProgressBar.new()
 	UIStyle.progress(goal_bar)
@@ -1007,29 +1060,37 @@ func setup_goal_ui():
 	goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(goal_bar)
 	goal_count = Label.new()
-	UIStyle.label(goal_count, 20)
+	UIStyle.ink(goal_count, 20)
+	UIStyle.title(goal_count)
 	row.add_child(goal_count)
+	var curl = Control.new()      # parşömenin kıvrık köşesi boş kalsın
+	curl.custom_minimum_size.x = 4
+	row.add_child(curl)
 	gv.add_child(row)
 	layer.add_child(gp)
+	for x in [0.0, 1.0]:      # iki çiviyle asılı
+		var n = UIStyle.ornament("nail")
+		layer.add_child(n)
+		gp.resized.connect(func(): n.position = gp.position + Vector2(10 if x == 0.0 else gp.size.x - 34, 9))
 
-	win_label = Label.new()
-	win_label.text = "TEBRİKLER! Tüm hedefler tamamlandı."
-	UIStyle.label(win_label, 30)
-	win_label.add_theme_color_override("font_color", UIStyle.GOLD_LIGHT)
+	win_label = UIStyle.text("Bütün hedefler tamam!", 32, false, true)
 	win_panel = PanelContainer.new()
-	UIStyle.panel(win_panel, 0.92)
+	UIStyle.panel(win_panel, "sign")
 	win_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	win_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	win_panel.offset_top = 300
 	win_panel.visible = false
 	win_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var wv = VBoxContainer.new()
-	wv.add_theme_constant_override("separation", 14)
+	wv.add_theme_constant_override("separation", 6)
 	wv.add_child(win_label)
+	win_text = UIStyle.text("", 21)
+	win_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wv.add_child(win_text)
 	var go_on = Button.new()
 	go_on.text = "Oynamaya devam et"
-	UIStyle.button(go_on, 20)
-	go_on.custom_minimum_size = Vector2(260, 56)
+	UIStyle.button(go_on, 20, "btn_main")
+	go_on.custom_minimum_size = Vector2(260, 62)
 	go_on.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	go_on.pressed.connect(win_panel.hide)
 	wv.add_child(go_on)
@@ -1039,14 +1100,14 @@ func setup_goal_ui():
 	var reset = Button.new()
 	reset.text = "Yeni oyun"
 	UIStyle.button(reset, 18)
-	reset.size = Vector2(190, 52)
-	reset.position = Vector2(1706, 24)
-	UIStyle.hover_pop(reset)
+	reset.size = Vector2(150, 62)
+	reset.position = Vector2(1756, 16)
 	sound_button = Button.new()
 	UIStyle.button(sound_button, 18)
-	sound_button.size = Vector2(190, 52)
-	sound_button.position = Vector2(1706, 86)
-	UIStyle.hover_pop(sound_button)
+	sound_button.size = Vector2(72, 62)
+	sound_button.position = Vector2(1680, 16)
+	sound_icon = UIStyle.ornament("icon_sound_on", 40)
+	UIStyle.inside(sound_button, sound_icon, Rect2(15, 6, 40, 40))
 	sound_button.pressed.connect(toggle_sound)
 	layer.add_child(sound_button)
 	apply_sound_pref(load_sound_pref())
@@ -1065,8 +1126,8 @@ func load_sound_pref() -> bool:
 
 func apply_sound_pref(on: bool):
 	AudioServer.set_bus_mute(0, not on)
-	sound_button.text = "Ses: Açık" if on else "Ses: Kapalı"
-	sound_button.modulate = Color.WHITE if on else Color(1, 1, 1, 0.65)
+	sound_button.tooltip_text = "Ses: Açık" if on else "Ses: Kapalı"
+	sound_icon.texture = UIStyle.part("icon_sound_on" if on else "icon_sound_off")
 
 func toggle_sound():
 	var on = AudioServer.is_bus_mute(0)  # şu an kapalıysa aç
@@ -1078,7 +1139,7 @@ func toggle_sound():
 # Sipariş paneli hedef panelinin altında başlar (açıklama iki veya üç satır olabilir)
 func place_orders_panel():
 	if orders_panel != null:
-		orders_panel.position.y = maxf(300.0, goal_panel.position.y + goal_panel.size.y + 10.0)
+		orders_panel.position.y = goal_panel.position.y + goal_panel.size.y + 10.0
 
 func set_goal_text(title: String, how: String, step: String, count: String, ratio: float):
 	if goal_label.text != title or goal_how.text != how:
@@ -1087,12 +1148,16 @@ func set_goal_text(title: String, how: String, step: String, count: String, rati
 		goal_panel.reset_size.call_deferred()
 	goal_step.text = step
 	goal_count.text = count
+	goal_step.visible = step != ""
+	goal_count.visible = count != ""
 	goal_bar.value = 100.0 * ratio
+	goal_bar.queue_redraw()
 
 func update_goal_ui():
 	if goal_label == null:
 		return
 	if GameManager.goals_done():
+		goal_bar.set_meta("steps", GameManager.FEAST_TARGET)
 		var fame = mini(GameManager.feast_stars, GameManager.FEAST_TARGET)
 		set_goal_text("Şöhret: %d/%d yıldız" % [fame, GameManager.FEAST_TARGET],
 			"Hafta sonunda bir şölen daveti seç. İstenen birayı ve malı hafta bitmeden ver.", "", "", float(fame) / GameManager.FEAST_TARGET)
@@ -1100,13 +1165,12 @@ func update_goal_ui():
 			return
 		win_seen = true
 		var secs = int(GameManager.stats["play_time"])
-		win_label.text = "TEBRİKLER! Tüm hedefler tamamlandı.
-Süre: %d dk %02d sn   •   Satılan bira: %d   •   Açılan bölge: %d
-Tavernan açık kalıyor, istediğin kadar sürdürebilirsin." % [secs / 60, secs % 60, GameManager.stats["beers_sold"], GameManager.stats["unlocked"]]
+		win_text.text = "%d dakika %d saniyede %d bira sattın, %d bölge açtın.\nTavernan açık kalıyor, istediğin kadar sürdürebilirsin." % [secs / 60, secs % 60, GameManager.stats["beers_sold"], GameManager.stats["unlocked"]]
 		win_panel.visible = true
 	else:
 		var g = GameManager.GOALS[GameManager.goal_index]
 		var cur = min(GameManager.goal_progress(g["id"]), g["target"])
+		goal_bar.set_meta("steps", g["target"] if g["target"] <= 10 else 5)
 		set_goal_text(g["text"], g["how"], "Hedef %d/%d" % [GameManager.goal_index + 1, GameManager.GOALS.size()], "%d/%d" % [cur, g["target"]], float(cur) / g["target"])
 		win_panel.visible = false
 
@@ -1117,19 +1181,17 @@ func setup_new_game_panel():
 	new_game_panel = PanelContainer.new()
 	new_game_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	new_game_panel.z_index = 20
-	UIStyle.panel(new_game_panel, 0.97)
+	UIStyle.panel(new_game_panel, "sign")
 	new_game_panel.custom_minimum_size = Vector2(640, 0)
 	new_game_panel.set_anchors_preset(Control.PRESET_CENTER)
 	new_game_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	new_game_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	new_game_panel.visible = false
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 16)
+	v.add_theme_constant_override("separation", 8)
 	new_game_panel.add_child(v)
 	for t in [["Yeni oyuna başlansın mı?", 28], ["Şu anki tavernan ve bütün ilerlemen silinir.\nBu geri alınamaz.", 22]]:
-		var l = Label.new()
-		UIStyle.label(l, t[1])
-		l.text = t[0]
+		var l = UIStyle.text(t[0], t[1], false, t[1] == 28)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 	var row = HBoxContainer.new()
@@ -1139,8 +1201,8 @@ func setup_new_game_panel():
 	for t in [["Vazgeç", close_new_game_panel], ["Sil ve yeniden başla", start_new_game]]:
 		var b = Button.new()
 		b.text = t[0]
-		UIStyle.button(b, 20)
-		b.custom_minimum_size = Vector2(260, 64)
+		UIStyle.button(b, 20, "btn" if t[0] == "Vazgeç" else "btn_main")
+		b.custom_minimum_size = Vector2(240, 62)
 		b.pressed.connect(t[1])
 		row.add_child(b)
 	var esc = InputEventKey.new()
@@ -1174,6 +1236,7 @@ func setup_view3d():
 	v.name = "View3D"
 	v.setup(self)
 	add_child(v)
+	refresh_build_buttons()      # kayıttaki taverna seviyesinin portresi
 
 func setup_autosave():
 	var t = Timer.new()

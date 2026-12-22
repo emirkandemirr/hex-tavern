@@ -67,15 +67,21 @@ def lumberjack():
            [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)], ["stone2","stone+","stone","stone","stone+","stone+"])
     return figure(b, leg("timber+", "timber-"), arm(1, "roof", "wood+"), ar, tool=tl)
 
+def fork(b, lean=.62, out=.20, hi=.165, lo=-.15, prong=.095, w=.043):
+    """Yaba: sap öne ve hafif dışa yatık. Baş, duruşta omzun önünde ve şapka kenarının altında; vuruşta kenarın önünden geçer."""
+    from mathutils import Vector
+    d = Vector((-out, -lean, 1)).normalized(); x = Vector((1, 0, 0)); x = (x - d * x.dot(d)).normalized(); t = d * hi
+    b.beam(d * lo, t, .022, "wood"); b.beam(t - x * (w + .012), t + x * (w + .012), .024, "wood-")
+    for k in (-1, 0, 1): b.beam(t + x * w * k, t + x * w * k * 1.12 + d * prong, .019, "stone+")
+
 def farmer():
     b = B(); torso(b, "cream", "wood-", buckle=False); head(b, "wood+")
     b.box((0, -.066, .265), (.10, .03, .11), "grass2")     # tulum göğsü
     for x in (-.043, .043): b.box((x, -.058, .33), (.02, .03, .045), "grass2-", rot=(-.35, 0, 0))
     loft(b, [(.49, .205, .195), (.503, .20, .19), (.518, .115, .108)], "wheat", n=9)     # hasır şapka
     loft(b, [(.51, .108, .102), (.533, .105, .1), (.575, .085, .08), (.592, .045, .042)], ["roof", "wheat+", "wheat+"], n=9)
-    ar, tl = arm(-1, "cream", "wood+"), B(); x, y, z = handle(tl, -.18, .06)
-    tl.box((x, y, z), (.10, .02, .022), "wood-")         # yaba; kısa ki kol kalkınca şapkaya değmesin
-    for d in (-.042, 0, .042): tl.beam((x + d, y, z), (x + d, y - .018, z + .055), .015, "stone2")
+    ar, tl = arm(-1, "cream", "wood+"), B()
+    fork(tl)
     return figure(b, leg("grass2", "timber"), arm(1, "cream", "wood+"), ar, tool=tl)
 
 def miner():

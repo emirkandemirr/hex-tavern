@@ -1,16 +1,17 @@
 extends Control
-# Bildirimler ve bir kerelik ipuçları (üst orta). Her yerden:
+# Bildirimler ve bir kerelik ipuçları (alt orta, haritanın ön kenarında; yapı menüsü açıkken menünün üstünde). Her yerden:
 #   get_tree().call_group("tips", "notify", "metin", "hata")   tür: bilgi | iyi | hata
 #   get_tree().call_group("tips", "tip", "siparis")            TIPS'teki ipucu; kayıt boyunca bir kez
-# Oyun duraklayınca süreler de durur.
+# Oyun duraklayınca süreler de durur. Hafta sonu ekranları açıkken gizlenir.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const NOTIFY_TIME = 3.0
 const TIP_TIME = 12.0
 const FADE = 0.2
+const EDGE = 12.0          # ekran altına ve menüye boşluk
 const MAX_ITEMS = 3        # ekrandaki dahil
 const TIPS = {
-	"hosgeldin": "Tavernana hoş geldin! Çiftçiler buğday getirir, taverna biraya çevirip satar.",
+	"hosgeldin": "Hoş geldin! Çiftçiler buğday getirir, taverna biraya çevirip satar.",
 	"kamera": "Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş.",
 	"siparis": "İlk müşterin sipariş verdi. Süresi dolmadan teslim et; kaçırırsan itibarın 1 düşer.",
 	"bira_ayrildi": "Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder.",
@@ -28,21 +29,22 @@ var last_goal := 0
 func _ready():
 	name = "Tips"
 	add_to_group("tips")
+	process_mode = Node.PROCESS_MODE_ALWAYS      # duraklayınca da gizlenebilsin
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel = PanelContainer.new()
-	UIStyle.panel(panel, 0.92)
+	UIStyle.panel(panel, "parchment")
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.position = Vector2(610, 232)
-	panel.custom_minimum_size = Vector2(700, 0)
+	panel.custom_minimum_size = Vector2(700, 70)
 	panel.modulate.a = 0.0
 	panel.visible = false
 	label = Label.new()
-	UIStyle.label(label, 22)
+	UIStyle.ink(label, 20)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.custom_minimum_size = Vector2(668, 0)
+	label.custom_minimum_size = Vector2(660, 0)
 	panel.add_child(label)
 	add_child(panel)
 	last_goal = GameManager.goal_index
@@ -85,10 +87,15 @@ func _next():
 	current = queue.pop_front()
 	if current["id"] != "": GameManager.tips_seen[current["id"]] = true
 	label.text = ("! " if current["kind"] == "hata" else "") + current["text"]
-	label.add_theme_color_override("font_color", UIStyle.GOLD_LIGHT if current["kind"] == "iyi" else UIStyle.CREAM)
+	if current["kind"] == "bilgi": label.remove_theme_font_override("font")
+	else: UIStyle.title(label)      # renkli yazı kalın, parşömende okunsun
+	label.add_theme_color_override("font_color", {"iyi": UIStyle.GREEN, "hata": UIStyle.RED}.get(current["kind"], UIStyle.INK))
 	panel.reset_size()
 
 func _process(delta: float):
+	if get_tree().paused:
+		if GameManager.week_flow_pending(): panel.visible = false
+		return
 	if GameManager.week == 1 and GameManager.week_progress() >= 0.8: tip("hafta")
 	if not current.is_empty():
 		current["left"] -= delta
@@ -103,7 +110,12 @@ func _process(delta: float):
 	panel.modulate.a = move_toward(panel.modulate.a, show_, delta / FADE)
 	panel.visible = panel.modulate.a > 0.0
 	# kaydırmalı etiket yüksekliğini ancak genişliğini alınca bilir: panel her karede içeriğine iner
-	if panel.visible and panel.size.y > panel.get_combined_minimum_size().y: panel.reset_size()
+	if panel.visible:
+		if panel.size.y > panel.get_combined_minimum_size().y: panel.reset_size()
+		var bottom := size.y
+		var menu = get_tree().current_scene.get("menu_shelf")
+		if menu != null and menu.is_visible_in_tree(): bottom = minf(bottom, menu.global_position.y)
+		panel.position = Vector2((size.x - panel.size.x) / 2.0, bottom - EDGE - panel.size.y).round()
 
 func _on_goal():
 	var names := []

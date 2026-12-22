@@ -1,5 +1,6 @@
 extends Control
-# Hafta HUD'u (üst orta: hafta no, ilerleme, aktif avantaj) + hafta sonu ekranları (oyunu duraklatır).
+# Hafta cetveli (kaynak kirişinin altında asılı: hafta no, ilerleyen güneş, aktif avantaj) + hafta sonu
+# tabelası (oyunu duraklatır).
 # Sıra: özet -> (15 yıldız) -> nişan -> avantaj -> şölen davetleri. Adım GameManager'ın durumundan çıkar,
 # bu yüzden kapat-aç kalınan yerden sürer.
 
@@ -9,6 +10,8 @@ const Art = preload("res://Scripts/UI/feast_art.gd")
 var hud: PanelContainer
 var week_label: Label
 var week_bar: ProgressBar
+var sun: TextureRect
+var perk_name: Label
 var perk_label: Label
 var overlay: Control          # karartma + ortadaki panel
 var summary_seen := false
@@ -23,26 +26,39 @@ func _ready():
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = PanelContainer.new()
-	UIStyle.panel(hud)
-	hud.position = Vector2(770, 140)
-	hud.custom_minimum_size = Vector2(380, 0)
+	UIStyle.panel(hud, "plank")
+	hud.custom_minimum_size = Vector2(430, 0)
+	hud.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hud.offset_top = 122
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
+	v.add_theme_constant_override("separation", 0)
 	hud.add_child(v)
-	week_label = Label.new()
-	UIStyle.label(week_label, 20)
-	week_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(week_label)
+	var line = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 14)
+	v.add_child(line)
+	week_label = UIStyle.text("", 20, false, true)
+	line.add_child(week_label)
 	week_bar = ProgressBar.new()
 	UIStyle.progress(week_bar)
+	week_bar.set_meta("steps", 7)
 	week_bar.max_value = GameManager.WEEK_LENGTH
-	week_bar.show_percentage = false
-	week_bar.custom_minimum_size = Vector2(0, 10)
-	v.add_child(week_bar)
-	perk_label = Label.new()
-	UIStyle.label(perk_label, 18)
+	week_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	week_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(week_bar)
+	sun = UIStyle.ornament("icon_sun", 40)
+	week_bar.add_child(sun)
+	perk_name = UIStyle.text("", 18, false, true)
+	perk_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(perk_name)
+	perk_label = UIStyle.text("", 18)
 	perk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(perk_label)
+	for x in [26, -46]:      # iki zincirle kirişten sarkar
+		var c = UIStyle.chain(30)
+		c.position = Vector2(x if x > 0 else 0, 0)
+		add_child(c)
+		hud.resized.connect(func(): c.position = Vector2(hud.position.x + (x if x > 0 else hud.size.x + x), hud.position.y - 22))
 	add_child(hud)
 
 	overlay = ColorRect.new()
@@ -57,11 +73,10 @@ func _ready():
 	center.offset_top = 104
 	overlay.add_child(center)
 	var panel = PanelContainer.new()
-	UIStyle.panel(panel, 0.97)
-	panel.get_theme_stylebox("panel").content_margin_bottom = 16
+	UIStyle.panel(panel, "sign")
 	center.add_child(panel)
 	sum_box = VBoxContainer.new()
-	sum_box.custom_minimum_size = Vector2(760, 0)
+	sum_box.custom_minimum_size = Vector2(700, 0)
 	sum_box.add_theme_constant_override("separation", 10)
 	panel.add_child(sum_box)
 
@@ -74,14 +89,20 @@ func _ready():
 
 func refresh_hud():
 	var p = GameManager.PERKS.get(GameManager.perk)
-	week_label.text = "Hafta %d" % GameManager.week + ("  —  " + p["name"] if p else "")
+	week_label.text = "Hafta %d" % GameManager.week
 	var desc = p["desc"] if p else ""
 	if perk_label.text != desc:
 		perk_label.text = desc
-		hud.reset_size()      # avantaj bitince panel eski boyuna dönsün
-	perk_label.visible = desc != ""
-	hud.tooltip_text = desc
+		perk_name.text = p["name"] if p else ""
+		hud.reset_size()      # avantaj bitince cetvel eski boyuna dönsün
+	# hafta sonu tabelası açıkken yalnız cetvel kalır, üst üste binmesinler
+	var show_perk = desc != "" and not overlay.visible
+	if perk_label.visible != show_perk:
+		perk_label.visible = show_perk
+		perk_name.visible = show_perk
+		hud.reset_size()
 	week_bar.value = GameManager.week_time
+	sun.position = Vector2(lerpf(4.0, week_bar.size.x - 44.0, GameManager.week_progress()), (week_bar.size.y - 40.0) / 2.0)
 
 func _process(delta):
 	acc += delta
@@ -90,14 +111,10 @@ func _process(delta):
 	acc = 0.0
 	refresh_hud()
 
-func _lbl(text: String, size: int, color = null) -> Label:
-	var l = Label.new()
-	UIStyle.label(l, size)
-	l.text = text
+func _lbl(text: String, size: int, bold := false) -> Label:
+	var l = UIStyle.text(text, size, false, bold)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if color != null:
-		l.add_theme_color_override("font_color", color)
 	return l
 
 func _on_week_ended():
@@ -111,9 +128,9 @@ func next_step():
 	for c in sum_box.get_children():
 		c.hide()
 		c.queue_free()
-	refresh_hud()
 	var gm = GameManager
 	overlay.visible = true
+	refresh_hud()
 	get_tree().paused = true
 	if gm.week_pending and not summary_seen:
 		show_summary()
@@ -127,6 +144,7 @@ func next_step():
 		show_offers()
 	else:
 		overlay.visible = false
+		refresh_hud()
 		get_tree().paused = false
 		return
 	UIStyle.sfx(self, "chime")
@@ -137,15 +155,29 @@ func crossed_target() -> bool:
 	var target = GameManager.FEAST_TARGET
 	return last.get("ok", false) and GameManager.feast_stars >= target and GameManager.feast_stars - last["stars"] < target
 
-func _btn(text: String, size: Vector2, on_press: Callable) -> Button:
+func _btn(text: String, size: Vector2, on_press: Callable, kind := "btn") -> Button:
 	var b = Button.new()
 	b.text = text
-	UIStyle.button(b, 20)
+	UIStyle.button(b, 20, kind)
 	b.custom_minimum_size = size
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UIStyle.hover_pop(b, 1.03)
 	b.pressed.connect(on_press)
+	return b
+
+# Ahşap plaka: üstte resim, altında ad, en altta açıklama
+func _plaque(name_: String, desc: String, pic: Control, width: float, on_press: Callable) -> Button:
+	var b = Button.new()
+	b.text = name_
+	UIStyle.button(b, 21, "card", Vector4(16, 92, 18, 78))
+	b.custom_minimum_size = Vector2(width, 208)
+	b.pressed.connect(on_press)
+	pic.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	UIStyle.inside(b, pic, Rect2(width / 2.0 - 36, 18, 72, 72))
+	var l = UIStyle.text("", 18, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = desc.replace(", ", ",\n")
+	UIStyle.inside(b, l, Rect2(18, 128, width - 38, 60))
 	return b
 
 func _row(gap: int) -> HBoxContainer:
@@ -160,58 +192,75 @@ func fame_text() -> String:
 
 func show_summary():
 	var ws = GameManager.week_stats
-	sum_box.add_child(_lbl("Hafta %d tamamlandı" % GameManager.week, 32, UIStyle.GOLD_LIGHT))
+	sum_box.add_child(_lbl("Hafta %d tamamlandı" % GameManager.week, 34, true))
 	var rep_d = GameManager.reputation - ws["rep_start"]
-	var lines = [
-		"Kazanılan altın: %d" % ws["gold"],
-		"Satılan bira: %d" % ws["beers"],
-		"Teslim edilen sipariş: %d   (kaçırılan: %d)" % [ws["orders"], ws["failed"]],
-		"İtibar: %d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d],
-	]
-	for t in lines:
-		sum_box.add_child(_lbl(t, 22))
+	var grid = GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 4)
+	sum_box.add_child(grid)
+	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["beer", "Satılan bira", str(ws["beers"])],
+			["slip", "Teslim edilen sipariş", str(ws["orders"])], ["lost", "Kaçan sipariş", str(ws["failed"])],
+			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]]:
+		var paper = r[0] in ["slip", "lost"]      # sipariş fişi; kaçanınki soluk
+		var pic = UIStyle.ornament("slip", 34) if paper else UIStyle.icon(r[0], 36)
+		if r[0] == "lost":
+			pic.modulate.a = 0.45
+		grid.add_child(pic)
+		var l = UIStyle.text(r[1], 22)
+		l.custom_minimum_size.x = 260
+		grid.add_child(l)
+		var n = UIStyle.text(r[2], 22, false, true)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.custom_minimum_size.x = 90
+		grid.add_child(n)
 	var last = GameManager.feast_last
 	if not last.is_empty():
 		if last["ok"]:
-			var stars = Art.Stars.new(last["stars"], 64)
-			sum_box.add_child(stars)
-			sum_box.add_child(_lbl("Şölen dillere destan oldu! +%d yıldız, +%d itibar" % [last["stars"], last["stars"]], 24, UIStyle.GOLD_LIGHT))
+			sum_box.add_child(Art.stars(last["stars"], 66))
+			sum_box.add_child(_lbl("Şölen dillere destan oldu! +%d yıldız, +%d itibar" % [last["stars"], last["stars"]], 24, true))
 		else:
-			sum_box.add_child(_lbl("Şölen yetişmedi, bu kez yıldız gelmedi.", 24, UIStyle.GOLD_LIGHT))
+			sum_box.add_child(_lbl("Şölen yetişmedi, bu kez yıldız gelmedi.", 24, true))
 			if "safety" in GameManager.medals:
 				sum_box.add_child(_lbl("Cömert Sofra: altının yarısı geri geldi.", 20))
 		sum_box.add_child(_lbl(fame_text(), 22))
-	sum_box.add_child(_btn("Devam", Vector2(260, 60), func():
+	sum_box.add_child(_btn("Devam", Vector2(260, 64), func():
 		summary_seen = true
-		next_step()))
+		next_step(), "btn_main"))
 
 func show_legend():
-	sum_box.add_child(Art.Stars.new(5, 72))
-	sum_box.add_child(_lbl("Tavernan efsane oldu", 40, UIStyle.GOLD_LIGHT))
+	sum_box.add_child(Art.stars(5, 78))
+	sum_box.add_child(_lbl("Tavernan efsane oldu", 42, true))
 	sum_box.add_child(_lbl("%d yıldıza ulaştın. Artık herkes senin sofranı konuşuyor." % GameManager.FEAST_TARGET, 24))
-	sum_box.add_child(_lbl("Hafta: %d   •   Verilen şölen: %d   •   Satılan bira: %d" % [GameManager.week, GameManager.feasts_done, GameManager.stats["beers_sold"]], 22))
+	sum_box.add_child(_lbl("%d haftada %d şölen verdin, %d bira sattın." % [GameManager.week, GameManager.feasts_done, GameManager.stats["beers_sold"]], 22))
 	sum_box.add_child(_lbl("Tavernan açık kalıyor, istediğin kadar sürdürebilirsin.", 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		legend_seen = true
-		next_step()))
+		next_step(), "btn_main"))
 
 func show_medals():
-	sum_box.add_child(_lbl("Bir nişan kazandın", 32, UIStyle.GOLD_LIGHT))
+	sum_box.add_child(_lbl("Bir nişan kazandın", 34, true))
 	sum_box.add_child(_lbl(fame_text() + ". Birini seç, etkisi hep sürer.", 22))
 	var row = _row(16)
 	for id in GameManager.medal_offer:
 		var medal = GameManager.MEDALS[id]
-		row.add_child(_btn("%s\n%s" % [medal["name"], medal["desc"]], Vector2(340, 150), func():
+		var pic = {"seven": func(): return Art.Token.new(7, 72), "lucky": func(): return Art.Token.new(6, 72),
+			"loyal": func(): return UIStyle.icon("beer", 72)}.get(id, func(): return UIStyle.icon("gold", 72)).call()
+		row.add_child(_plaque(medal["name"], medal["desc"], pic, 320, func():
 			GameManager.pick_medal(id)
 			next_step()))
 
 func show_perks():
-	sum_box.add_child(_lbl("Gelecek hafta için bir avantaj seç", 32, UIStyle.GOLD_LIGHT))
+	sum_box.add_child(_lbl("Gelecek hafta için bir avantaj seç", 34, true))
 	sum_box.add_child(_lbl("Bir hafta sürer; hediyeler hemen gelir.", 20))
-	var row = _row(10)
+	var row = _row(12)
 	for id in GameManager.pick_perks():
 		var perk = GameManager.PERKS[id]
-		row.add_child(_btn("%s\n%s" % [perk["name"], perk["desc"]], Vector2(240, 120), func():
+		var pic = UIStyle.icon({"crowd": "beer", "bounty": "dice_tower", "gift": "gold", "fame": "tavern"}.get(id, "wheat"), 72)
+		if id == "patient" and UIStyle.part("icon_sun") != null:
+			pic = UIStyle.ornament("icon_sun", 72)
+		row.add_child(_plaque(perk["name"], perk["desc"], pic, 252, func():
 			GameManager.start_next_week(id)
 			next_step()))
 
@@ -219,53 +268,64 @@ func show_perks():
 const FEAST_NAMES := {1: "Küçük şölen", 2: "Büyük şölen", 3: "Görkemli şölen"}
 
 func show_offers():
-	sum_box.add_child(_lbl("Şölen davetleri", 32, UIStyle.GOLD_LIGHT))
+	sum_box.add_child(_lbl("Şölen davetleri", 34, true))
 	sum_box.add_child(_lbl(fame_text() + ". Altını şimdi öde, bira ve malı hafta içinde ver.", 20))
 	var row = _row(14)
+	var best := -1      # kırmızı düğme yalnız parası yeten en büyük davette
 	for i in GameManager.feast_offers.size():
-		row.add_child(offer_card(i))
+		if GameManager.can_accept_feast(i):
+			best = i
+	for i in GameManager.feast_offers.size():
+		row.add_child(offer_card(i, i == best))
 	var back = "altının yarısı geri gelir" if "safety" in GameManager.medals else "verdiklerin geri gelmez"
 	sum_box.add_child(_lbl("Sofra hafta sonuna yetişmezse 1 itibar kaybedersin, %s." % back, 18))
 	sum_box.add_child(_btn("Bu hafta şölen yok", Vector2(300, 52), func():
 		GameManager.skip_feast()
 		next_step()))
 
-func offer_card(i: int) -> Control:
+func offer_card(i: int, main_choice: bool) -> Control:
 	var f = GameManager.feast_offers[i]
 	var grand: bool = f["stars"] == 3
 	var card = PanelContainer.new()
-	card.custom_minimum_size = Vector2(312, 0)
-	var style = UIStyle.box(UIStyle.WOOD_MID if grand else UIStyle.WOOD_DARK, UIStyle.GOLD_LIGHT if grand else UIStyle.GOLD, 16, 5 if grand else 2)
-	if grand:      # altın parıltı
-		style.shadow_color = Color(UIStyle.GOLD_LIGHT, 0.4)
-		style.shadow_size = 12
-		style.shadow_offset = Vector2.ZERO
-	card.add_theme_stylebox_override("panel", style)
+	card.custom_minimum_size = Vector2(364 if grand else 296, 0)
+	UIStyle.panel(card, "invite_grand" if grand else "invite")
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	card.add_child(v)
-	v.add_child(Art.Stars.new(f["stars"], 64))
-	v.add_child(_lbl(FEAST_NAMES.get(f["stars"], "Şölen"), 26, UIStyle.GOLD_LIGHT if grand else null))
-	v.add_child(need_row("gold", f["gold"]))
-	v.add_child(need_row("beer", f["beer"]))
-	v.add_child(need_row(f["goods"], f["goods_total"]))
+	v.add_child(Art.stars(f["stars"], 60 if grand else 58))
+	var t = UIStyle.text(FEAST_NAMES.get(f["stars"], "Şölen"), 30 if grand else 25, true, true)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var needs = VBoxContainer.new()
+	needs.add_theme_constant_override("separation", 6)
+	needs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(needs)
+	needs.add_child(need_row("gold", f["gold"]))
+	needs.add_child(need_row("beer", f["beer"]))
+	needs.add_child(need_row(f["goods"], f["goods_total"]))
 	var luck = HBoxContainer.new()
 	luck.add_theme_constant_override("separation", 12)
-	luck.add_child(Art.Token.new(f["lucky"], 52))
+	luck.add_child(Art.Token.new(f["lucky"], 50))
 	var amount = 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT
-	var l = _lbl("Uğurlu sayı: her gelişinde\n%d %s eksilir" % [amount, GameManager.RES_TR[f["goods"]]], 18)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	luck.add_child(l)
-	v.add_child(luck)
-	v.add_child(_lbl("Ödül: %d yıldız, %d itibar" % [f["stars"], f["stars"]], 20, UIStyle.GOLD_LIGHT))
-	var b = _btn("Daveti kabul et", Vector2(270, 56), func():
+	luck.add_child(UIStyle.text("gelince ihtiyaç\n%d %s azalır" % [amount, GameManager.RES_TR[f["goods"]]], 18, true))
+	needs.add_child(luck)
+	var foot = HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	v.add_child(foot)
+	var b = _btn("Daveti kabul et", Vector2(196, 60), func():
 		if GameManager.accept_feast(i):
-			next_step())
+			next_step(), "btn_main" if main_choice else "btn")
 	b.disabled = not GameManager.can_accept_feast(i)
 	if b.disabled:
 		b.text = "Altının yetmiyor"
-	v.add_child(b)
+	foot.add_child(b)
+	# mühür davetiyenin üst köşesine basılı; büyüğünde iki tane
+	for side in ([0, 1] if grand else [1]):
+		var s = UIStyle.ornament("seal", 56)
+		card.add_child(s)
+		s.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if side == 0 else Control.SIZE_SHRINK_END
+		s.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	return card
 
 # İkon + ihtiyaç; altında eldeki miktar ve yetip yetmediği. Altın hemen gerekir, ötekiler hafta içinde toplanır.
@@ -273,17 +333,12 @@ func need_row(res: String, need: int) -> Control:
 	var have: int = GameManager.resources[res]
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.add_child(Art.icon(res, 52))
+	row.add_child(UIStyle.icon(res, 50))
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
+	v.add_theme_constant_override("separation", -4)
 	row.add_child(v)
-	var top = Label.new()
-	UIStyle.label(top, 24)
-	top.text = "%d %s" % [need, GameManager.RES_TR[res]]
-	v.add_child(top)
-	var low = Label.new()
-	UIStyle.label(low, 18)
-	low.text = "Eldeki %d, " % have + ("yeter" if have >= need else "%d eksik" % (need - have))
-	low.add_theme_color_override("font_color", Art.OK if have >= need else (Art.SHORT if res == "gold" else UIStyle.CREAM))
+	v.add_child(UIStyle.text("%d %s" % [need, GameManager.RES_TR[res]], 24, true, true))
+	var low = UIStyle.text("Eldeki %d, " % have + ("yeter" if have >= need else "%d eksik" % (need - have)), 18, true)
+	low.add_theme_color_override("font_color", UIStyle.GREEN if have >= need else (UIStyle.RED if res == "gold" else UIStyle.INK))
 	v.add_child(low)
 	return row

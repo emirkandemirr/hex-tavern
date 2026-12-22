@@ -112,11 +112,12 @@ func test_bitis_paneli(t):
 func test_isci_alma(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	t.ok("50 altın" in m.farmer_button.text and "Çalışan: 1" in m.farmer_button.text, "işçi düğmesi: " + m.farmer_button.text)
+	var info = m.worker_info[m.farmer_button]      # düğmede altın ikonu + bedel ve çalışan sayısı
+	t.ok(m.farmer_button.text == "Çiftçi al" and info["cost"].nums["gold"].text == "50" and info["count"].text == "1 çalışıyor", "işçi düğmesi: " + info["count"].text)
 	m._on_farmer_button_pressed()
 	var w = m.world_map.get_child(-1)
 	t.ok("assigned_job" in w and w.position.distance_to(m.get_node("WorldMap/Tavern").position) < 60, "işçi kapıda doğmalı")
-	t.ok("Çalışan: 2" in m.farmer_button.text and g.resources["gold"] == 450, "sayı ve altın")
+	t.ok(info["count"].text == "2 çalışıyor" and g.resources["gold"] == 450, "sayı ve altın")
 	clear_tips(m)
 	g.resources["gold"] = 30
 	m._on_miner_button_pressed()
@@ -138,7 +139,7 @@ func test_hata_nedenleri(t):
 	g.tool_level = g.MAX_TOOL_LEVEL
 	m.try_start_building("blacksmith")
 	m.refresh_build_buttons()
-	t.ok(shown(m) == "Bu yapıdan daha fazla kurulamaz." and "En çok 3 · tamam" in m.build_buttons["blacksmith"].text, shown(m))
+	t.ok(shown(m) == "Bu yapıdan daha fazla kurulamaz." and m.build_buttons["blacksmith"].get_meta("status").text == "En çok 3, tamam" and not m.build_buttons["blacksmith"].get_meta("cost").visible, shown(m))
 	g.tool_level = 0
 	g.resources.merge({"gold": 900, "wood": 90, "stone": 90}, true)
 	m.try_start_building("blacksmith")
@@ -185,7 +186,7 @@ func test_menu_duzeni(t):
 	m.toggle_build_menu()
 	await t.create_timer(0.4).timeout
 	for b in m.build_buttons.values() + [m.tavern_button, m.token_button]:
-		t.ok(b.icon.get_width() >= 76, "bina rozeti küçük")
+		t.ok(b.get_meta("pic").size.x >= 76, "bina rozeti küçük")
 	var ham: Rect2 = m.btn_toggle_menu.get_global_rect()
 	var all = m.build_buttons.values() + [m.tavern_button, m.token_button]
 	for lv in [0, g.MAX_TAVERN_LEVEL - 1, g.MAX_TAVERN_LEVEL]:
@@ -193,14 +194,14 @@ func test_menu_duzeni(t):
 		m.refresh_build_buttons()
 		await t.frames(2)
 		for b in all:
-			t.ok(b.size.x <= 264.5 and not b.get_global_rect().intersects(ham), "düğme taşıyor: %s %s" % [b.text.get_slice("\n", 0), b.size])
+			t.ok(b.size.x <= 264.5 and not b.get_global_rect().intersects(ham), "düğme taşıyor: %s %s" % [b.text, b.size])
 			t.ok(b.get_global_rect().end.y <= 1080 and b.get_global_rect().position.x >= 312 - 1, "düğme ekran dışında: %s" % b.get_global_rect())
-	t.ok(m.menu_info.is_visible_in_tree() and m.menu_info.get_global_rect().end.y <= 954, "bilgi şeridi %s" % m.menu_info.get_global_rect())
+	t.ok(m.menu_info.is_visible_in_tree() and m.menu_info.get_global_rect().end.y <= 1080 and all.all(func(b): return not b.get_global_rect().intersects(m.menu_info.get_global_rect())), "bilgi şeridi %s" % m.menu_info.get_global_rect())
 	for id in ["", "blacksmith", "windmill", "lumbermill", "tavern", "token"]:
 		m.set_menu_info(id)
 		t.ok(m.menu_info_label.text != "" and m.menu_info_label.get_minimum_size().x < 1340, "bilgi metni: " + id)
 	g.tavern_level = 0
-	t.ok(m.info_text("tavern") == "Bira fiyatı 10 → 13 altın, turda işlenen bira 2 → 3", m.info_text("tavern"))
+	t.ok(m.info_text("tavern") == "Bira fiyatı 10 yerine 13 altın, turda işlenen bira 2 yerine 3", m.info_text("tavern"))
 	var r: Rect2 = m.token_button.get_global_rect()
 	await click(t, Vector2(r.end.x - 5, r.get_center().y))
 	t.ok(g.token_hand != 0 and g.tokens_bought == 1, "jeton düğmesinin sağ kenarı jeton almalı")

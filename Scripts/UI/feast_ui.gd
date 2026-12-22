@@ -1,5 +1,5 @@
 extends PanelContainer
-# Süren şölen paneli: sağ üst, ses düğmesinin altında. Şölen yoksa gizli.
+# Süren şölen: defterin mühürlü sayfası, sağ üstte. Şölen yoksa gizli.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const Art = preload("res://Scripts/UI/feast_art.gd")
@@ -15,11 +15,11 @@ var giving := false
 
 func _ready():
 	name = "Feast"
-	position = Vector2(1516, 150)
+	position = Vector2(1520, 92)
 	custom_minimum_size = Vector2(380, 0)
-	UIStyle.panel(self)
+	UIStyle.panel(self, "parchment")
 	box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	add_child(box)
 	GameManager.feast_changed.connect(refresh)
 	GameManager.resource_changed.connect(func(_t, _a): refresh())
@@ -34,25 +34,25 @@ func build():
 	last_goods = f["goods_left"]
 	var head = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
-	var title = Label.new()
-	UIStyle.label(title, 22)
-	title.add_theme_color_override("font_color", UIStyle.GOLD_LIGHT)
-	title.text = "Şölen"
-	head.add_child(title)
-	head.add_child(Art.Stars.new(f["stars"], 30))
+	head.add_child(UIStyle.text("Şölen", 24, true, true))
+	head.add_child(Art.stars(f["stars"], 34))
 	var gap = Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
-	token = Art.Token.new(f["lucky"], 40)
-	head.add_child(token)
+	head.add_child(UIStyle.ornament("seal", 52))
 	box.add_child(head)
 	for kind in ["beer", "goods"]:
 		box.add_child(make_row(kind, "beer" if kind == "beer" else f["goods"]))
-	note = Label.new()
-	UIStyle.label(note, 18)
-	box.add_child(note)
+	var luck = HBoxContainer.new()
+	luck.add_theme_constant_override("separation", 10)
+	token = Art.Token.new(f["lucky"], 40)
+	luck.add_child(token)
+	note = UIStyle.text("", 18, true)
+	luck.add_child(note)
+	box.add_child(luck)
 	hold_btn = Button.new()
 	UIStyle.button(hold_btn, 18)
+	hold_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN      # sağ alt köşe kıvrık
 	hold_btn.pressed.connect(func():
 		GameManager.set_feast_hold(not GameManager.feast["hold"]))
 	box.add_child(hold_btn)
@@ -60,12 +60,12 @@ func build():
 func make_row(kind: String, res: String) -> Control:
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(Art.icon(res, 44))
+	row.add_child(UIStyle.icon(res, 46))
 	var v = VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l = Label.new()
-	UIStyle.label(l, 20)
+	v.add_theme_constant_override("separation", 0)
+	var l = UIStyle.text("", 20, true, true)
 	v.add_child(l)
 	var bar = ProgressBar.new()
 	UIStyle.progress(bar)
@@ -73,8 +73,7 @@ func make_row(kind: String, res: String) -> Control:
 	row.add_child(v)
 	var b = Button.new()
 	UIStyle.button(b, 18)
-	UIStyle.hover_pop(b)
-	b.custom_minimum_size = Vector2(98, 0)
+	b.custom_minimum_size = Vector2(108, 0)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(give.bind(kind))
 	row.add_child(b)
@@ -95,11 +94,12 @@ func refresh():
 		var left: int = f[kind + "_left"]
 		var r = rows[kind]
 		r["label"].text = "%s %d/%d" % [GameManager.ORDER_NAMES[res], total - left, total]
-		r["label"].add_theme_color_override("font_color", UIStyle.CREAM if left > 0 else Art.OK)
+		r["label"].add_theme_color_override("font_color", UIStyle.INK if left > 0 else UIStyle.GREEN)
 		r["bar"].max_value = maxi(total, 1)
 		r["bar"].value = total - left
 		var n = mini(GameManager.resources[res], left)
-		r["btn"].text = "Tamam" if left == 0 else ("Ver %d" % n if n > 0 else "Ver")
+		r["btn"].visible = left > 0
+		r["btn"].text = "Ver %d" % n if n > 0 else "Ver"
 		r["btn"].disabled = n == 0
 	if f["goods_left"] < last_goods and not giving:      # uğurlu sayı geldi
 		UIStyle.sfx(self, "chime", -10.0)
@@ -113,7 +113,7 @@ func refresh():
 	if f["beer_left"] == 0 and f["goods_left"] == 0:
 		note.text = "Sofra hazır! Yıldızlar hafta sonunda."
 	elif f["goods_left"] > 0:
-		note.text = "Zar %d gelince %s ihtiyacı %d azalır." % [f["lucky"], GameManager.RES_TR[f["goods"]], 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT]
+		note.text = "gelince %s ihtiyacı %d azalır" % [GameManager.RES_TR[f["goods"]], 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT]
 	else:
 		note.text = "%s tamam, sıra birada." % GameManager.ORDER_NAMES[f["goods"]]
 	reset_size.call_deferred()

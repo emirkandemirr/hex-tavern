@@ -37,6 +37,10 @@ project/assembly_name="HexTavern"
 
 enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg")
 
+[gui]
+
+theme/custom_font="res://Assets/Fonts/govde.tres"
+
 [input]
 
 ui_left={

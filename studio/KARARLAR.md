@@ -14,3 +14,6 @@
 | 2026-12-22 | Şölen Defteri eklenecek (ekonomi.md c bölümü) | kullanıcı |
 | 2026-12-22 | Şölen sayıları şartnamedeki gibi kaldı. Usta kasası davet ödenmeden önce 6141-6304 (sınır 6000, %2-5 aşım), ödendikten sonra ~1900. Aşım bilerek kabul edildi, sınır değiştirilmedi | ekip lideri |
 | 2026-12-22 | Botun "hedefler geç bitti" sınırı 900'den 2000 sn'ye çıktı: "3000 altın" hedefi şölenle yarışıyor. Hedef sırası kararı çıkınca sınır geri indirilecek | ekip lideri |
+| 2026-12-22 | Hedef sırası şimdilik değişmeyecek, "3000 altın" hedefi kalıyor. Botun 2000 sn sınırı da bu yüzden kalıyor | kullanıcı |
+| 2026-12-22 | Arayüz baştan tasarlanacak: tavernanın eşyaları (`tasarim/arayuz_yonu.md`) | kullanıcı isteği, yön ekip lideri |
+| 2026-12-22 | Yazı tipi Alegreya (OFL, Google Fonts), `Assets/Fonts/` | kullanıcı |
