@@ -17,3 +17,4 @@
 | 2026-12-22 | Hedef sırası şimdilik değişmeyecek, "3000 altın" hedefi kalıyor. Botun 2000 sn sınırı da bu yüzden kalıyor | kullanıcı |
 | 2026-12-22 | Arayüz baştan tasarlanacak: tavernanın eşyaları (`tasarim/arayuz_yonu.md`) | kullanıcı isteği, yön ekip lideri |
 | 2026-12-22 | Yazı tipi Alegreya (OFL, Google Fonts), `Assets/Fonts/` | kullanıcı |
+| 2026-12-22 | Büyüme yönü: kaynak kendi yapısına, daha çok görev, şehir, ordu ve komşu köyler, taverna içi (`YOL_HARITASI.md`) | kullanıcı; ayrıntılar onay bekliyor |
