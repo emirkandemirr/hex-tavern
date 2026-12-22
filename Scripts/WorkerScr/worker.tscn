@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://1wv8epldodnt"]
 
 [ext_resource type="Script" uid="uid://dgcjcuw4ydqd1" path="res://Scripts/WorkerScr/worker.gd" id="1_v4t7g"]
-[ext_resource type="Texture2D" uid="uid://b4t64muprccp3" path="res://Assets/Art/UI/lumberjack.png" id="2_isspl"]
+[ext_resource type="Texture2D" path="res://Assets/Art/Hi/worker_wood.png" id="2_isspl"]
 [ext_resource type="Texture2D" uid="uid://bmpi6yspl5i2e" path="res://Assets/Art/UI/icon_wood.png" id="3_isspl"]
 
 [node name="Worker" type="CharacterBody2D" unique_id=1470639420]

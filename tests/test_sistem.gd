@@ -65,10 +65,10 @@ func test_hafta_sonu(t):
 	if btns.is_empty(): return
 	btns[0][0].pressed.emit()
 	t.ok(not t.paused and g.week == 2 and g.week_time == 0.0 and g.perk == btns[0][1], "seçim sonrası yeni hafta")
-	t.ok(g.week_stats["beers"] == 0 and g.week_stats["gold"] == 0, "yeni hafta sayaçları sıfır")
+	t.ok(g.week_stats["beers"] == 0 and g.week_stats["gold"] == (200 if g.perk == "gift" else 0), "yeni hafta sayaçları")
 	var gold = g.resources["gold"]
 	g.start_next_week("gift")
-	t.ok(g.resources["gold"] == gold + 200, "Cömert misafir +200")
+	t.ok(g.resources["gold"] == gold + 200 and g.week_stats["gold"] == 200, "Cömert misafir +200, yeni haftanın geliri")
 	var rep = g.reputation
 	g.start_next_week("fame")
 	t.ok(g.reputation == rep + 2, "Ünlü ozan +2 itibar")
@@ -155,3 +155,25 @@ func test_hasat_kalandan_fazla_vermez(t):
 	var got = []
 	for i in 4: got.append(r.harvest(4))
 	t.ok(got == [4, 4, 2, 0] and r.amount_left == 0, "10 birimlik kaynaktan %s çıktı" % [got])
+
+# Hafta özeti veya onay penceresi açıkken kaynak yenilenmemeli, işçi iş aramamalı
+func test_duraklatmada_zaman_durur(t):
+	var m = await t.open_game()
+	var r = m.get_node("WorldMap/Tree")
+	var w = m.manual_worker
+	for x in m.get_tree().get_nodes_in_group("resources"):
+		if x.resource_type == "wood": x.amount_left = 0
+	r.amount_left = 1
+	r.harvest(1)
+	w.find_and_go_to_resource()
+	t.ok(w.current_state == w.State.IDLE, "kaynak yokken beklemeli")
+	r.amount_left = 5   # kaynak var ama oyun duruyor
+	t.paused = true
+	Engine.time_scale = 20.0
+	await t.create_timer(10.0).timeout
+	t.ok(r.amount_left == 5 and w.current_state == w.State.IDLE, "duraklatmada zaman işledi (%d)" % r.amount_left)
+	t.paused = false
+	await t.create_timer(6.0).timeout
+	Engine.time_scale = 1.0
+	t.ok(w.current_state != w.State.IDLE, "oyun sürünce işçi işe dönmeli")
+	t.ok(r.sprite.modulate.a == 1.0, "oyun sürünce kaynak yenilenmeli")

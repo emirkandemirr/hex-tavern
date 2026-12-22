@@ -132,13 +132,19 @@ def to_object(name, b, parent=None, loc=(0, 0, 0)):
     return o
 
 def export(models):
-    """models: {ad: B} veya {ad: (B, {alt_düğüm_adı: (B, konum)})}. Hareketli parça ayrı düğüm olur."""
+    """models: {ad: B} veya {ad: (B, {alt_düğüm_adı: (B, konum)})}. Hareketli parça ayrı düğüm olur.
+    İç içe düğüm: (B, konum, {alt_düğüm_adı: (B, konum[, ...])}); konumlar üst düğüme göredir."""
+    def attach(parts, parent):
+        n = 0
+        for pn, (pb, loc, *sub) in parts.items():
+            n += pb.tris() + attach(sub[0] if sub else {}, to_object(pn, pb, parent, loc))
+        return n
     os.makedirs(OUT, exist_ok=True)
     for name, spec in models.items():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         body, parts = spec if isinstance(spec, tuple) else (spec, {})
         o = to_object(name, body)
-        for pn, (pb, loc) in parts.items(): to_object(pn, pb, o, loc)
+        total = body.tris() + attach(parts, o)
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB",
                                   export_yup=True, export_apply=True, export_animations=False)
-        print("KIT", name, body.tris() + sum(p[0].tris() for p in parts.values()), "üçgen")
+        print("KIT", name, total, "üçgen")

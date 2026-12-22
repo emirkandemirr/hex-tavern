@@ -11,3 +11,4 @@
 | 2026-12-22 | Yeni başlangıç haritası yalnız yeni oyunda (`layout` alanı); eski kayıt eski haritayla açılır | lider |
 | 2026-12-22 | Bölge maliyeti: max(80+50n, 40+60n); ilk 5 bölge ucuzlar, sonrası pahalanır | lider |
 | 2026-12-22 | Bekleyen kullanıcı kararları: Şölen Defteri, Harabe, hedef sırası, duraklat/2x, boş zemine yürüyen oduncu | kullanıcı |
+| 2026-12-22 | Şölen Defteri eklenecek (ekonomi.md c bölümü) | kullanıcı |

@@ -67,3 +67,54 @@ func test_bozuk_kayit(t):
 	t.ok(FileAccess.get_file_as_string(g.SAVE_PATH + ".bak2") == "bozuk1", ".bak2")
 	g.reset_game()
 	t.ok(not g.has_save(), "yeni oyun kaydı silmeli")
+
+func reopen(t) -> Node:
+	t.paused = false
+	t.current_scene.save_now()
+	t.gm().week_pending = false
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	return t.current_scene
+
+func test_yuk_ve_bekleme_kaydi(t):
+	var m = await t.open_game()
+	var g = t.gm()
+	m.worker_al("wheat", 50)
+	var ws = m.world_map.get_children().filter(func(n): return "assigned_job" in n)
+	for w in ws: w.tasinan_miktar = 0; w.tasinan_kaynak_turu = ""
+	m.manual_worker.yuk_ver("wood", 3)
+	ws[-1].yuk_ver("wheat", 2)      # sonradan alınan işçi
+	g.orders = []; g.order_cooldown = 17.5; g.resources["wheat"] = 0
+	m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
+	m = await reopen(t)
+	m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
+	t.ok(absf(g.order_cooldown - 17.5) < 1.0, "sipariş beklemesi %f" % g.order_cooldown)
+	var loads := {}
+	for w in m.world_map.get_children():
+		if "assigned_job" in w and w.tasinan_miktar > 0:
+			loads[w.tasinan_kaynak_turu] = w.tasinan_miktar
+			t.ok(w.current_state == w.State.RETURNING and w.get_node("CarriedItem").visible and w.assigned_job == w.tasinan_kaynak_turu, "yüklü işçi eve dönmeli")
+	# kapıda yeniden doğan işçi yükünü ilk karelerde teslim etmiş olabilir
+	loads["wheat"] = loads.get("wheat", 0) + g.resources["wheat"]
+	t.ok(loads == {"wood": 3, "wheat": 2} and g.workers_total == 4, "yük %s, işçi %d" % [loads, g.workers_total])
+	var wood = g.resources["wood"]
+	m.manual_worker.on_arrival("base")
+	t.ok(g.resources["wood"] == wood + 3, "kayıttan dönen yük teslim edilmeli")
+
+func test_avantaj_onerisi_kaydi(t):
+	await t.open_game()
+	var g = t.gm()
+	g.week_time = g.WEEK_LENGTH - 0.001
+	await t.frames(3)
+	var offer = g.perk_offer.duplicate()
+	t.ok(offer.size() == 3 and JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))["perk_offer"] == offer, "öneri özet açılınca kaydedilmeli")
+	for i in 4:
+		var m = await reopen(t)
+		var names := []
+		for b in m.find_children("*", "Button", true, false):
+			for id in g.PERKS:
+				if b.is_visible_in_tree() and b.text.begins_with(g.PERKS[id]["name"]): names.append(id)
+		t.ok(t.paused and names == offer, "kapat-aç %d: %s yerine %s" % [i, offer, names])
+	g.start_next_week(offer[0])
+	t.ok(g.perk_offer.is_empty(), "sonraki hafta yeni öneri çekilmeli")
+	t.paused = false

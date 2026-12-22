@@ -107,21 +107,26 @@ func tick_week(delta: float):
 		week_stats["orders"] = stats["orders_done"] - week_stats["orders_start"]
 		week_ended.emit()
 
+var perk_offer: Array = []   # özet açıkken önerilen üç avantaj; kapat-aç yenisini çektirmez
+
 func pick_perks() -> Array:
-	var ids = PERKS.keys()
-	ids.shuffle()
-	return ids.slice(0, 3)
+	if perk_offer.is_empty():
+		var ids = PERKS.keys()
+		ids.shuffle()
+		perk_offer = ids.slice(0, 3)
+	return perk_offer
 
 func start_next_week(chosen: String):
 	perk = chosen
-	if chosen == "gift":
-		add_resource("gold", 200)
-	elif chosen == "fame":
+	perk_offer = []
+	if chosen == "fame":
 		reputation += 2
 	week += 1
 	week_time = 0.0
 	week_pending = false
 	reset_week_stats()
+	if chosen == "gift":
+		add_resource("gold", 200)   # yeni haftanın gelirine yazılır
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
@@ -238,7 +243,7 @@ func save_game(extra: Dictionary):
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats,
-		"tips_seen": tips_seen,
+		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 	}
 	data.merge(extra)
 	# Önce geçici dosya, sonra ad değişimi: yazarken çökerse eski kayıt sağlam kalır
@@ -296,6 +301,8 @@ func load_game() -> Dictionary:
 	week_time = float(data.get("week_time", 0.0))
 	perk = str(data.get("perk", ""))
 	tips_seen = data.get("tips_seen", {"*": true})
+	order_cooldown = float(data.get("order_cooldown", 4.0))
+	perk_offer = data.get("perk_offer", []).filter(func(id): return PERKS.has(id))
 	reset_week_stats()
 	for k in data.get("week_stats", {}):
 		if k in week_stats:
@@ -329,6 +336,7 @@ func reset_game():
 	perk = ""
 	orders = []
 	order_cooldown = 4.0
+	perk_offer = []
 	stats = {"beers_sold": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 	reset_week_stats()
 	workers_total = 0

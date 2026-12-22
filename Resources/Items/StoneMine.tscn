@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://6mbd51hy5bhp"]
 
 [ext_resource type="Script" uid="uid://b6qjdkokl1x2g" path="res://Resources/Items/tree.gd" id="1_qp3av"]
-[ext_resource type="Texture2D" path="res://Assets/Art/Hi/stoneCave.png" id="2_qp3av"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
 radius = 55.0
@@ -14,7 +13,6 @@ resource_type = "stone"
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1476341510]
 position = Vector2(82, 90)
 scale = Vector2(0.4585, 0.4585)
-texture = ExtResource("2_qp3av")
 
 [node name="Hitbox" type="Area2D" parent="." unique_id=221236777]
 

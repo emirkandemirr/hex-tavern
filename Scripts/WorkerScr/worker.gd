@@ -163,7 +163,16 @@ func find_and_go_to_resource():
 		# Kaynak tukenmis olabilir (yenilenir): bosta kalma, 1.5 sn sonra tekrar ara
 		current_state = State.IDLE
 		if assigned_job != "none":
-			get_tree().create_timer(1.5).timeout.connect(_retry_job)
+			get_tree().create_timer(1.5, false).timeout.connect(_retry_job)
+
+# Kayıttan dönen yük: işçi doğrudan teslimata gider
+func yuk_ver(tur: String, miktar: int):
+	if miktar <= 0 or not JOB_TEXTURES.has(tur):
+		return
+	tasinan_kaynak_turu = tur
+	tasinan_miktar = miktar
+	carried_item_sprite.visible = true
+	current_state = State.RETURNING
 
 # -- EMİRLER --
 func go_harvest(resource_node):

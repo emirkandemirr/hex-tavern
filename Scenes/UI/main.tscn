@@ -7,7 +7,6 @@
 [ext_resource type="Texture2D" uid="uid://dd4ub6o1rl8eu" path="res://Assets/Art/UI/kit/icon_gold.png" id="5_cfy4c"]
 [ext_resource type="Texture2D" uid="uid://dxclrcxo7ykon" path="res://Assets/Art/UI/kit/icon_beer.png" id="6_e2wfg"]
 [ext_resource type="PackedScene" uid="uid://d1mkqufj16wjg" path="res://Scenes/Buildings/tavern.tscn" id="6_tvx3w"]
-[ext_resource type="Texture2D" uid="uid://vwxv52rxq8tx" path="res://Assets/Art/UI/buildMenu.png" id="7_tdsbn"]
 [ext_resource type="PackedScene" uid="uid://s7jmqtgji6ea" path="res://Scenes/World/world_map.tscn" id="7_tvx3w"]
 [ext_resource type="Texture2D" uid="uid://7m3l0htpe8lk" path="res://Assets/Art/UI/kit/icon_hammer.png" id="8_2q0ry"]
 [ext_resource type="Script" uid="uid://cfrasomyjmdi7" path="res://Scenes/Components/CameraControl.gd" id="8_4jq3l"]
@@ -141,18 +140,6 @@ offset_bottom = 252.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-
-[node name="TextureRect" type="TextureRect" parent="CanvasLayer/BuildMenu" unique_id=828603441]
-layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -361.0
-offset_right = -200.0
-grow_horizontal = 2
-grow_vertical = 0
-texture = ExtResource("7_tdsbn")
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CanvasLayer/BuildMenu" unique_id=1061714121]
 layout_mode = 1

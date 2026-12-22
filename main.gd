@@ -255,6 +255,7 @@ func _ready():
 	add_child(preload("res://Scripts/FX/ambient.gd").new())
 	setup_daylight()
 	setup_autosave()
+	GameManager.week_ended.connect(func(): save_now.call_deferred())   # önerilen avantajlar kayda girsin
 	setup_view3d()
 	
 	if build_menu:
@@ -923,9 +924,6 @@ func setup_ui_theme():
 	for tr in $CanvasLayer/ResourcePanel.get_children():
 		if tr is TextureRect and tr.texture != null:
 			tr.texture = UIStyle.badge(tr.texture, 192, 0.66, 0.22)
-	var old_bg = build_menu.get_node_or_null("TextureRect")
-	if old_bg:
-		old_bg.visible = false
 	var mp = Panel.new()
 	mp.set_anchors_preset(Control.PRESET_CENTER)
 	mp.offset_left = -656
@@ -1154,15 +1152,17 @@ func save_now():
 	if not is_inside_tree():
 		return  # ertelenmiş kayıt, sahne değiştikten sonra çalıştı
 	var jobs = []
+	var loads = []   # jobs ile aynı sırada: [tür, miktar], eli boşsa []
 	for child in world_map.get_children():
 		if "assigned_job" in child and child.assigned_job != "none":
 			jobs.append(child.assigned_job)
+			loads.append([child.tasinan_kaynak_turu, child.tasinan_miktar] if child.tasinan_miktar > 0 else [])
 	var toks = []
 	for r in get_tree().get_nodes_in_group("resources"):
 		var tk = token_of(r)
 		if tk != null:
 			toks.append([r.position.x, r.position.y, tk.number])
-	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed})
+	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed})
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -1188,15 +1188,18 @@ func restore_from_save(save: Dictionary):
 	var mevcut = {}
 	for child in world_map.get_children():
 		if "assigned_job" in child and child.assigned_job != "none":
-			mevcut[child.assigned_job] = mevcut.get(child.assigned_job, 0) + 1
-	for job in save.get("workers", []):
-		if mevcut.get(job, 0) > 0:
-			mevcut[job] -= 1
-			continue
-		var w = worker_scene.instantiate()
-		w.assigned_job = job
-		w.position = $WorldMap/Tavern.position + GameManager.DOOR
-		world_map.add_child(w)
+			mevcut.get_or_add(child.assigned_job, []).append(child)
+	var jobs = save.get("workers", [])
+	var loads = save.get("worker_loads", [])
+	for i in jobs.size():
+		var w = mevcut.get(jobs[i], []).pop_front()
+		if w == null:
+			w = worker_scene.instantiate()
+			w.assigned_job = jobs[i]
+			w.position = $WorldMap/Tavern.position + GameManager.DOOR
+			world_map.add_child(w)
+		if i < loads.size() and loads[i].size() == 2:
+			w.yuk_ver(str(loads[i][0]), int(loads[i][1]))
 	update_ui_all()
 	update_worker_counts()
 	GameManager.check_goals()

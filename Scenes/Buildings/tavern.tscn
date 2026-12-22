@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://d1mkqufj16wjg"]
 
 [ext_resource type="Texture2D" path="res://Assets/Art/Hi/tavern_top.png" id="1_6oemn"]
-[ext_resource type="Texture2D" path="res://Assets/Art/Hi/tavern_ground.png" id="3_ground"]
 [ext_resource type="Script" uid="uid://uqdwe5jl5dr1" path="res://Scenes/Buildings/tavern.gd" id="1_wcgiy"]
 
 [node name="Tavern" type="Node2D" unique_id=1726591819 groups=["base"]]
@@ -11,7 +10,6 @@ script = ExtResource("1_wcgiy")
 z_index = -1
 position = Vector2(83, 96)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("3_ground")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=734389457 groups=["base"]]
 position = Vector2(83, 96)

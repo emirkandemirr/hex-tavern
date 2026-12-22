@@ -27,7 +27,12 @@ const TAVERN_CHIMNEYS := [Vector3(0.36, 1.52, -0.26), Vector3(-0.625, 1.68, -0.0
 # Toprak hex'ler: TileSet kaynak numarası -> model
 const DIRT_MODELS := {0: "tile_dirt_a", 8: "tile_dirt_b", 9: "tile_dirt_c", 10: "tile_dirt_d"}
 # Boş çıkan yeni bölgelerin zemin çeşidi: hücre özeti (0-6) -> model; dosyası olmayan çim kalır
-const MEADOW_MODELS := {1: "tile_meadow", 2: "tile_stumps", 3: "tile_heath", 4: "tile_path", 5: "tile_pebbles", 6: "tile_mushroom"}
+const MEADOW_MODELS := {1: "tile_meadow", 2: "tile_stumps", 3: "tile_heath", 5: "tile_pebbles", 6: "tile_mushroom"}
+# tile_path burada yok: düz bir parça, uçları ancak başka patikaya bağlanınca anlamlı. Yukarıdaki özet
+# komşu hücrelere hiç aynı numarayı vermez, yani patika tek başına kalıp çimde biterdi.
+# Başlangıç haritasındaki çimin çeşitleri; hücreye göre sabit, komşu hücreler aynı çeşidi almaz
+const LAWN_MODELS := ["tile_meadow", "tile_heath", "tile_pebbles", "tile_mushroom"]
+const LAWN_SHARE := 0.35
 # Sis hücresindeki kaynak izi: tür -> [model, ölçek, dik durması için Z dönüşü]
 const TRACE_MODELS := {
 	"wood": ["prop_tree", 0.62, 0.0],
@@ -66,6 +71,7 @@ var mat_fog: StandardMaterial3D
 var meshes := {}          # model adı -> Mesh
 var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
 var grounds := {}         # "grass"/"fog"/toprak kaynak no/çeşit modeli -> MultiMeshInstance3D
+var lawn := {}            # hücre -> çim çeşidi (setup_lawn)
 var traces := {}          # kaynak türü -> MultiMeshInstance3D (sisteki iz)
 var free_cells: MultiMeshInstance3D    # yapı koyarken kurulabilir hücreler
 var place_mark: MeshInstance3D         # hayaletin altındaki hücre
@@ -120,6 +126,7 @@ func _ready():
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		grounds[k] = mi
+	setup_lawn()
 	setup_traces()
 	setup_placement()
 	# 2D zemini gizle (veri olarak kalır)
@@ -192,9 +199,9 @@ func setup_environment():
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 
 	tavern_light = OmniLight3D.new()
-	tavern_light.light_color = Color(1.0, 0.70, 0.42)
-	tavern_light.omni_range = 2.2
-	tavern_light.omni_attenuation = 1.4
+	tavern_light.light_color = Color(1.0, 0.48, 0.20)     # çim yeşiliyle çarpılınca sarıya kaçmasın
+	tavern_light.omni_range = 4.2
+	tavern_light.omni_attenuation = 1.0
 	add_child(tavern_light)
 
 # ---------- modeller ----------
@@ -301,6 +308,43 @@ func make_dirt_mesh() -> Mesh:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	st.set_material(mat)
 	return st.commit()
+
+# ---------- çim çeşitleri ----------
+func setup_lawn():
+	var kinds := LAWN_MODELS.filter(func(n): return grounds.has(n))
+	if kinds.is_empty():
+		return
+	# yalnız başlangıç haritası: açılan bölgeler ve oyuncunun yapıları seçimi değiştirmesin
+	var skip := {}
+	for u in main.unlocked:
+		skip[Vector2i(int(u[0]), int(u[1]))] = true
+	for n in world_map.get_children():
+		if n.is_in_group("resources") or n.is_in_group("base") or n.scene_file_path.ends_with("dice_tower.tscn"):
+			skip[tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))] = true
+	var cells := []
+	for c in tile_map.get_used_cells():
+		if tile_map.get_cell_source_id(c) == 1 and not skip.has(c):
+			cells.append([hash(c), c])
+	cells.sort()      # karışık ama her açılışta aynı sıra
+	var want := roundi(cells.size() * LAWN_SHARE)
+	var used := {}
+	# önce birbirinden ayrık hücreler, oran dolmazsa komşusundan farklı çeşitle ara hücreler
+	for apart in [true, false]:
+		for e in cells:
+			if lawn.size() >= want:
+				return
+			if lawn.has(e[1]):
+				continue
+			var near := tile_map.get_surrounding_cells(e[1]).filter(func(c): return lawn.has(c)).map(func(c): return lawn[c])
+			if apart and not near.is_empty():
+				continue
+			var best := ""
+			for kind in kinds:      # en az kullanılan uygun çeşit
+				if not near.has(kind) and (best == "" or used.get(kind, 0) < used.get(best, 0)):
+					best = kind
+			if best != "":
+				lawn[e[1]] = best
+				used[best] = used.get(best, 0) + 1
 
 # ---------- sisteki kaynak izi ----------
 func setup_traces():
@@ -475,6 +519,8 @@ func _forget(n: Node):
 func make_char(n: Node, model: String) -> CharView:
 	var c := CharView.new()
 	c.setup(model_scene(model))
+	if model == "char_farmer":
+		c.lift = 0.65      # yaba geniş şapkaya değmesin
 	add_child(c)
 	chars[n] = c
 	n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
@@ -749,9 +795,14 @@ func rebuild_ground():
 		var src := tile_map.get_cell_source_id(c)
 		if empties.has(c) and not grass.has(c):
 			var kind: String = MEADOW_MODELS.get(absi(c.x * 5 + c.y * 11) % 7, "grass")
+			for near in tile_map.get_surrounding_cells(c):
+				if lawn.get(near, "") == kind and not empties.has(near):
+					kind = "grass"
 			lists[kind if grounds.has(kind) else "grass"].append(c)
-		elif grass.has(c) or src == 1:
+		elif grass.has(c):
 			lists["grass"].append(c)
+		elif src == 1:
+			lists[lawn.get(c, "grass")].append(c)
 		else:
 			lists[src if DIRT_MODELS.has(src) else 0].append(c)
 	lists["fog"] = fog_layer.get_used_cells()
@@ -776,9 +827,9 @@ func sync_light():
 	mat_glow.emission_energy_multiplier = lerpf(0.7, 2.2, night) * flick
 	for n in views:
 		if views[n]["kind"] == "building_tavern":
-			tavern_light.position = views[n]["root"].position + Vector3(0.0, 0.45, 0.85)
+			tavern_light.position = views[n]["root"].position + Vector3(0.0, 1.3, 1.5)
 			var smokes: Array = views[n]["smokes"]
 			for i in smokes.size():
 				smokes[i].visible = night > 0.0 and (i == 0 or views[n]["model"] != TAVERN_TIERS[0])
 				smokes[i].modulate.a = 0.55 * night
-	tavern_light.light_energy = lerpf(0.2, 0.9, night) * flick
+	tavern_light.light_energy = lerpf(0.1, 1.1, night) * flick

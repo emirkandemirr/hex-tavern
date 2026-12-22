@@ -1,6 +1,6 @@
 """İşçiler ve misafirler. blender -b -P art-src/kit/chars.py [-- model1 ...]
 Boy ~0.60, ön yüz -Y, köken ayak tabanı ortası. Alt düğümler: leg_l, leg_r, arm_l, arm_r (l = karakterin solu = +X).
-Eklem kökenleri kalça ve omuzda; yürüme için X ekseninde döndürülür. Alet arm_r içinde."""
+Eklem kökenleri kalça ve omuzda; yürüme için X ekseninde döndürülür. İşçilerde alet, arm_r altında ayrı `tool` düğümü; kökeni el (sapın tutulduğu yer)."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import B, export
@@ -45,15 +45,15 @@ def arm(side, sleeve, skin):
     b.box((s*.028, -.014, -.142), (.048, .05, .046), skin)
     return b
 
-def figure(body, legs, al, ar, w=.112):
+def figure(body, legs, al, ar, w=.112, tool=None):
+    sub = ({"tool": (tool, HAND)},) if tool else ()
     return (body, {"leg_l": (legs, (.048, 0, HIP)), "leg_r": (legs, (-.048, 0, HIP)),
-                   "arm_l": (al, (w, 0, SHO - .012)), "arm_r": (ar, (-w, 0, SHO - .012))})
+                   "arm_l": (al, (w, 0, SHO - .012)), "arm_r": (ar, (-w, 0, SHO - .012), *sub)})
 
 HAND = (-.028, -.014, -.142)
 def handle(b, lo, hi, tilt=.10):
-    """Elden geçen sap; öne doğru hafif yatık. Üst ucu döndürür."""
-    x, y, z = HAND
-    a, t = (x, y - tilt * lo, z + lo), (x, y - tilt * hi, z + hi)
+    """Elden (0,0,0) geçen sap; öne doğru hafif yatık. Üst ucu döndürür."""
+    a, t = (0, -tilt * lo, lo), (0, -tilt * hi, hi)
     b.beam(a, t, .022, "wood"); return t
 
 def lumberjack():
@@ -61,11 +61,11 @@ def lumberjack():
     loft(b, [(.348, .05, .035), (.375, .092, .05), (.418, .108, .052)], "timber", n=6, y=-.062)   # sakal
     loft(b, [(.485, .117, .112), (.52, .117, .112), (.565, .098, .094), (.592, .05, .05)], ["timber+", "roof-", "roof-"])   # bere
     b.box((0, -.074, .275), (.125, .012, .012), "roof-")
-    ar = arm(-1, "roof", "wood+"); x, y, z = handle(ar, -.10, .27)
+    ar, tl = arm(-1, "roof", "wood+"), B(); x, y, z = handle(tl, -.10, .27)
     z -= .035; w = .015                                   # balta: ağız dışa (-X)
-    ar.add([(x+.028,y-w,z-.024),(x+.028,y+w,z-.024),(x+.028,y+w,z+.024),(x+.028,y-w,z+.024),(x-.085,y-.004,z-.062),(x-.085,y+.004,z-.062),(x-.085,y+.004,z+.05),(x-.085,y-.004,z+.05)],
+    tl.add([(x+.028,y-w,z-.024),(x+.028,y+w,z-.024),(x+.028,y+w,z+.024),(x+.028,y-w,z+.024),(x-.085,y-.004,z-.062),(x-.085,y+.004,z-.062),(x-.085,y+.004,z+.05),(x-.085,y-.004,z+.05)],
            [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)], ["stone2","stone+","stone","stone","stone+","stone+"])
-    return figure(b, leg("timber+", "timber-"), arm(1, "roof", "wood+"), ar)
+    return figure(b, leg("timber+", "timber-"), arm(1, "roof", "wood+"), ar, tool=tl)
 
 def farmer():
     b = B(); torso(b, "cream", "wood-", buckle=False); head(b, "wood+")
@@ -73,21 +73,21 @@ def farmer():
     for x in (-.043, .043): b.box((x, -.058, .33), (.02, .03, .045), "grass2-", rot=(-.35, 0, 0))
     loft(b, [(.49, .205, .195), (.503, .20, .19), (.518, .115, .108)], "wheat", n=9)     # hasır şapka
     loft(b, [(.51, .108, .102), (.533, .105, .1), (.575, .085, .08), (.592, .045, .042)], ["roof", "wheat+", "wheat+"], n=9)
-    ar = arm(-1, "cream", "wood+"); x, y, z = handle(ar, -.18, .16)
-    ar.box((x, y, z), (.115, .02, .022), "wood-")         # yaba
-    for d in (-.048, 0, .048): ar.beam((x + d, y, z), (x + d, y - .018, z + .085), .015, "stone2")
-    return figure(b, leg("grass2", "timber"), arm(1, "cream", "wood+"), ar)
+    ar, tl = arm(-1, "cream", "wood+"), B(); x, y, z = handle(tl, -.18, .16)
+    tl.box((x, y, z), (.115, .02, .022), "wood-")         # yaba
+    for d in (-.048, 0, .048): tl.beam((x + d, y, z), (x + d, y - .018, z + .085), .015, "stone2")
+    return figure(b, leg("grass2", "timber"), arm(1, "cream", "wood+"), ar, tool=tl)
 
 def miner():
     b = B(); torso(b, "stone", "timber"); head(b, "cream")
     b.box((0, -.09, .398), (.08, .03, .02), "stone2-")     # bıyık
     loft(b, [(.485, .137, .135, -.006), (.503, .134, .132, -.006), (.508, .12, .114), (.56, .10, .095), (.592, .05, .048)], ["stone2-", "stone2-", "stone2", "stone2+"])
     b.box((0, -.112, .54), (.056, .04, .048), "timber-"); b.box((0, -.134, .54), (.038, .014, .034), "glow+")
-    ar = arm(-1, "stone", "cream"); x, y, z = handle(ar, -.10, .27)
+    ar, tl = arm(-1, "stone", "cream"), B(); x, y, z = handle(tl, -.10, .27)
     z -= .022; p = [(-.125, -.045), (-.065, .004), (0, .014), (.065, .004), (.125, -.045)]   # kazma: kavisli iki uç, savurma düzleminde (başa girmez)
     for (x0, z0), (x1, z1), w in zip(p, p[1:], (.024, .034, .034, .024)):
-        ar.beam((x, y + x0, z + z0), (x, y + x1, z + z1), w, "stone" if w > .03 else "stone+", .026)
-    return figure(b, leg("dirt2", "timber-"), arm(1, "stone", "cream"), ar)
+        tl.beam((x, y + x0, z + z0), (x, y + x1, z + z1), w, "stone" if w > .03 else "stone+", .026)
+    return figure(b, leg("dirt2", "timber-"), arm(1, "stone", "cream"), ar, tool=tl)
 
 def guest_a():
     """Gezgin: hardal tunik, geniş kenarlı tüylü şapka, omuz pelerini"""

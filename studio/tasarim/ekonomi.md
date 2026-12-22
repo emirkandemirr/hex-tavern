@@ -1,6 +1,6 @@
 # Ekonomi: ölçüm, uzun oyun yönü, şartname
 
-Durum: **öneri**. (c) bölümü yeni mekaniktir, **kullanıcı onayı ister**. (d) bölümü onay istemez.
+Durum: (c) bölümü **kullanıcı tarafından onaylandı** (22 Aralık 2026), uygulanıyor. (d) uygulandı; bölge maliyeti yerine genisleme.md C2 eğrisi kullanıldı.
 
 **Özet:** Oyundaki bütün anlamlı harcamalar 3. haftada biter, sonra her hafta 5-7 bin altın boşa birikir. Küçük sayı ayarları bunu çözmez (6. hafta kasası 24,3 binden 22,7 bine iner). Öneri **Şölen Defteri**: hafta sonunda bir şölen daveti seçilir, altını peşin ödenir, malı hafta içinde toplanır. Modelde hafta sonu kasası ortalama 3,2 binin altında kalır; hedefin bitişi yaklaşık 7 dakikadan 27-31 dakikaya uzar.
 

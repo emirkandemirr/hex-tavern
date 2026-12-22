@@ -11,6 +11,9 @@ const CARRY_POS := Vector3(0.0, 0.21, -0.14)   # yük sırtta durur (karakter bo
 var model: Node3D
 var legs: Array[Node3D] = []   # sol, sağ
 var arms: Array[Node3D] = []
+var tool: Node3D               # arm_r altında, elde kökenli alet (yoksa null)
+var tool_rest := Basis.IDENTITY
+var lift := 1.0                # vuruşta kaldırma miktarı (1 = baş üstü)
 var carry := {}                # tür -> yük modeli (bir kez kurulur, sonra gizlenir)
 var carry_kind := ""
 var speed := 0.0
@@ -30,6 +33,9 @@ func setup(m: Node3D):
 			if j != null:
 				j.set_meta("side", 1.0 if i == 0 else -1.0)
 				pair[2].append(j)
+	tool = m.find_child("tool", true, false) as Node3D
+	if tool != null:
+		tool_rest = tool.basis
 	phase = randf() * TAU      # yan yana duranlar aynı anda nefes almasın
 
 func strike():
@@ -90,10 +96,16 @@ func tick(pos: Vector3, dt: float, size: float):
 	model.rotation.x = 0.0
 	if swing < 1.0:
 		swing = minf(swing + dt / SWING_TIME, 1.0)
-		# geril (0-0.55), hızla vur (0.55-0.75), bırak. Alet elden omza doğru uzandığı için
-		# ucunun öne inmesi kolun geriye dönmesiyle olur; gövde de vuruşa eğilir.
+		# geril (0-0.55), hızla vur (0.55-0.75), bırak
 		var up := smoothstep(0.0, 0.5, swing) * (1.0 - smoothstep(0.55, 0.75, swing))
 		var hit := smoothstep(0.55, 0.75, swing) * (1.0 - smoothstep(0.8, 1.0, swing))
-		if not arms.is_empty():
+		if tool != null and not arms.is_empty():
+			# geniş vuruş: kol başın üstüne kalkar, öne iner; alet elde kolun uzantısına döner
+			var use := maxf(up, hit)
+			arms[-1].rotation.x = lerpf(arms[-1].rotation.x, 0.0, use) - 2.6 * lift * up - 1.0 * hit
+			# Y dönüşü keskin ağzı vuruş yönüne çevirir
+			tool.basis = Basis(Vector3.RIGHT, 2.1 * lift * up + 2.6 * hit) * Basis(Vector3.UP, PI / 2.0 * use) * tool_rest
+		elif not arms.is_empty():
+			# alet kola gömülü ve omza uzanıyor: ucunun öne inmesi kolun geriye dönmesiyle olur
 			arms[-1].rotation.x = lerpf(arms[-1].rotation.x, 0.0, maxf(up, hit)) - 0.9 * up + 1.45 * hit
 		model.rotation.x = 0.42 * hit - 0.12 * up

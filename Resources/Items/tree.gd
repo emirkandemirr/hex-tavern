@@ -13,17 +13,12 @@ var fare_uzerimde_mi = false
 @onready var sprite = $Sprite2D
 @onready var base_scale: Vector2 = $Sprite2D.scale
 
-# Odun ağaçları iki katman: zemin+gölge (sabit) ve taç (rüzgarda sallanır)
-const TREE_VARIANTS = ["tree", "tree_b", "tree_c", "tree_d"]
+# Sprite'lar resimsizdir: çizim 3D'de, düğümler konum/ölçek/sarsıntı verisi taşır (world_view.gd okur)
 
 @onready var crown: Sprite2D = get_node_or_null("Sprite2D/Crown")
 
 func _ready():
-	# Odun kaynaklarında konuma göre ağaç çeşidi (her açılışta aynı)
 	if resource_type == "wood":
-		var idx = int(abs(position.x * 7.0 + position.y * 13.0)) % TREE_VARIANTS.size()
-		sprite.texture = load("res://Assets/Art/Hi/%s_ground.png" % TREE_VARIANTS[idx])
-		crown.texture = load("res://Assets/Art/Hi/%s_top.png" % TREE_VARIANTS[idx])
 		crown.visible = true
 		start_wind_sway()
 	if has_node("Hitbox"):
@@ -74,7 +69,7 @@ func tukenme_efekti():
 	sprite.modulate = Color(0.5, 0.5, 0.5, 0.5) # Gri ve yarı şeffaf yap
 	
 	# 2. Yenilenme Zamanlayıcısı Kur (Kodla Timer yaratıyoruz)
-	var timer = get_tree().create_timer(5.0) # 5 Saniye sonra büyü
+	var timer = get_tree().create_timer(5.0, false) # 5 oyun saniyesi sonra büyü (duraklatmada işlemez)
 	timer.timeout.connect(yenilen)
 
 func yenilen():
