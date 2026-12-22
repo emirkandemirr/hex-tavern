@@ -521,6 +521,7 @@ func make_char(n: Node, model: String) -> CharView:
 	c.setup(model_scene(model))
 	if model == "char_farmer":
 		c.lift = 0.65      # yaba geniş şapkaya değmesin
+		c.twist = 0.0
 	add_child(c)
 	chars[n] = c
 	n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
