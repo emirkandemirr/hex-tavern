@@ -44,3 +44,7 @@ Sıra 0.5 > 0.6 > 0.7 > 0.8; kaynaklar değirmen/kereste/demirciye; taverna içi
 3. kod-sistem + seviye-harita: değirmen, kereste, demirci başta hazır; kaynak kendi yapısına. Bonus ve yapı hedefleri buna göre ayarlansın.
 4. Misafir sıklığı: 2-3 ayarı ölç, uygulamadan kullanıcıya göster.
 5. tasarim-deneyim: hedefler bitince gelen yeni görevlerin taslağı, uygulamadan kullanıcıya göster.
+6. Yerleşim bonusu (ONAYLI; 3. maddeden hemen sonra yap): değirmen tarlaya, kereste ormana, demirci taşa komşuysa verimi artar.
+   - tasarim-ekonomi: bugünkü sabit +1 yerine mi, üstüne mi; tavan kaç komşu; üç bot profiliyle ölç. Tükenen kaynak komşu sayılsın mı, karar ver.
+   - kod-gorunum: yapı yerleştirirken hayalet üstünde kazanılacak bonus ikon + sayı görünsün, bonus veren hücreler belli olsun. Bonus yerleştirmeden önce okunmuyorsa mekanik işe yaramaz.
+   - seviye-harita: başta verilen üç yapı bonusu öğretecek yerde dursun, ama en iyi yerler oyuncuya kalsın. Eski kayıtta yapılar yerinde kalır, bonusu yeniden hesaplanır.

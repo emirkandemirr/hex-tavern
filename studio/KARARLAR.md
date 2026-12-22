@@ -19,3 +19,4 @@
 | 2026-12-22 | Yazı tipi Alegreya (OFL, Google Fonts), `Assets/Fonts/` | kullanıcı |
 | 2026-12-22 | Büyüme yönü: kaynak kendi yapısına, daha çok görev, şehir, ordu ve komşu köyler, taverna içi (`YOL_HARITASI.md`) | kullanıcı; ayrıntılar onay bekliyor |
 | 2026-12-22 | İşçi bedeli her alımda artacak (0.5). Mevcut işçiler kalır. Eğri botla seçilecek | kullanıcı |
+| 2026-12-22 | Yerleşim bonusu 0.5e eklenecek: yapının komşu kaynaklara göre verimi artar | kullanıcı |
