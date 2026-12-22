@@ -13,6 +13,7 @@
 
 ## Sprint 3: arayüz "tavernanın eşyaları" (hedef 0.4.0)
 - Parçalar: grafik-cevre; uygulama: kod-gorunum; yön: `studio/tasarim/arayuz_yonu.md`
-- 0.4.0 sonrası: küçük pencerede yazı ölçeği, zar jetonunu el yapımı parçaya çevirme, temiz kopyada import hatası (kod-sistem)
+- 0.4.1: küçük pencerede yazı ölçeği, ahşap zar jetonu, temiz kopyada CI: TAMAM
+- Kalan: 1280x720 hedef metninde tek kelime alt satıra düşüyor; menü açıkken ipucu buğdayı örtüyor
 - Taverna sv.2/3 portreleri, çiftçi portresini yeni yabayla eşitleme (grafik-bina, grafik-cevre)
 - "Hoş geldin" ipucu ormanın üstüne biniyor (kod-gorunum)
