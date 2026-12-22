@@ -32,9 +32,39 @@ const PLAIN := {
 }
 
 static var _meta = null
+static var small := 0.0             # 0: tam boy, 1: küçük pencere (1280x720 ve altı); yazı ve kutular buna göre büyür
 static var _tex := {}
 static var _box := {}
 static var _art := {}
+
+
+# ---------- küçük pencere ----------
+# En küçük yazı (18, ekranda 20 px) pencere küçülünce de ekranda ~16 px kalsın diye büyür; 1280x720'den
+# küçüğünde sınırda kalır. Büyük yazılar daha az büyür, düzen taşmaz.
+static func fit_window(w: Window) -> void:
+	var zoom := minf(w.size.x / 1920.0, w.size.y / 1080.0)
+	var now := (clampf(16.0 / maxf(zoom, 0.1), 20.0, 24.0) - 20.0) / 4.0
+	var tips := ThemeDB.get_default_theme()      # fareyle üstünde durunca çıkan yazı da kâğıt
+	tips.set_stylebox("panel", "TooltipPanel", box("slip", "", Vector4(14, 18, 14, 12)))
+	tips.set_color("font_color", "TooltipLabel", INK)
+	tips.set_constant("outline_size", "TooltipLabel", 0)
+	tips.set_font_size("font_size", "TooltipLabel", roundi(20 + 4 * now))
+	if is_equal_approx(now, small):
+		return
+	small = now
+	for c in w.get_tree().get_nodes_in_group("ui_font"):
+		_apply_size(c)
+
+
+static func _set_size(c: Control, font_size: int) -> void:
+	c.set_meta("font_px", font_size * TEXT_SCALE)
+	c.add_to_group("ui_font")
+	_apply_size(c)
+
+
+static func _apply_size(c: Control) -> void:
+	var px: float = c.get_meta("font_px")
+	c.add_theme_font_size_override("font_size", roundi(px + 4.0 * small * clampf(1.0 - (px - 20.2) / 16.0, 0.0, 1.0)))
 
 
 # ---------- parçalar ----------
@@ -129,7 +159,7 @@ static func button(b: Button, font_size: int = 18, kind: String = "btn", pad := 
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_disabled_color", INK)
 	b.add_theme_font_override("font", TITLE_FONT)
-	b.add_theme_font_size_override("font_size", roundi(font_size * TEXT_SCALE))
+	_set_size(b, font_size)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -152,17 +182,22 @@ static func inside(b: BaseButton, content: Control, at: Rect2) -> void:
 	for c in content.find_children("*", "Control", true, false):
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(content)
-	content.position = at.position
-	content.size = at.size
+	place_inside(content, at)
 	b.draw.connect(func():
 		var st := {BaseButton.DRAW_HOVER: "hover", BaseButton.DRAW_PRESSED: "pressed", BaseButton.DRAW_HOVER_PRESSED: "pressed"}
-		content.position.y = at.position.y + SHIFT.get(st.get(b.get_draw_mode(), ""), 0.0))
+		content.position.y = content.get_meta("at").position.y + SHIFT.get(st.get(b.get_draw_mode(), ""), 0.0))
+
+
+static func place_inside(content: Control, at: Rect2) -> void:
+	content.set_meta("at", at)
+	content.position = at.position
+	content.size = at.size
 
 
 # ---------- yazı ----------
 # Ahşap üstünde: krem, koyu çevreli
 static func label(l: Label, font_size: int = 22) -> void:
-	l.add_theme_font_size_override("font_size", roundi(font_size * TEXT_SCALE))
+	_set_size(l, font_size)
 	l.add_theme_color_override("font_color", CREAM)
 	l.add_theme_color_override("font_outline_color", INK)
 	l.add_theme_constant_override("outline_size", 5)

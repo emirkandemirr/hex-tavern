@@ -226,6 +226,8 @@ func apply_layout(save: Dictionary):
 			w.find_and_go_to_resource()
 
 func _ready():
+	get_window().size_changed.connect(fit_ui)
+	UIStyle.fit_window(get_window())
 	var save = GameManager.load_game()
 	map_seed = int(save.get("map_seed", randi() & 0x7fffffff))
 	apply_layout(save)
@@ -674,6 +676,8 @@ func setup_card(b: Button, title: String, icon_id: String, cost_rows: Array):
 	var cost = UIStyle.Cost.new(cost_rows, 24, 18)
 	UIStyle.inside(b, cost, Rect2(102, 38, 150, 50))
 	var status = UIStyle.text("", 18, true)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_constant_override("line_spacing", -6)
 	UIStyle.inside(b, status, Rect2(102, 44, 150, 30))
 	b.set_meta("pic", pic)
 	b.set_meta("cost", cost)
@@ -971,6 +975,22 @@ func setup_ui_theme():
 		hex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		UIStyle.inside(btn_toggle_menu, UIStyle.icon("hammer", 92), Rect2(35, 40, 92, 92))
 	refresh_build_buttons()
+	fit_ui()
+
+# Pencere küçülünce yazılar büyür (ui_style.gd); sabit ölçülü raf ve kartlar da yer açar
+func fit_ui():
+	UIStyle.fit_window(get_window())
+	var t = UIStyle.small
+	menu_shelf.offset_top = 314 - 14 * t
+	btn_build_blacksmith.get_parent().offset_top = 336 - 14 * t
+	for b in build_buttons.values() + [tavern_button, token_button]:
+		b.custom_minimum_size.y = 108 + 14 * t
+		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
+		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
+		UIStyle.place_inside(b.get_meta("status"), Rect2(102, 44 + 2 * t, 142, 30))
+	for b in worker_info:
+		# küçük pencerede bedel alt satıra iner, ad ile çivi arasına sıkışmasın
+		UIStyle.place_inside(worker_info[b]["cost"], Rect2(204, 9 + 24 * t, 70, 30))
 
 # Kaynak kirişi: tavana zincirle asılı, içindeki sayılar kadar geniş
 func setup_beam():

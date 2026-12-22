@@ -90,6 +90,8 @@ func _next():
 	if current["kind"] == "bilgi": label.remove_theme_font_override("font")
 	else: UIStyle.title(label)      # renkli yazı kalın, parşömende okunsun
 	label.add_theme_color_override("font_color", {"iyi": UIStyle.GREEN, "hata": UIStyle.RED}.get(current["kind"], UIStyle.INK))
+	label.custom_minimum_size.x = 660 + 110 * UIStyle.small
+	panel.custom_minimum_size.x = 700 + 110 * UIStyle.small
 	panel.reset_size()
 
 func _process(delta: float):

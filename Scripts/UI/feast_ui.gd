@@ -21,6 +21,7 @@ func _ready():
 	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	add_child(box)
+	resized.connect(func(): position.x = 1900 - size.x)      # sağ kenarı sabit
 	GameManager.feast_changed.connect(refresh)
 	GameManager.resource_changed.connect(func(_t, _a): refresh())
 	refresh()
@@ -45,7 +46,7 @@ func build():
 		box.add_child(make_row(kind, "beer" if kind == "beer" else f["goods"]))
 	var luck = HBoxContainer.new()
 	luck.add_theme_constant_override("separation", 10)
-	token = Art.Token.new(f["lucky"], 40)
+	token = Art.Token.new(f["lucky"], 46 + 8 * UIStyle.small)
 	luck.add_child(token)
 	note = UIStyle.text("", 18, true)
 	luck.add_child(note)

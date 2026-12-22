@@ -278,3 +278,43 @@ func test_siparis_olayi(t):
 	g.tick_orders(200.0)
 	t.ok(got.size() == 2 and got[1][0] == "failed" and got[1][1] == 1, "kaçan sipariş olayı")
 	g.order_event.disconnect(on)
+
+# 1280x720: en küçük yazı ekranda ~16 px, hiçbir şey taşmaz; pencere büyüyünce tam boy geri gelir
+func test_kucuk_pencere(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	var shelf_top: float = m.menu_shelf.offset_top
+	t.root.size = Vector2i(1280, 720)
+	g.orders = []
+	for i in 3: g.orders.append({"item": "wheat", "qty": 18, "reward": 236, "left": 150.0, "total": 150.0})
+	g.orders_changed.emit()
+	g.feast = g.make_feast(3, "wheat", 6)
+	g.feast_changed.emit()
+	g.tool_level = g.MAX_TOOL_LEVEL
+	m.toggle_build_menu()
+	await t.create_timer(0.5).timeout
+	for c in m.get_node("CanvasLayer").find_children("*", "Control", true, false):
+		if (c is Label or (c is Button and c.text != "")) and c.is_visible_in_tree():
+			t.ok(c.get_theme_font_size("font_size") * 720.0 / 1080.0 >= 15.9, "küçük yazı: " + c.text)
+	var screen := Rect2(0, 0, 1920, 1080)
+	var cards = m.build_buttons.values() + [m.tavern_button, m.token_button]
+	for b in cards + [m.farmer_button, m.miner_button, m.build_button]:
+		t.ok(screen.encloses(b.get_global_rect()) and not b.get_global_rect().intersects(m.btn_toggle_menu.get_global_rect()), "düğme taşıyor: " + b.text)
+	for b in cards:
+		t.ok(m.menu_shelf.get_global_rect().encloses(b.get_global_rect()) and not b.get_global_rect().intersects(m.menu_info.get_global_rect()), "kart rafa sığmıyor: " + b.text)
+	for b in [m.farmer_button, m.miner_button, m.build_button]:
+		t.ok(b.get_global_rect().end.x <= 302, "işçi düğmesi menüye giriyor")
+		var need: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		t.ok(84 + need < 270, "işçi adı sığmıyor: " + b.text)
+	var feast: Control = m.get_node("CanvasLayer/Feast")
+	t.ok(screen.encloses(feast.get_global_rect()), "şölen paneli %s" % feast.get_global_rect())
+	for i in g.GOALS.size() + 1:
+		g.goal_index = i
+		m.win_seen = true
+		m.update_goal_ui()
+		await t.frames(3)
+		var op: Rect2 = m.orders_panel.get_global_rect()
+		t.ok(m.goal_panel.get_global_rect().end.x < m.beam.position.x and op.end.y < 822 and op.position.y >= m.goal_panel.get_global_rect().end.y, "hedef %d: %s" % [i, op])
+	t.root.size = Vector2i(1920, 1080)
+	await t.frames(2)
+	t.ok(m.goal_how.get_theme_font_size("font_size") == 20 and m.menu_shelf.offset_top == shelf_top, "tam boy geri gelmeli")

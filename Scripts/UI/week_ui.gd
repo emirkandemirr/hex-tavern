@@ -14,6 +14,7 @@ var sun: TextureRect
 var perk_name: Label
 var perk_label: Label
 var overlay: Control          # karartma + ortadaki panel
+var center_box: CenterContainer
 var summary_seen := false
 var legend_seen := false
 var sum_box: VBoxContainer
@@ -71,6 +72,7 @@ func _ready():
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.offset_left = 60       # davet ekranı hedef panelini ve hafta çubuğunu örtmesin
 	center.offset_top = 104
+	center_box = center
 	overlay.add_child(center)
 	var panel = PanelContainer.new()
 	UIStyle.panel(panel, "sign")
@@ -130,6 +132,7 @@ func next_step():
 		c.queue_free()
 	var gm = GameManager
 	overlay.visible = true
+	center_box.offset_top = 104 + 46 * UIStyle.small
 	refresh_hud()
 	get_tree().paused = true
 	if gm.week_pending and not summary_seen:
@@ -168,8 +171,8 @@ func _btn(text: String, size: Vector2, on_press: Callable, kind := "btn") -> But
 func _plaque(name_: String, desc: String, pic: Control, width: float, on_press: Callable) -> Button:
 	var b = Button.new()
 	b.text = name_
-	UIStyle.button(b, 21, "card", Vector4(16, 92, 18, 78))
-	b.custom_minimum_size = Vector2(width, 208)
+	UIStyle.button(b, 21, "card", Vector4(16, 92, 18, 78 + 12 * UIStyle.small))
+	b.custom_minimum_size = Vector2(width, 208 + 18 * UIStyle.small)
 	b.pressed.connect(on_press)
 	pic.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	UIStyle.inside(b, pic, Rect2(width / 2.0 - 36, 18, 72, 72))
@@ -177,7 +180,7 @@ func _plaque(name_: String, desc: String, pic: Control, width: float, on_press: 
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = desc.replace(", ", ",\n")
-	UIStyle.inside(b, l, Rect2(18, 128, width - 38, 60))
+	UIStyle.inside(b, l, Rect2(18, 128 + 6 * UIStyle.small, width - 38, 60))
 	return b
 
 func _row(gap: int) -> HBoxContainer:
@@ -203,11 +206,7 @@ func show_summary():
 	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["beer", "Satılan bira", str(ws["beers"])],
 			["slip", "Teslim edilen sipariş", str(ws["orders"])], ["lost", "Kaçan sipariş", str(ws["failed"])],
 			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]]:
-		var paper = r[0] in ["slip", "lost"]      # sipariş fişi; kaçanınki soluk
-		var pic = UIStyle.ornament("slip", 34) if paper else UIStyle.icon(r[0], 36)
-		if r[0] == "lost":
-			pic.modulate.a = 0.45
-		grid.add_child(pic)
+		grid.add_child(Art.Slip.new(r[0] == "lost") if r[0] in ["slip", "lost"] else UIStyle.icon(r[0], 36))
 		var l = UIStyle.text(r[1], 22)
 		l.custom_minimum_size.x = 260
 		grid.add_child(l)
@@ -305,7 +304,7 @@ func offer_card(i: int, main_choice: bool) -> Control:
 	needs.add_child(need_row(f["goods"], f["goods_total"]))
 	var luck = HBoxContainer.new()
 	luck.add_theme_constant_override("separation", 12)
-	luck.add_child(Art.Token.new(f["lucky"], 50))
+	luck.add_child(Art.Token.new(f["lucky"], 54 + 6 * UIStyle.small))
 	var amount = 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT
 	luck.add_child(UIStyle.text("gelince ihtiyaç\n%d %s azalır" % [amount, GameManager.RES_TR[f["goods"]]], 18, true))
 	needs.add_child(luck)
@@ -313,7 +312,7 @@ func offer_card(i: int, main_choice: bool) -> Control:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	v.add_child(foot)
-	var b = _btn("Daveti kabul et", Vector2(196, 60), func():
+	var b = _btn("Daveti kabul et", Vector2(196 + 26 * UIStyle.small, 60), func():
 		if GameManager.accept_feast(i):
 			next_step(), "btn_main" if main_choice else "btn")
 	b.disabled = not GameManager.can_accept_feast(i)
