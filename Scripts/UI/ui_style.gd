@@ -48,6 +48,7 @@ static func button(b: Button, font_size: int = 18) -> void:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, CREAM)
+	b.add_theme_color_override("font_disabled_color", Color(CREAM, 0.8))   # gri zeminde okunur kalsın
 	b.add_theme_color_override("font_outline_color", OUTLINE)
 	b.add_theme_constant_override("outline_size", 5)
 	b.add_theme_font_size_override("font_size", font_size)
@@ -70,6 +71,18 @@ static func progress(p: ProgressBar) -> void:
 	p.add_theme_stylebox_override("fill", fg)
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(0, 12)
+
+
+# ---- main ve bildirim köprüsü: düğüm yoksa (test, henüz eklenmemiş) sessizce geçer ----
+static func sfx(from: Node, id: String, volume_db: float = -6.0) -> void:
+	var main := from.get_tree().current_scene
+	if main != null and main.has_method("play_sfx"):
+		main.play_sfx(id, volume_db)
+
+static func notify(from: Node, text: String, kind: String = "bilgi") -> void:
+	var t := from.get_parent().get_node_or_null("Tips")
+	if t != null and t.has_method("notify"):
+		t.notify(text, kind)
 
 
 # Fare üstüne gelince hafif büyüme (merkezden)

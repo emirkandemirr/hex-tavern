@@ -3,6 +3,7 @@ extends Node2D
 # hand_mode: elde taşınan jeton — fareyi izler, zar dinlemez.
 
 const FXLib = preload("res://Scripts/FX/fx.gd")
+const FloatText = preload("res://Scripts/WorkerScr/float_text.gd")
 
 var number: int = 6
 var hand_mode := false
@@ -48,17 +49,4 @@ func _on_roll(n):
 	var world = res.get_parent()
 	var p = res.position + position * res.scale
 	FXLib.burst(world, p, Color(1.0, 0.9, 0.4, 0.95), 8, 80.0, 0.25)
-	var l = Label.new()
-	l.text = "+%d %s" % [gain, type]
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
-	l.position = p + Vector2(-26, -34)
-	l.z_index = 100
-	world.add_child(l)
-	var tw2 = l.create_tween()
-	tw2.set_parallel(true)
-	tw2.tween_property(l, "position:y", l.position.y - 44, 1.0)
-	tw2.tween_property(l, "modulate:a", 0.0, 1.0)
-	tw2.chain().tween_callback(l.queue_free)
+	FloatText.show(world, p + Vector2(0, -44), "+%d %s" % [gain, GameManager.RES_TR[type]], Color(1.0, 0.92, 0.55))

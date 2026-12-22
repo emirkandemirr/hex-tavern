@@ -1,5 +1,5 @@
 extends SceneTree
-# Denge botu: oyunu pencere açmadan oynar, haftalık tablo yazar. Kullanım: bash tools/ci/sim.sh [hafta]
+# Denge botu: oyunu pencere açmadan oynar, haftalık tablo yazar. Kullanım: bash tools/ci/sim.sh [hafta] [tohum] [bugday]
 # Hız: --fixed-fps ile her kare tam 1/60 oyun saniyesi ilerler, gerçek saat beklenmez (fizik adımı bozulmaz).
 # SceneTree._process duraklatmada da çağrılır; hafta sonu panelini bu yüzden geçebilir.
 # Profil: usta = her 0,5 sn'de bir karar, her sipariş. acemi = kararlar arası 4-8 sn, siparişlerin %70'ini fark eder.
@@ -13,7 +13,8 @@ const LIMITS = {
 	"acemi": {"goals_by": 0.0, "goals_after": 180.0, "min_goals": 6, "income": [400, 12000]},
 }
 const JOBS = ["wheat", "wood", "wheat", "stone", "wheat", "wood", "wheat", "stone", "wheat"]
-const SEED = 20
+var sd := 20
+var only_wheat := false   # yalnız buğday izli bölgeleri açar (iz bilgisinin gelire etkisini ölçmek için)
 
 var who := "usta"
 var p: Dictionary
@@ -36,6 +37,8 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: who = a[0]
 	if a.size() > 1: weeks = int(a[1])
+	if a.size() > 2: sd = int(a[2])
+	if a.size() > 3: only_wheat = a[3] == "bugday"
 	p = PROFILES[who]
 	if not OS.get_user_data_dir().contains("/ud_"):
 		print("HATA gerçek kayıt klasörü; sim.sh ile çalıştır"); quit(2); return
@@ -50,7 +53,7 @@ func start():
 	m = current_scene
 	m.get_node("View3D").process_mode = Node.PROCESS_MODE_DISABLED   # yalnız çizim; mantığa etkisi yok
 	# zar kulesi açılışta randomize() çağırıyor: tohum sahneden sonra verilir
-	seed(SEED); rng.seed = SEED
+	seed(sd); rng.seed = sd; m.map_seed = sd
 	var dice: Timer = m.get_node("WorldMap/DiceTower/Timer")
 	dice.wait_time = 3.0; dice.start()
 	last_gold = g.resources["gold"]
@@ -169,6 +172,9 @@ func unlock():
 	var cells: Array = m.fog_layer.get_used_cells()
 	if cells.is_empty(): return
 	cells.sort_custom(func(a, b): return m.cell_to_world(a).distance_to(home) < m.cell_to_world(b).distance_to(home))
+	if only_wheat:
+		for c in cells:
+			if m.cell_type(c) == "wheat": m.try_unlock(c); return
 	m.try_unlock(cells[0])
 
 # Jetonsuz kaynak; önce buğday (bira), sonra taş, odun. only_free: hepsi doluysa null

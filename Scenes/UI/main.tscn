@@ -1,22 +1,22 @@
 [gd_scene format=3 uid="uid://8kkh3sucr1ub"]
 
 [ext_resource type="Script" uid="uid://bg7mmmb01scmm" path="res://main.gd" id="1_otj8o"]
-[ext_resource type="Texture2D" uid="uid://dh3ca20711uwm" path="res://Assets/Art/UI/icon_stone.png" id="2_smf5i"]
-[ext_resource type="Texture2D" uid="uid://bmpi6yspl5i2e" path="res://Assets/Art/UI/icon_wood.png" id="3_o0om2"]
-[ext_resource type="Texture2D" uid="uid://ci614da5jdc63" path="res://Assets/Art/UI/icon_wheat.png" id="4_tvx3w"]
-[ext_resource type="Texture2D" uid="uid://iq8cdbwjlkt1" path="res://Assets/Art/Icons/icon_money_token.png" id="5_cfy4c"]
-[ext_resource type="Texture2D" uid="uid://moj6aoqg1tfu" path="res://Assets/Art/UI/icon_beer.png" id="6_e2wfg"]
+[ext_resource type="Texture2D" uid="uid://dkyd8dw3l7d28" path="res://Assets/Art/UI/kit/icon_stone.png" id="2_smf5i"]
+[ext_resource type="Texture2D" uid="uid://dv1hs6ysdv5mg" path="res://Assets/Art/UI/kit/icon_wood.png" id="3_o0om2"]
+[ext_resource type="Texture2D" uid="uid://vs63bg52m2bi" path="res://Assets/Art/UI/kit/icon_wheat.png" id="4_tvx3w"]
+[ext_resource type="Texture2D" uid="uid://dd4ub6o1rl8eu" path="res://Assets/Art/UI/kit/icon_gold.png" id="5_cfy4c"]
+[ext_resource type="Texture2D" uid="uid://dxclrcxo7ykon" path="res://Assets/Art/UI/kit/icon_beer.png" id="6_e2wfg"]
 [ext_resource type="PackedScene" uid="uid://d1mkqufj16wjg" path="res://Scenes/Buildings/tavern.tscn" id="6_tvx3w"]
 [ext_resource type="Texture2D" uid="uid://vwxv52rxq8tx" path="res://Assets/Art/UI/buildMenu.png" id="7_tdsbn"]
 [ext_resource type="PackedScene" uid="uid://s7jmqtgji6ea" path="res://Scenes/World/world_map.tscn" id="7_tvx3w"]
-[ext_resource type="Texture2D" uid="uid://dtf3pa8y8lwg6" path="res://Assets/Art/UI/hammer.png" id="8_2q0ry"]
+[ext_resource type="Texture2D" uid="uid://7m3l0htpe8lk" path="res://Assets/Art/UI/kit/icon_hammer.png" id="8_2q0ry"]
 [ext_resource type="Script" uid="uid://cfrasomyjmdi7" path="res://Scenes/Components/CameraControl.gd" id="8_4jq3l"]
 [ext_resource type="PackedScene" uid="uid://bsv8gw8lb1rj2" path="res://Resources/Items/tree.tscn" id="8_7dvw4"]
 [ext_resource type="PackedScene" uid="uid://1wv8epldodnt" path="res://Scripts/WorkerScr/worker.tscn" id="8_ayamy"]
 [ext_resource type="PackedScene" uid="uid://6mbd51hy5bhp" path="res://Resources/Items/StoneMine.tscn" id="9_7dvw4"]
 [ext_resource type="PackedScene" uid="uid://cmakdqvno7nwb" path="res://Resources/Items/WheatFarm.tscn" id="10_y7ngx"]
 [ext_resource type="PackedScene" uid="uid://dll6thv5x7253" path="res://Scenes/Buildings/dice_tower.tscn" id="13_dice"]
-[ext_resource type="Texture2D" uid="uid://bhjstu8s2ensu" path="res://Assets/Art/UI/bg.png" id="12_smf5i"]
+[ext_resource type="Texture2D" uid="uid://6o8sidmh3be7" path="res://Assets/Art/UI/bg_kit.png" id="12_smf5i"]
 
 [node name="Main" type="Node2D" unique_id=1782804668]
 y_sort_enabled = true
@@ -196,22 +196,22 @@ position = Vector2(-53, 134)
 position = Vector2(768.5, 454)
 
 [node name="DiceTower" parent="WorldMap" instance=ExtResource("13_dice")]
-position = Vector2(1235, 476.5)
+position = Vector2(1104, 476.5)
 
 [node name="Worker2" parent="WorldMap" unique_id=1095972408 instance=ExtResource("8_ayamy")]
-position = Vector2(1229, 384)
+position = Vector2(860, 474)
 assigned_job = "stone"
 
 [node name="Worker3" parent="WorldMap" unique_id=1046208585 instance=ExtResource("8_ayamy")]
-position = Vector2(908, 124)
+position = Vector2(790, 520)
 assigned_job = "wheat"
 
 [node name="Worker" parent="WorldMap" unique_id=125841895 instance=ExtResource("8_ayamy")]
-position = Vector2(1181, 626)
+position = Vector2(690, 474)
 assigned_job = "wood"
 
 [node name="Tree" parent="WorldMap" unique_id=1293390623 instance=ExtResource("8_7dvw4")]
-position = Vector2(429.7, 364)
+position = Vector2(560.7, 364)
 
 [node name="Tree2" parent="WorldMap" unique_id=564663440 instance=ExtResource("8_7dvw4")]
 position = Vector2(626.2, 281.5)
@@ -223,13 +223,13 @@ position = Vector2(495.2, 281.5)
 position = Vector2(958.6, 369.4)
 
 [node name="WheatFarm" parent="WorldMap" unique_id=977177511 instance=ExtResource("10_y7ngx")]
-position = Vector2(565.6, 534.4)
+position = Vector2(893.1, 616.9)
 
 [node name="WheatFarm2" parent="WorldMap" unique_id=434811039 instance=ExtResource("10_y7ngx")]
 position = Vector2(762.1, 616.9)
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=366658062]
-position = Vector2(965, 542)
+position = Vector2(798.5, 650)
 zoom = Vector2(1.5, 1.5)
 script = ExtResource("8_4jq3l")
 
@@ -244,6 +244,7 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("12_smf5i")
 expand_mode = 1
+stretch_mode = 6
 
 [connection signal="pressed" from="CanvasLayer/BuildButton" to="." method="_on_build_button_pressed"]
 [connection signal="pressed" from="CanvasLayer/FarmerButton" to="." method="_on_farmer_button_pressed"]

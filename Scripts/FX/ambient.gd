@@ -48,21 +48,28 @@ func _process(delta):
 	if bird_timer <= 0.0 and p > 0.1 and p < 0.7:
 		bird_timer = randf_range(30.0, 55.0)
 		spawn_birds()
+	var right = maxf(view_rect().end.x + 150.0, 2300.0)
 	for i in range(birds.size() - 1, -1, -1):
 		var b = birds[i]
 		b["node"].position.x += b["speed"] * delta
 		b["node"].position.y += sin(Time.get_ticks_msec() / 900.0 + b["phase"]) * 4.0 * delta
 		b["node"].queue_redraw()
-		if b["node"].position.x > 2300:
+		if b["node"].position.x > right:
 			b["node"].queue_free()
 			birds.remove_at(i)
 
+# Kameranın o an gördüğü alan (dünya koordinatı)
+func view_rect() -> Rect2:
+	return get_canvas_transform().affine_inverse() * get_viewport_rect()
+
+# Sürü, görünen alanın üst dörtte birinden geçer ve sol kenarının dışından girer
 func spawn_birds():
-	var y0 = randf_range(40.0, 260.0)
+	var view = view_rect()
+	var y0 = view.position.y + view.size.y * randf_range(0.06, 0.25)
 	var n = randi_range(3, 5)
 	for k in n:
 		var bn = Node2D.new()
 		bn.set_script(preload("res://Scripts/FX/bird.gd"))
-		bn.position = Vector2(-120 - k * 46, y0 + (k % 2) * 22 + randf_range(-8, 8))
+		bn.position = Vector2(view.position.x - 60 - k * 46, y0 + (k % 2) * 22 + randf_range(-8, 8))
 		add_child(bn)
 		birds.append({"node": bn, "speed": 90.0 + randf_range(-8, 8), "phase": randf() * 6.0})

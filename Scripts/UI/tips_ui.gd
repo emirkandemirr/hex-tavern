@@ -1,0 +1,117 @@
+extends Control
+# Bildirimler ve bir kerelik ipuçları (üst orta). Her yerden:
+#   get_tree().call_group("tips", "notify", "metin", "hata")   tür: bilgi | iyi | hata
+#   get_tree().call_group("tips", "tip", "siparis")            TIPS'teki ipucu; kayıt boyunca bir kez
+# Oyun duraklayınca süreler de durur.
+
+const UIStyle = preload("res://Scripts/UI/ui_style.gd")
+const NOTIFY_TIME = 3.0
+const TIP_TIME = 12.0
+const FADE = 0.2
+const MAX_ITEMS = 3        # ekrandaki dahil
+const TIPS = {
+	"hosgeldin": "Tavernana hoş geldin! Çiftçiler buğday getirir, taverna biraya çevirip satar.",
+	"kamera": "Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş.",
+	"siparis": "İlk müşterin sipariş verdi. Süresi dolmadan teslim et; kaçırırsan itibarın 1 düşer.",
+	"bira_ayrildi": "Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder.",
+	"tukendi": "Bu kaynak tükendi. 5 saniyede yenilenir, işçin bekleyip geri döner.",
+	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
+	"hafta": "Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin.",
+}
+
+var panel: PanelContainer
+var label: Label
+var current := {}          # {text, kind, id, left}
+var queue: Array = []
+var last_goal := 0
+
+func _ready():
+	name = "Tips"
+	add_to_group("tips")
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel = PanelContainer.new()
+	UIStyle.panel(panel, 0.92)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.position = Vector2(610, 232)
+	panel.custom_minimum_size = Vector2(700, 0)
+	panel.modulate.a = 0.0
+	panel.visible = false
+	label = Label.new()
+	UIStyle.label(label, 22)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size = Vector2(668, 0)
+	panel.add_child(label)
+	add_child(panel)
+	last_goal = GameManager.goal_index
+	GameManager.goal_changed.connect(_on_goal)
+	GameManager.order_event.connect(_on_order)
+
+func notify(metin: String, tur := "bilgi"):
+	# aynı metin görünürken veya sıradayken yinelenmez, yalnız süresi tazelenir
+	if current.get("text", "") == metin:
+		current["left"] = NOTIFY_TIME
+		return
+	if queue.any(func(q): return q["text"] == metin):
+		return
+	var at := 0                 # bekleyen bildirimlerin arkasına, ipuçlarının önüne
+	while at < queue.size() and queue[at]["id"] == "": at += 1
+	queue.insert(at, {"text": metin, "kind": tur, "id": "", "left": NOTIFY_TIME})
+	if current.get("id", "") != "":
+		queue.insert(at + 1, current)   # ipucu bekler, bildirimden sonra kalan süresiyle döner
+		current = {}
+	_trim()
+	if current.is_empty(): _next()
+
+func tip(id: String):
+	if not TIPS.has(id) or GameManager.tips_seen.has("*") or GameManager.tips_seen.has(id): return
+	if queue.any(func(q): return q["id"] == id): return
+	queue.append({"text": TIPS[id], "kind": "bilgi", "id": id, "left": TIP_TIME})
+	_trim()
+	if current.is_empty(): _next()
+
+# Fazlası: önce en eski bekleyen bildirim, yoksa en son gelen ipucu düşer (ipucu görülmüş sayılmaz)
+func _trim():
+	while queue.size() + (0 if current.is_empty() else 1) > MAX_ITEMS:
+		if queue[0]["id"] == "" and queue.size() > 1 and queue[1]["id"] == "": queue.pop_front()
+		else: queue.pop_back()
+
+func _next():
+	if queue.is_empty():
+		current = {}
+		return
+	current = queue.pop_front()
+	if current["id"] != "": GameManager.tips_seen[current["id"]] = true
+	label.text = ("! " if current["kind"] == "hata" else "") + current["text"]
+	label.add_theme_color_override("font_color", UIStyle.GOLD_LIGHT if current["kind"] == "iyi" else UIStyle.CREAM)
+	panel.reset_size()
+
+func _process(delta: float):
+	if GameManager.week == 1 and GameManager.week_progress() >= 0.8: tip("hafta")
+	if not current.is_empty():
+		current["left"] -= delta
+		# arkada bildirim bekliyorsa öndeki en çok 1,2 sn durur
+		var hurry: bool = current["id"] == "" and not queue.is_empty() and queue[0]["id"] == ""
+		if current["left"] <= (NOTIFY_TIME - 1.2 if hurry else 0.0):
+			var ended: String = current["id"]
+			current = {}
+			if ended == "hosgeldin": tip("kamera")
+			if current.is_empty(): _next()
+	var show_ := 0.0 if current.is_empty() else 1.0
+	panel.modulate.a = move_toward(panel.modulate.a, show_, delta / FADE)
+	panel.visible = panel.modulate.a > 0.0
+	# kaydırmalı etiket yüksekliğini ancak genişliğini alınca bilir: panel her karede içeriğine iner
+	if panel.visible and panel.size.y > panel.get_combined_minimum_size().y: panel.reset_size()
+
+func _on_goal():
+	var names := []
+	for i in range(last_goal, GameManager.goal_index): names.append(GameManager.GOALS[i]["text"])
+	last_goal = GameManager.goal_index
+	if not names.is_empty(): notify("Hedef tamam: " + ", ".join(names), "iyi")
+
+func _on_order(kind: String, order: Dictionary):
+	if kind != "new": return
+	tip("siparis")
+	if order["item"] == "beer": tip("bira_ayrildi")

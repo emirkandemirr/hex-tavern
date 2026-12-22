@@ -1,5 +1,6 @@
 extends CharacterBody2D
 const FXLib = preload("res://Scripts/FX/fx.gd")
+const FloatText = preload("res://Scripts/WorkerScr/float_text.gd")
 
 # -- DURUMLAR --
 enum State { IDLE, MOVING, HARVESTING, RETURNING }
@@ -54,7 +55,7 @@ func _physics_process(delta):
 
 		State.RETURNING:
 			if home_base:
-				var kapi_onu = home_base.global_position + Vector2(0, 20)
+				var kapi_onu = home_base.global_position + GameManager.DOOR
 				
 				move_and_check_arrival(kapi_onu, delta, "base")
 
@@ -121,7 +122,8 @@ func on_arrival(place):
 		if tasinan_kaynak_turu != "":
 			var toplam = tasinan_miktar + GameManager.delivery_bonus.get(tasinan_kaynak_turu, 0)
 			GameManager.add_resource(tasinan_kaynak_turu, toplam)
-			yuzen_yazi("+" + str(toplam) + " " + tasinan_kaynak_turu)
+			# işçi resmi düğümden kayık: yazı resmin 60 px üstünde
+			FloatText.show(get_parent(), position + $Sprite2D.position + Vector2(0, -60), "+%d %s" % [toplam, GameManager.RES_TR[tasinan_kaynak_turu]])
 			#print("💰 " + tasinan_kaynak_turu + " depoya eklendi.")
 		
 		# Yükü indir
@@ -179,22 +181,6 @@ func move_to(pos: Vector2):
 	target_tree = null
 	bekleyen_kaynak = null
 	current_state = State.MOVING
-
-# Teslimatta yukari suzulup kaybolan yazi
-func yuzen_yazi(metin: String):
-	var l = Label.new()
-	l.text = metin
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 6)
-	l.global_position = global_position + Vector2(-20, -60)
-	l.z_index = 100
-	get_parent().add_child(l)
-	var tw = l.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y - 40, 0.9)
-	tw.tween_property(l, "modulate:a", 0.0, 0.9)
-	tw.chain().tween_callback(l.queue_free)
 
 func _retry_job():
 	if is_inside_tree() and current_state == State.IDLE and assigned_job != "none":

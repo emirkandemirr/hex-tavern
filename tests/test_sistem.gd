@@ -24,7 +24,7 @@ func test_jeton(t):
 	t.ok(g.token_hand in g.TOKEN_POOL and g.resources["gold"] == 940, "jeton 60 altın olmalı")
 	m.buy_token()
 	t.ok(g.tokens_bought == 1 and g.resources["gold"] == 940, "elde jeton varken ikinci alınmamalı")
-	t.ok(g.token_cost() == 90, "ikinci jeton 90 olmalı")
+	t.ok(g.token_cost() == 96, "ikinci jeton 96 olmalı")
 	var res = m.get_node("WorldMap/WheatFarm")
 	var n = g.token_hand
 	m.place_token_on(res)
@@ -106,9 +106,9 @@ func test_taverna_yukseltme(t):
 	var g = t.gm()
 	for lv in g.MAX_TAVERN_LEVEL:
 		var n = lv + 1
-		g.resources.merge({"gold": 100 * n, "wood": 40 * n, "stone": 10 * n - 1}, true)
+		g.resources.merge({"gold": 120 * n, "wood": 48 * n, "stone": 12 * n - 1}, true)
 		m.upgrade_tavern()
-		t.ok(g.tavern_level == lv and g.resources["gold"] == 100 * n, "eksik taşla yükselmemeli (%d)" % n)
+		t.ok(g.tavern_level == lv and g.resources["gold"] == 120 * n, "eksik taşla yükselmemeli (%d)" % n)
 		g.resources["stone"] += 1
 		m.upgrade_tavern()
 		t.ok(g.tavern_level == n and g.resources["gold"] == 0 and g.resources["wood"] == 0 and g.resources["stone"] == 0, "sv.%d maliyeti" % n)
@@ -147,3 +147,11 @@ func test_isci_yuku_kaybolmaz(t):
 			w._physics_process(0.05)
 			if g.resources["wood"] + g.resources["wheat"] > 0: break
 		t.ok(g.resources["wood"] == 3, "%s emri yükü yuttu (odun %d)" % [emir, g.resources["wood"]])
+
+func test_hasat_kalandan_fazla_vermez(t):
+	var m = await quiet(t)
+	var r = m.get_node("WorldMap/Tree")
+	r.amount_left = 10
+	var got = []
+	for i in 4: got.append(r.harvest(4))
+	t.ok(got == [4, 4, 2, 0] and r.amount_left == 0, "10 birimlik kaynaktan %s çıktı" % [got])

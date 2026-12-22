@@ -6,3 +6,4 @@
 /builds/
 *.blend1
 /studio/log/
+__pycache__/

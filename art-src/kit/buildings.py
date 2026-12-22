@@ -129,7 +129,9 @@ def tavern_base(drop=()):
     b = K(); parts = approved_tavern()
     for p in parts:
         if inside(p, x=(-.6, -.24), y=(-.7, -.56)) or any(inside(p, **d) for d in drop): continue
-        b.merge(p[0], (0, 0, .004 if drop and inside(p, y=(-.54, -.31), z=(-.01, .065)) else 0))   # basamak/kaide titremesin
+        step = inside(p, x=(-.18, .18), y=(-.47, -.31), z=(-.01, .065))           # basamak kaideyle çakışıyordu: 4 mm yukarı
+        stone = inside(p, x=(.16, .245), y=(-.32, -.28), z=(.115, .175))          # iki kabartma taş çakışıyordu: 4 mm öne
+        b.merge(p[0], (0, -.004 if stone else 0, .004 if step else 0))
     sign(b); return b, parts
 
 def sign(b):

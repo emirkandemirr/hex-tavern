@@ -1,5 +1,5 @@
 extends SceneTree
-# Görsel kontrol: sabit bir sahne kurar, gün içi 3 an ve yakın plan çeker, fps ölçer.
+# Görsel kontrol: sabit bir sahne kurar, gün içi 3 an ve yakın plan, açık menü + 3 sipariş ve hafta özeti çeker, fps ölçer.
 # Kullanım: bash tools/ci/shots.sh <çıktı_klasörü>
 var out: String
 func _initialize():
@@ -19,6 +19,7 @@ func run():
 	await wait(20)
 	var m = current_scene
 	var cam = m.get_node("Camera2D")
+	var home: Vector2 = cam.position
 	for id in m.BUILDINGS:
 		for k in ["gold", "wood", "stone"]: gm.resources[k] = 900
 		m.placing_id = id
@@ -36,7 +37,21 @@ func run():
 	gm.week_time = gm.WEEK_LENGTH * 0.4
 	cam.zoom = Vector2(3, 3); cam.position = m.get_node("WorldMap/Tavern").global_position + Vector2(180, 100)
 	await wait(20); await shot("yakin")
-	cam.zoom = Vector2(1.5, 1.5); cam.position = Vector2(965, 542)
+	cam.zoom = Vector2(1.5, 1.5); cam.position = home
+	# arayüz: açık menü + 3 sipariş, sonra hafta özeti
+	gm.orders = []
+	for o in [["beer", 2, 54], ["wood", 9, 94], ["stone", 6, 81]]:
+		gm.orders.append({"item": o[0], "qty": o[1], "reward": o[2], "left": 25.0 + 25.0 * gm.orders.size(), "total": 100.0})
+	gm.orders_changed.emit()
+	m.toggle_build_menu(); m.set_menu_info("tavern")
+	await create_timer(0.6).timeout; await shot("menu")
+	m.toggle_build_menu()
+	await create_timer(0.5).timeout
+	gm.week_time = gm.WEEK_LENGTH
+	await wait(20); await shot("hafta_ozeti")
+	# ilk avantajı seçip oyunu sürdür (fps ölçümü duraklamış oyunda yapılmasın)
+	for b in m.find_children("*", "Button", true, false):
+		if paused and b.is_visible_in_tree() and gm.PERKS.values().any(func(k): return b.text.begins_with(k["name"])): b.pressed.emit()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	await wait(60)
 	var t0 = Time.get_ticks_usec(); await wait(400)

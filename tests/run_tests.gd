@@ -20,6 +20,7 @@ func gm() -> Node: return root.get_node("GameManager")
 func _initialize(): run.call_deferred()
 func run():
 	await process_frame
+	root.size = Vector2i(1920, 1080)   # başsız pencere kare açılıyor; arayüz ölçüleri için
 	var args := OS.get_cmdline_user_args()
 	for f in DirAccess.get_files_at("res://tests"):
 		if not (f.begins_with("test_") and f.ends_with(".gd")): continue

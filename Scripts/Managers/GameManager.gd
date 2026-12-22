@@ -6,6 +6,7 @@ signal resource_changed(type, amount)
 signal zar_atildi(gelen_sayi)
 signal goal_changed
 signal orders_changed
+signal order_event(kind, order)   # "new" | "failed"; failed'da order["rep_lost"] = kaybedilen itibar (0/1)
 signal week_ended
 
 # -- Kasa (Dictionary) --
@@ -18,6 +19,10 @@ var resources = {
 	"beer": 0
 }
 
+const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira"}
+# İşçinin girip çıktığı kapı önü (taverna kökenine göre)
+const DOOR = Vector2(3, 45)
+
 # Demirci sayisi kadar isciler seferde fazla tasir (en fazla 3)
 var tool_level: int = 0
 
@@ -27,7 +32,7 @@ const MAX_TAVERN_LEVEL = 6
 
 func tavern_upgrade_cost() -> Dictionary:
 	var n = tavern_level + 1
-	return {"gold": 100 * n, "wood": 40 * n, "stone": 10 * n}
+	return {"gold": 120 * n, "wood": 48 * n, "stone": 12 * n}
 const MAX_TOOL_LEVEL = 3
 
 # Degirmen (wheat) ve kereste atolyesi (wood): her teslimatta kaynak basina ekstra
@@ -36,14 +41,22 @@ const MAX_DELIVERY_BONUS = 2
 
 # -- HEDEFLER --
 const GOALS = [
-	{"id": "workers", "text": "5 işçi çalıştır", "target": 5},
-	{"id": "blacksmith", "text": "Demirci kur", "target": 1},
-	{"id": "mills", "text": "Değirmen ve kereste atölyesi kur", "target": 2},
-	{"id": "tokens", "text": "3 zar jetonu yerleştir", "target": 3},
-	{"id": "beer", "text": "10 bira sat", "target": 10},
-	{"id": "orders", "text": "3 müşteri siparişi teslim et", "target": 3},
-	{"id": "expand", "text": "5 bölge aç", "target": 5},
-	{"id": "gold", "text": "3000 altına ulaş", "target": 3000},
+	{"id": "workers", "text": "5 işçi çalıştır", "target": 5,
+		"how": "Sol alttaki düğmelerden işçi al. Çiftçi buğday, oduncu odun, madenci taş getirir."},
+	{"id": "blacksmith", "text": "Demirci kur", "target": 1,
+		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Demirci, işçilerin seferde taşıdığı yükü 1 artırır."},
+	{"id": "mills", "text": "Değirmen ve kereste atölyesi kur", "target": 2,
+		"how": "Değirmen her buğday, kereste atölyesi her odun teslimatına 1 ekler."},
+	{"id": "tokens", "text": "3 zar jetonu yerleştir", "target": 3,
+		"how": "Yapı menüsünden zar jetonu al, bir ağaca, tarlaya veya taş ocağına koy."},
+	{"id": "beer", "text": "10 bira sat", "target": 10,
+		"how": "Taverna 4 buğdaydan 1 bira yapar ve kendisi satar. Çiftçi sayısını artır."},
+	{"id": "orders", "text": "3 müşteri siparişi teslim et", "target": 3,
+		"how": "Soldaki siparişler süre dolmadan \"Teslim\" ister. Normal satıştan daha çok kazandırır."},
+	{"id": "expand", "text": "5 bölge aç", "target": 5,
+		"how": "Haritanın kenarındaki sisli hex'lere tıkla. Altından kaynak çıkabilir."},
+	{"id": "gold", "text": "3000 altına ulaş", "target": 3000,
+		"how": "Altınını biriktir. Taverna yükseltmesi her biranın fiyatını artırır."},
 ]
 # -- ZAR JETONLARI --
 const TOKEN_POOL = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]  # 7 yok (Catan gibi)
@@ -54,7 +67,7 @@ var tokens_bought: int = 0
 var placed_tokens: int = 0
 
 func token_cost() -> int:
-	return 60 + 30 * tokens_bought
+	return 60 + 36 * tokens_bought
 
 # -- HAFTALIK RİTİM --
 # Her hafta WEEK_LENGTH sn sürer; bitince oyun durur, özet çıkar ve 3 avantajdan biri seçilir (bir sonraki hafta geçerli).
@@ -141,7 +154,8 @@ func new_order() -> Dictionary:
 	if item != "beer":
 		qty *= 3
 	var reward = int(qty * ORDER_UNIT[item] * 1.5 * perk_mult("order_reward"))
-	return {"item": item, "qty": qty, "reward": reward, "left": ORDER_TIME * perk_mult("order_time")}
+	var time = ORDER_TIME * perk_mult("order_time")
+	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time}
 
 func tick_orders(delta: float):
 	var changed = false
@@ -149,16 +163,20 @@ func tick_orders(delta: float):
 		o["left"] -= delta
 	for i in range(orders.size() - 1, -1, -1):
 		if orders[i]["left"] <= 0.0:
+			var o = orders[i]
 			orders.remove_at(i)
-			reputation = maxi(0, reputation - 1)
+			o["rep_lost"] = mini(reputation, 1)
+			reputation -= o["rep_lost"]
 			week_stats["failed"] += 1
 			changed = true
+			order_event.emit("failed", o)
 	if orders.size() < order_slots():
 		order_cooldown -= delta
 		if order_cooldown <= 0.0:
 			orders.append(new_order())
 			order_cooldown = randf_range(14.0, 24.0)
 			changed = true
+			order_event.emit("new", orders.back())
 	if changed:
 		orders_changed.emit()
 
@@ -208,6 +226,10 @@ func goals_done() -> bool:
 
 # -- KAYIT --
 const SAVE_PATH = "user://economy_save_v1.json"
+const TMP_PATH = SAVE_PATH + ".tmp"
+var save_was_corrupt := false      # açılışta bozuk kayıt bulundu (.bak olarak saklandı)
+# Görülen ipuçları: id -> true. "*" = hepsi (ipuçlarından önceki kayıtlar)
+var tips_seen := {}
 
 func save_game(extra: Dictionary):
 	var data = {
@@ -216,23 +238,48 @@ func save_game(extra: Dictionary):
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats,
+		"tips_seen": tips_seen,
 	}
 	data.merge(extra)
-	var f = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+	# Önce geçici dosya, sonra ad değişimi: yazarken çökerse eski kayıt sağlam kalır
+	var f = FileAccess.open(TMP_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	var ok = f.store_string(JSON.stringify(data))
+	f.close()
+	if ok:
+		DirAccess.rename_absolute(TMP_PATH, SAVE_PATH)
+
+func read_save(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var j = JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) == OK and j.data is Dictionary:
+		return j.data
+	return null
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(TMP_PATH)
 
 # Kayit varsa durumu yukler ve tum veriyi dondurur (yoksa bos sozluk)
 func load_game() -> Dictionary:
+	save_was_corrupt = false
 	if not has_save():
 		return {}
-	var f = FileAccess.open(SAVE_PATH, FileAccess.READ)
-	var data = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY:
-		return {}
+	var data: Variant = read_save(SAVE_PATH)
+	if data == null:
+		if FileAccess.file_exists(SAVE_PATH):
+			# Bozuk kaydı sakla; önceki yedeğin de üstüne yazma
+			save_was_corrupt = true
+			var bak = SAVE_PATH + ".bak"
+			var n = 2
+			while FileAccess.file_exists(bak):
+				bak = SAVE_PATH + ".bak%d" % n
+				n += 1
+			DirAccess.rename_absolute(SAVE_PATH, bak)
+		data = read_save(TMP_PATH)   # ad değişimi yarıda kaldıysa son kayıt burada
+		if data == null:
+			return {}
 	for k in data.get("resources", {}):
 		if k in resources:
 			resources[k] = int(data["resources"][k])
@@ -248,13 +295,14 @@ func load_game() -> Dictionary:
 	week = int(data.get("week", 1))
 	week_time = float(data.get("week_time", 0.0))
 	perk = str(data.get("perk", ""))
+	tips_seen = data.get("tips_seen", {"*": true})
 	reset_week_stats()
 	for k in data.get("week_stats", {}):
 		if k in week_stats:
 			week_stats[k] = int(data["week_stats"][k])
 	orders.clear()
 	for o in data.get("orders", []):
-		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"])})
+		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"]))))})
 	stats["orders_done"] = int(data.get("stats", {}).get("orders_done", 0))
 	stats["beers_sold"] = int(data.get("stats", {}).get("beers_sold", 0))
 	stats["unlocked"] = int(data.get("stats", {}).get("unlocked", 0))
@@ -262,8 +310,10 @@ func load_game() -> Dictionary:
 	return data
 
 func reset_game():
-	if has_save():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for p in [SAVE_PATH, TMP_PATH]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	tips_seen = {}
 	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0}
 	tool_level = 0
 	tavern_level = 0

@@ -1,0 +1,265 @@
+extends RefCounted
+# Arayüz davranışı: onay, bildirim, ipucu, menü düzeni, yazılar (studio/tasarim/deneyim.md kabul ölçütleri)
+
+func quiet(t) -> Node:
+	var m = await t.open_game()
+	m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
+	t.gm().order_cooldown = 1000.0
+	return m
+
+func clear_tips(m):
+	m.tips.current = {}
+	m.tips.queue.clear()
+
+func shown(m) -> String: return m.tips.current.get("text", "")
+
+func button(root: Node, text: String) -> Button:
+	for b in root.find_children("*", "Button", true, false):
+		if b.text == text: return b
+	return null
+
+func click(t, p: Vector2, btn := MOUSE_BUTTON_LEFT):
+	for down in [true, false]:
+		var e = InputEventMouseButton.new()
+		e.button_index = btn; e.pressed = down
+		e.position = p; e.global_position = p
+		t.root.push_input(e, true)
+	await t.frames(1)
+
+func screen(t, m, local: Vector2) -> Vector2:
+	return t.root.get_canvas_transform() * m.world_map.to_global(local)
+
+func test_yeni_oyun_onayi(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	g.resources["gold"] = 777
+	m.save_now()
+	button(m, "Yeni oyun").pressed.emit()
+	await t.frames(3)
+	t.ok(m.new_game_panel.size.y < 320 and m.new_game_panel.size.x <= 645, "onay paneli %s" % m.new_game_panel.size)
+	t.ok(m.new_game_panel.visible and t.paused and g.has_save() and g.resources["gold"] == 777, "ilk düğme silmemeli")
+	button(m, "Vazgeç").pressed.emit()
+	t.ok(not m.new_game_panel.visible and not t.paused and g.has_save() and g.resources["gold"] == 777, "Vazgeç")
+	button(m, "Yeni oyun").pressed.emit()
+	var e = InputEventKey.new()
+	e.keycode = KEY_ESCAPE; e.pressed = true
+	t.root.push_input(e, true)
+	await t.frames(1)
+	t.ok(not m.new_game_panel.visible and not t.paused, "Esc = Vazgeç")
+	g.week_pending = true
+	button(m, "Yeni oyun").pressed.emit()
+	t.ok(not m.new_game_panel.visible, "hafta özeti varken açılmamalı")
+	g.week_pending = false
+	button(m, "Yeni oyun").pressed.emit()
+	button(m, "Sil ve yeniden başla").pressed.emit()
+	await t.frames(4)
+	t.ok(not t.paused and g.resources["gold"] == 500 and t.current_scene != m, "yeni oyun")
+
+func test_bildirim_ve_ipucu(t):
+	var m = await quiet(t)
+	clear_tips(m)
+	m.tips.tip("siparis")
+	t.ok(shown(m) == m.tips.TIPS["siparis"], "ipucu görünmeli")
+	m.tips.notify("Deneme", "hata")
+	t.ok(shown(m) == "Deneme" and m.tips.label.text == "! Deneme", "bildirim öne geçmeli")
+	m.tips.notify("Deneme", "hata")
+	t.ok(m.tips.queue.size() == 1, "aynı bildirim yinelenmemeli")
+	m.tips._process(3.1)
+	t.ok(shown(m) == m.tips.TIPS["siparis"], "ipucu geri dönmeli")
+	m.tips._process(12.1)
+	m.tips.tip("siparis")
+	t.ok(shown(m) == "", "ipucu ikinci kez görünmemeli")
+	for i in 9: m.tips.notify("n%d" % i)
+	t.ok(m.tips.queue.size() <= 2, "sıra en çok 3 öğe")
+	clear_tips(m)
+	m.save_now()
+	t.gm().tips_seen = {}
+	t.gm().load_game()
+	t.ok(t.gm().tips_seen.has("siparis"), "görülen ipucu kaydedilmeli")
+	clear_tips(m)
+	m.tips.tip("hosgeldin")
+	m.tips._process(12.1)
+	t.ok(shown(m) == m.tips.TIPS["kamera"], "hoş geldinden sonra kamera")
+	for id in m.tips.TIPS:
+		clear_tips(m)
+		t.gm().tips_seen = {}
+		m.tips.tip(id)
+		await t.frames(4)
+		var r: Rect2 = m.tips.panel.get_global_rect()
+		t.ok(m.tips.panel.visible and r.size.y < 200 and r.size.y > 30 and r.size.x <= 705, "ipucu paneli %s: %s" % [id, r])
+	clear_tips(m)
+
+func test_bitis_paneli(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	g.goal_index = g.GOALS.size() - 1
+	g.add_resource("gold", 5000)
+	await t.frames(3)
+	t.ok(m.win_panel.visible and m.win_panel.size.y < 320, "bitiş paneli açılmalı %s" % m.win_panel.size)
+	button(m, "Oynamaya devam et").pressed.emit()
+	g.add_resource("gold", 5)
+	t.ok(not m.win_panel.visible, "kapatılan panel geri açılmamalı")
+	m.save_now()
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	t.current_scene.update_goal_ui()
+	t.ok(not t.current_scene.win_panel.visible, "bitmiş kayıt açılışta panel göstermemeli")
+
+func test_isci_alma(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	t.ok("50 altın" in m.farmer_button.text and "Çalışan: 1" in m.farmer_button.text, "işçi düğmesi: " + m.farmer_button.text)
+	m._on_farmer_button_pressed()
+	var w = m.world_map.get_child(-1)
+	t.ok("assigned_job" in w and w.position.distance_to(m.get_node("WorldMap/Tavern").position) < 60, "işçi kapıda doğmalı")
+	t.ok("Çalışan: 2" in m.farmer_button.text and g.resources["gold"] == 450, "sayı ve altın")
+	clear_tips(m)
+	g.resources["gold"] = 30
+	m._on_miner_button_pressed()
+	t.ok(shown(m) == "Yetersiz kaynak: 20 altın daha gerekli." and g.resources["gold"] == 30, shown(m))
+
+func test_hata_nedenleri(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	g.resources.merge({"gold": 80, "wood": 10, "stone": 5}, true)
+	clear_tips(m)
+	m.try_start_building("blacksmith")
+	t.ok(shown(m) == "Yetersiz kaynak: 20 altın ve 5 taş daha gerekli." and m.current_ghost == null, shown(m))
+	clear_tips(m)
+	g.resources["gold"] = m.unlock_cost() - 40
+	var fog = m.fog_layer.get_used_cells()[0]
+	m.try_unlock(fog)
+	t.ok(shown(m) == "Bu bölge için 40 altın daha gerekli." and m.unlocked.is_empty(), shown(m))
+	clear_tips(m)
+	g.tool_level = g.MAX_TOOL_LEVEL
+	m.try_start_building("blacksmith")
+	m.refresh_build_buttons()
+	t.ok(shown(m) == "Bu yapıdan daha fazla kurulamaz." and "En çok 3 · tamam" in m.build_buttons["blacksmith"].text, shown(m))
+	g.tool_level = 0
+	g.resources.merge({"gold": 900, "wood": 90, "stone": 90}, true)
+	m.try_start_building("blacksmith")
+	m._process(0.0)
+	t.ok(m.hint_text(Vector2i.ZERO, null).contains("Esc: vazgeç"), "yapı ipucu")
+	for c in [[m.world_to_cell(m.get_node("WorldMap/Tavern").position + Vector2(83, 96)), "Burası dolu. Boş bir hex seç."], [Vector2i(-4, 6), "Buraya yapı kurulamaz."], [fog, "Önce elindekini yerleştir."]]:
+		clear_tips(m)
+		m.current_ghost.position = m.cell_to_world(c[0])
+		var e = InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true
+		m._unhandled_input(e)
+		t.ok(shown(m) == c[1] and g.resources["gold"] == 900 and m.current_ghost != null, "%s yerine %s" % [c[1], shown(m)])
+	var esc = InputEventKey.new()
+	esc.keycode = KEY_ESCAPE; esc.pressed = true
+	t.root.push_input(esc, true)
+	await t.frames(1)
+	t.ok(m.current_ghost == null and g.resources["gold"] == 900, "Esc yapıyı iptal etmeli")
+
+# Gerçek fare olayıyla: elde jeton varken sis altın harcamaz, yokken harcar
+func test_sis_tiklamasi(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	var cam = m.get_node("Camera2D")
+	var fog = m.fog_layer.get_used_cells()[0]
+	cam.global_position = m.world_map.to_global(m.cell_to_world(fog))
+	await t.frames(3)
+	var p = screen(t, m, m.cell_to_world(fog))
+	m.set_hand(6)
+	clear_tips(m)
+	await click(t, p)
+	t.ok(g.resources["gold"] == 500 and m.unlocked.is_empty(), "elde jetonla sis altın harcadı")
+	t.ok(shown(m) == "Önce elindekini yerleştir.", shown(m))
+	m.set_hand(0)
+	var cost = m.unlock_cost()
+	await click(t, p)
+	t.ok(g.resources["gold"] == 500 - cost and m.unlocked.size() == 1, "bölge açılmalı")
+	var texts = []
+	for l in m.world_map.find_children("*", "Label", false, false): texts.append(l.text)
+	t.ok("-%d altın" % cost in texts, "yüzen maliyet yazısı")
+
+func test_menu_duzeni(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	m.toggle_build_menu()
+	await t.create_timer(0.4).timeout
+	for b in m.build_buttons.values() + [m.tavern_button, m.token_button]:
+		t.ok(b.icon.get_width() >= 76, "bina rozeti küçük")
+	var ham: Rect2 = m.btn_toggle_menu.get_global_rect()
+	var all = m.build_buttons.values() + [m.tavern_button, m.token_button]
+	for lv in [0, g.MAX_TAVERN_LEVEL - 1, g.MAX_TAVERN_LEVEL]:
+		g.tavern_level = lv
+		m.refresh_build_buttons()
+		await t.frames(2)
+		for b in all:
+			t.ok(b.size.x <= 264.5 and not b.get_global_rect().intersects(ham), "düğme taşıyor: %s %s" % [b.text.get_slice("\n", 0), b.size])
+			t.ok(b.get_global_rect().end.y <= 1080 and b.get_global_rect().position.x >= 312 - 1, "düğme ekran dışında: %s" % b.get_global_rect())
+	t.ok(m.menu_info.is_visible_in_tree() and m.menu_info.get_global_rect().end.y <= 954, "bilgi şeridi %s" % m.menu_info.get_global_rect())
+	for id in ["", "blacksmith", "windmill", "lumbermill", "tavern", "token"]:
+		m.set_menu_info(id)
+		t.ok(m.menu_info_label.text != "" and m.menu_info_label.get_minimum_size().x < 1340, "bilgi metni: " + id)
+	g.tavern_level = 0
+	t.ok(m.info_text("tavern") == "Bira fiyatı 10 → 13 altın, turda işlenen bira 2 → 3", m.info_text("tavern"))
+	var r: Rect2 = m.token_button.get_global_rect()
+	await click(t, Vector2(r.end.x - 5, r.get_center().y))
+	t.ok(g.token_hand != 0 and g.tokens_bought == 1, "jeton düğmesinin sağ kenarı jeton almalı")
+	t.ok(not m.is_menu_open, "jeton alınca menü kapanmalı")
+	await t.create_timer(0.4).timeout
+	await click(t, ham.get_center())
+	t.ok(m.is_menu_open, "çekiç menüyü açmalı")
+
+func test_yazilar_sigar(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	for b in [m.build_button, m.farmer_button, m.miner_button]:
+		t.ok(b.get_global_rect().end.x <= 302, "işçi düğmesi menüye giriyor: %s" % b.get_global_rect())
+	for k in g.resources: g.add_resource(k, 9999 - g.resources[k])
+	await t.frames(3)
+	var labels = [m.stone_label, m.wood_label, m.wheat_label, m.gold_label, m.beer_label]
+	for i in 5:
+		var l: Label = labels[i]
+		var r: Rect2 = l.get_global_transform() * Rect2(Vector2.ZERO, l.get_minimum_size())
+		# rozetin görünen kısmı resmin ortadaki %78'i
+		var limit: float = 1e9
+		if i < 4:
+			var nx: Rect2 = labels[i + 1].get_parent().get_global_rect()
+			limit = nx.position.x + nx.size.x * 0.11
+		t.ok(r.end.x < limit, "%s sayısı sonraki ikona değiyor (%d > %d)" % [l.name, r.end.x, limit])
+		t.ok(absf(l.global_position.y - labels[0].global_position.y) < 0.5, "taban çizgisi " + l.name)
+	var gp: Control = m.goal_label.get_parent().get_parent()
+	for i in g.GOALS.size():
+		g.goal_index = i
+		m.update_goal_ui()
+		await t.frames(2)
+		t.ok(gp.size.x <= 560 and gp.get_global_rect().end.y <= 300, "hedef %d paneli taşıyor: %s" % [i, gp.get_global_rect()])
+
+func test_yuzen_yazi_turkce(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	for k in ["wood", "wheat", "stone"]:
+		var w = m.manual_worker
+		w.tasinan_kaynak_turu = k; w.tasinan_miktar = 1
+		w.on_arrival("base")
+		var l = m.world_map.get_child(-1)
+		t.ok(l is Label and l.text.ends_with(" " + g.RES_TR[k]), "yüzen yazı")
+		var c = l.position + l.get_minimum_size() / 2.0
+		t.ok(absf(c.x - (w.position.x + 70)) < 2.0, "yazı işçinin üstünde olmalı")
+	var res = m.get_node("WorldMap/Tree2")
+	m.attach_token(res, 8)
+	m.get_node("WorldMap/DiceTower/Timer").wait_time = 3.0
+	t.ok(m.hint_text(Vector2i(6, 6), res) == "Odun: 10/10\nJeton 8: yaklaşık 22 saniyede bir +6 odun. Sağ tık: geri al", m.hint_text(Vector2i(6, 6), res))
+	g.zar_sonucu_islesin(8)
+	for l in m.world_map.find_children("*", "Label", false, false):
+		t.ok(not (l.text.contains("wood") or l.text.contains("wheat") or l.text.contains("stone")), "İngilizce yazı: " + l.text)
+
+func test_siparis_olayi(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	var got = []
+	var on = func(k, o): got.append([k, o.get("rep_lost", -1), o.get("total", 0)])
+	g.order_event.connect(on)
+	g.order_cooldown = 0.0
+	g.tick_orders(0.01)
+	t.ok(got.size() == 1 and got[0][0] == "new" and got[0][2] == g.ORDER_TIME, "yeni sipariş olayı")
+	g.order_cooldown = 1000.0
+	g.reputation = 1
+	g.tick_orders(200.0)
+	t.ok(got.size() == 2 and got[1][0] == "failed" and got[1][1] == 1, "kaçan sipariş olayı")
+	g.order_event.disconnect(on)

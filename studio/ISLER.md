@@ -1,18 +1,17 @@
 # İş listesi
 
-## Sprint 1: dünya tek elden çıksın (hedef sürüm 0.2.0)
-| İş | Rol | Durum |
-|---|---|---|
-| 4 toprak hex'i, sade buğday, 3 işçi, 3 misafir modeli | grafik-cevre | sürüyor |
-| Demirci, kereste, zar kulesi, büyük kupalı taverna, taverna 2. ve 3. görünüm | grafik-bina | sürüyor |
-| Yeni modelleri otomatik bağlama, yürüme animasyonu, taverna seviye görünümü | kod-gorunum | sürüyor |
-| Denge botu, sistem testleri, performans eşiği | kod-sistem | sürüyor |
-| Uzun oyun için altın harcama alanı önerisi | tasarim-ekonomi | sürüyor |
-| İlk 10 dakika incelemesi ve metinler | tasarim-deneyim | sürüyor |
-| Başlangıç haritası incelemesi ve yeni yerleşim | seviye-harita | sürüyor |
-| Bölge açma ritmi | seviye-genisleme | sürüyor |
+## Sprint 1: TAMAM (sürüm 0.2.0)
+Bütün dünya, arka plan ve ikonlar tek elden; güvenli kayıt; yeni oyun onayı; ipuçları; yeni başlangıç haritası; bölge açma koruması; denge botu.
 
-## Sonraki
-- Arka plan manzarası ve UI ikonlarının yeni modellerden render'ı
-- Eski görsellerin `Assets/_eski/` altına taşınması
-- Sprint 1 şartnamelerinden kullanıcı onayı alanların uygulanması
+## Sprint 2: sağlamlaştırma (hedef 0.2.1), onay gerektirmez
+| İş | Rol |
+|---|---|
+| Zamanlayıcılar hafta özetinde dursun; sipariş bekleme süresi ve taşınan yük kaydedilsin; hediye altını özette görünsün | kod-sistem |
+| Kullanılmayan eski görselleri `Assets/_eski/` altına taşı | kod-sistem |
+| 1280x720 denetimi, hasat vuruşu, çim çeşitliliği | kod-gorunum |
+| Alet ayrı düğüm; tile_heath, tile_pebbles, tile_mushroom | grafik-cevre |
+
+## Kullanıcı kararı bekleyen
+- Şölen Defteri (`studio/tasarim/ekonomi.md`): uzun oyun ve para fazlası
+- Harabe (`studio/seviye/genisleme.md`)
+- Hedef sırasının yenilenmesi, duraklat/2x düğmesi, boş zemine yürüyen oduncu (`studio/tasarim/deneyim.md`)

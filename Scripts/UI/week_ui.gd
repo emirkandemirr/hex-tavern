@@ -6,6 +6,7 @@ const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 var hud: PanelContainer
 var week_label: Label
 var week_bar: ProgressBar
+var perk_label: Label
 var summary: PanelContainer
 var sum_box: VBoxContainer
 var acc := 0.0
@@ -18,10 +19,10 @@ func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = PanelContainer.new()
 	UIStyle.panel(hud)
-	hud.position = Vector2(770, 148)
+	hud.position = Vector2(770, 140)
 	hud.custom_minimum_size = Vector2(380, 0)
 	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 3)
 	hud.add_child(v)
 	week_label = Label.new()
 	UIStyle.label(week_label, 20)
@@ -33,6 +34,10 @@ func _ready():
 	week_bar.show_percentage = false
 	week_bar.custom_minimum_size = Vector2(0, 10)
 	v.add_child(week_bar)
+	perk_label = Label.new()
+	UIStyle.label(perk_label, 18)
+	perk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(perk_label)
 	add_child(hud)
 
 	summary = PanelContainer.new()
@@ -41,7 +46,7 @@ func _ready():
 	summary.set_anchors_preset(Control.PRESET_CENTER)
 	summary.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	summary.grow_vertical = Control.GROW_DIRECTION_BOTH
-	summary.custom_minimum_size = Vector2(620, 0)
+	summary.custom_minimum_size = Vector2(800, 0)
 	sum_box = VBoxContainer.new()
 	sum_box.add_theme_constant_override("separation", 10)
 	summary.add_child(sum_box)
@@ -55,7 +60,12 @@ func _ready():
 func refresh_hud():
 	var p = GameManager.PERKS.get(GameManager.perk)
 	week_label.text = "Hafta %d" % GameManager.week + ("  —  " + p["name"] if p else "")
-	week_label.tooltip_text = p["desc"] if p else ""
+	var desc = p["desc"] if p else ""
+	if perk_label.text != desc:
+		perk_label.text = desc
+		hud.reset_size()      # avantaj bitince panel eski boyuna dönsün
+	perk_label.visible = desc != ""
+	hud.tooltip_text = desc
 	week_bar.value = GameManager.week_time
 
 func _process(delta):
@@ -89,21 +99,22 @@ func show_summary():
 	]
 	for t in lines:
 		sum_box.add_child(_lbl(t, 22))
-	sum_box.add_child(_lbl("Gelecek hafta için bir avantaj seç:", 20, Color(1, 1, 1, 0.8)))
+	sum_box.add_child(_lbl("Gelecek hafta için bir avantaj seç. Bir hafta sürer; hediyeler hemen gelir.", 20))
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for id in GameManager.pick_perks():
 		var b = Button.new()
 		b.text = "%s\n%s" % [GameManager.PERKS[id]["name"], GameManager.PERKS[id]["desc"]]
-		UIStyle.button(b, 17)
-		b.custom_minimum_size = Vector2(190, 96)
+		UIStyle.button(b, 20)
+		b.custom_minimum_size = Vector2(240, 120)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		UIStyle.hover_pop(b)
 		b.pressed.connect(_choose.bind(id))
 		row.add_child(b)
 	sum_box.add_child(row)
 	summary.visible = true
+	UIStyle.sfx(self, "chime")
 	get_tree().paused = true
 
 func _choose(id: String):
@@ -111,8 +122,7 @@ func _choose(id: String):
 	get_tree().paused = false
 	GameManager.start_next_week(id)
 	var main = get_tree().current_scene
-	if main.has_method("play_sfx"):
-		main.play_sfx("chime")
+	UIStyle.sfx(self, "chime")
 	if main.has_method("save_now"):
 		main.save_now.call_deferred()
 	refresh_hud()

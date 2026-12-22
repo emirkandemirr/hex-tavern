@@ -79,7 +79,7 @@ func tick(pos: Vector3, dt: float, size: float):
 	phase = fmod(phase + dt * lerpf(2.2, speed * STEP, walk), TAU)
 	var w := sin(phase)
 	for j in legs:
-		j.rotation.x = w * 0.62 * walk * j.get_meta("side")
+		j.rotation.x = w * 0.55 * walk * j.get_meta("side")
 	for j in arms:
 		j.rotation.x = -w * 0.5 * walk * j.get_meta("side")
 	# yürürken adım sekmesi ve hafif yalpalama, dururken nefes

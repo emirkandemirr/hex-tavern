@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://Assets/Art/Hi/farmWheat.png" id="2_y204j"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
-radius = 78.33813
+radius = 55.0
 
 [node name="WheatFarm" type="Node2D" unique_id=113137361 groups=["resources"]]
 scale = Vector2(1.09, 1.09)

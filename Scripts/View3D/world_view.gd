@@ -10,6 +10,7 @@ const PPU := 131.0 / 1.7320508                 # 2D piksel / 3D birim
 const SIN_E := 110.0 / (2.0 * PPU)             # hex 131x110 px -> kamera yükselişi ~46.65 derece
 const HEX_FIT := Vector3(1.0 / 0.985, 1.0, 1.0 / 0.985)   # kit hex yarıçapı 0.985 -> projedeki 1.0
 
+const FXLib = preload("res://Scripts/FX/fx.gd")
 const CharView = preload("res://Scripts/View3D/char_view.gd")
 
 const BUILDING_MODELS := {
@@ -21,8 +22,22 @@ const BUILDING_MODELS := {
 }
 # Taverna görünümleri: seviye 0-1 / 2-3 / 4-6
 const TAVERN_TIERS := ["building_tavern", "building_tavern_l2", "building_tavern_l3"]
+# Baca ağızları (model birimi): ilki her seviyede, ikincisi yalnız l2/l3'te
+const TAVERN_CHIMNEYS := [Vector3(0.36, 1.52, -0.26), Vector3(-0.625, 1.68, -0.06)]
 # Toprak hex'ler: TileSet kaynak numarası -> model
 const DIRT_MODELS := {0: "tile_dirt_a", 8: "tile_dirt_b", 9: "tile_dirt_c", 10: "tile_dirt_d"}
+# Boş çıkan yeni bölgelerin zemin çeşidi: hücre özeti (0-6) -> model; dosyası olmayan çim kalır
+const MEADOW_MODELS := {1: "tile_meadow", 2: "tile_stumps", 3: "tile_heath", 4: "tile_path", 5: "tile_pebbles", 6: "tile_mushroom"}
+# Sis hücresindeki kaynak izi: tür -> [model, ölçek, dik durması için Z dönüşü]
+const TRACE_MODELS := {
+	"wood": ["prop_tree", 0.62, 0.0],
+	"wheat": ["prop_carry_wheat", 2.2, PI / 2.0],
+	"stone": ["prop_carry_stone", 2.2, 0.0],
+}
+# Yerleştirme renkleri (palet: leaf2+, roof+, cream+)
+const PLACE_OK := Color("8ec355")
+const PLACE_BAD := Color("bc5b43")
+const PLACE_HINT := Color("fdecc5")
 const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "stone": "char_miner"}
 const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
 const GROW_TIME := 0.6        # taverna büyüme animasyonu
@@ -50,11 +65,19 @@ var mat_glow: StandardMaterial3D
 var mat_fog: StandardMaterial3D
 var meshes := {}          # model adı -> Mesh
 var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
-var grounds := {}         # "grass"/"fog"/toprak kaynak no -> MultiMeshInstance3D
+var grounds := {}         # "grass"/"fog"/toprak kaynak no/çeşit modeli -> MultiMeshInstance3D
+var traces := {}          # kaynak türü -> MultiMeshInstance3D (sisteki iz)
+var free_cells: MultiMeshInstance3D    # yapı koyarken kurulabilir hücreler
+var place_mark: MeshInstance3D         # hayaletin altındaki hücre
+var mat_ghost: StandardMaterial3D
+var mat_mark: StandardMaterial3D
+var ghost_seen: Node = null            # vurgusu hesaplanmış hayalet
+var ghost_cell := Vector2i(-999, -999)
 var views := {}           # 2D düğüm -> {root, kind, ...}
 var flat_sprites := {}    # Sprite2D -> Sprite3D (modeli olmayan işçi, yük, müşteri)
 var chars := {}           # 2D düğüm (işçi ya da müşteri resmi) -> CharView
 var ground_dirty := true
+var unlocked_seen := 0    # açılan bölge sayısı; TileMapLayer.changed hücre değişiminde gelmiyor
 var dt := 0.0
 var clock := 0.0          # görünüm saati (sn)
 var cos_e := sqrt(1.0 - SIN_E * SIN_E)
@@ -74,11 +97,17 @@ func _ready():
 	for n in WORKER_MODELS.values() + ["char_guest_a", "char_guest_b", "char_guest_c"] + TAVERN_TIERS:
 		has_model(n)
 	var dirt_fallback: Mesh = null
-	for k in ["grass", "fog"] + DIRT_MODELS.keys():
+	var kinds: Array = ["grass", "fog"] + DIRT_MODELS.keys()
+	for n in MEADOW_MODELS.values():
+		if has_model(n):
+			kinds.append(n)
+	for k in kinds:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = MultiMesh.new()
 		mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		if not DIRT_MODELS.has(k):
+		if MEADOW_MODELS.values().has(k):
+			mi.multimesh.mesh = model_mesh(k)
+		elif not DIRT_MODELS.has(k):
 			mi.multimesh.mesh = model_mesh("tile_grass")
 		elif has_model(DIRT_MODELS[k]):
 			mi.multimesh.mesh = model_mesh(DIRT_MODELS[k])
@@ -91,11 +120,11 @@ func _ready():
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		grounds[k] = mi
+	setup_traces()
+	setup_placement()
 	# 2D zemini gizle (veri olarak kalır)
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
-	tile_map.changed.connect(func(): ground_dirty = true)
-	fog_layer.changed.connect(func(): ground_dirty = true)
 	GameManager.zar_atildi.connect(_on_dice)
 	sync()
 
@@ -112,7 +141,6 @@ func setup_materials():
 	mat_palette = StandardMaterial3D.new()
 	mat_palette.albedo_texture = tex
 	mat_palette.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat_palette.cull_mode = BaseMaterial3D.CULL_DISABLED   # kitteki bazı üçgenler ters yöne bakıyor
 	mat_palette.roughness = 1.0
 	mat_palette.metallic_specular = 0.0
 	mat_glow = mat_palette.duplicate()
@@ -121,7 +149,6 @@ func setup_materials():
 	mat_glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	mat_glow.emission = Color(1.0, 0.78, 0.45)
 	mat_fog = mat_palette.duplicate()
-	mat_fog.cull_mode = BaseMaterial3D.CULL_BACK
 	mat_fog.albedo_color = Color(0.72, 0.72, 0.95, 0.6)
 	mat_fog.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 
@@ -275,6 +302,112 @@ func make_dirt_mesh() -> Mesh:
 	st.set_material(mat)
 	return st.commit()
 
+# ---------- sisteki kaynak izi ----------
+func setup_traces():
+	var mat := mat_palette.duplicate()
+	mat.albedo_color = Color(0.72, 0.72, 0.95, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	for k in TRACE_MODELS:
+		if not has_model(TRACE_MODELS[k][0]):
+			continue
+		var mi := new_multi(model_mesh(TRACE_MODELS[k][0]), mat)
+		traces[k] = mi
+
+func new_multi(mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = MultiMesh.new()
+	mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mi.multimesh.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+func rebuild_traces():
+	if not main.has_method("cell_trace"):
+		return
+	var lists := {}
+	for k in traces:
+		lists[k] = []
+	for c in fog_layer.get_used_cells():
+		var t: String = main.cell_trace(c)
+		if lists.has(t):
+			lists[t].append(c)
+	for k in traces:
+		var mm: MultiMesh = traces[k].multimesh
+		mm.instance_count = lists[k].size()
+		var b := Basis(Vector3.BACK, TRACE_MODELS[k][2]).scaled(Vector3.ONE * TRACE_MODELS[k][1])
+		for i in lists[k].size():
+			mm.set_instance_transform(i, Transform3D(b, cell_pos(lists[k][i])))
+
+# ---------- yapı yerleştirme ----------
+func setup_placement():
+	mat_ghost = StandardMaterial3D.new()
+	mat_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	mat_ghost.roughness = 1.0
+	mat_ghost.metallic_specular = 0.0
+	mat_ghost.emission_enabled = true
+	mat_mark = StandardMaterial3D.new()
+	mat_mark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_mark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var hint := mat_mark.duplicate()
+	hint.albedo_color = Color(PLACE_HINT, 0.3)
+	free_cells = new_multi(hex_ring(0.74, 0.81), hint)
+	place_mark = MeshInstance3D.new()
+	place_mark.mesh = hex_ring(0.0, 0.96)
+	place_mark.material_override = mat_mark
+	place_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	place_mark.visible = false
+	add_child(place_mark)
+
+# Yere yatık altıgen halka (iç yarıçap 0 = dolu)
+func hex_ring(inner: float, outer: float) -> Mesh:
+	var v := PackedVector3Array()
+	for i in 6:
+		var a := Vector3(cos(PI / 6.0 + i * PI / 3.0), 0, sin(PI / 6.0 + i * PI / 3.0))
+		var b := Vector3(cos(PI / 6.0 + (i + 1) * PI / 3.0), 0, sin(PI / 6.0 + (i + 1) * PI / 3.0))
+		v.append_array([a * inner, a * outer, b * outer, a * inner, b * outer, b * inner])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func sync_placement():
+	var g = main.current_ghost
+	if not is_instance_valid(g):
+		g = null
+	if g == null:
+		if ghost_seen != null or place_mark.visible:
+			ghost_seen = null
+			place_mark.visible = false
+			free_cells.multimesh.instance_count = 0
+		return
+	if not is_same(g, ghost_seen):
+		ghost_seen = g
+		ghost_cell = Vector2i(-999, -999)
+		var cells := []
+		for c in tile_map.get_used_cells():
+			if main.is_tile_free(main.cell_to_world(c)):
+				cells.append(c)
+		free_cells.multimesh.instance_count = cells.size()
+		for i in cells.size():
+			free_cells.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, cell_pos(cells[i]) + Vector3(0, 0.03, 0)))
+	var cell: Vector2i = main.world_to_cell(g.position)
+	if cell != ghost_cell:
+		ghost_cell = cell
+		var ok: bool = main.is_tile_free(g.position)
+		var col := PLACE_OK if ok else PLACE_BAD
+		# dolu hücrede hayalet oradaki yapının içinde kalır: üstüne çiz
+		mat_ghost.no_depth_test = not ok
+		mat_mark.no_depth_test = not ok
+		mat_ghost.albedo_color = Color(col, 0.85)
+		mat_ghost.emission = col * 0.12
+		mat_mark.albedo_color = Color(col, 0.75)
+		place_mark.position = cell_pos(cell) + Vector3(0, 0.04, 0)
+		place_mark.visible = true
+
 # ---------- eşitleme ----------
 func _process(delta):
 	dt = delta
@@ -284,9 +417,14 @@ func _process(delta):
 func sync():
 	sync_camera()
 	sync_nodes()
+	sync_placement()
+	if main.unlocked.size() != unlocked_seen:
+		unlocked_seen = main.unlocked.size()
+		ground_dirty = true
 	if ground_dirty:
 		ground_dirty = false
 		rebuild_ground()
+		rebuild_traces()
 	sync_light()
 
 func sync_camera():
@@ -427,6 +565,17 @@ func _on_dice(_n):
 		if views[n]["kind"] == "building_dice_tower":
 			views[n]["dice"] = 0.0
 
+# Tavernanın akşam dumanı; açıklığı sync_light ayarlar
+func tavern_smokes(n: Node2D) -> Array:
+	var out := []
+	for at in TAVERN_CHIMNEYS:
+		var p := FXLib.smoke(n, n.get_node("Sprite2D").position + to2(at))
+		p.amount = 8
+		p.modulate.a = 0.0
+		p.visible = false
+		out.append(p)
+	return out
+
 # Demircinin 2D dumanını modelin bacasına taşı
 func align_smoke(n: Node2D, m: Node3D):
 	for c in n.get_children():
@@ -469,6 +618,8 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 			set_model(v, tavern_model() if k == "building_tavern" else k)
 			if k == "building_blacksmith":
 				align_smoke(n, v["model_node"])
+			elif k == "building_tavern":
+				v["smokes"] = tavern_smokes(n)
 			if n.has_node("Ground"):
 				n.get_node("Ground").visible = false
 			if "glows" in n:
@@ -506,15 +657,13 @@ func update_view(n: Node2D, v: Dictionary):
 			root.scale.y = k
 	for s in v["spins"]:
 		s[0].basis = s[2] * Basis(s[1], fmod(clock * SPIN_SPEED + n.position.x, TAU))
-	# yerleştirme hayaleti: yarı saydam, yeşil/kırmızı
+	# yerleştirme hayaleti: tek renk yeşil/kırmızı; rengi sync_placement ayarlar
 	var ghost: bool = main.current_ghost == n
-	if ghost or v["ghost"]:
-		if v["ghost"] != ghost:
-			ground_dirty = true
+	if v["ghost"] != ghost:
+		ground_dirty = true
 		v["ghost"] = ghost
 		for mi in v["meshes"]:
-			mi.transparency = 0.35 if ghost else 0.0
-			mi.material_overlay = ghost_overlay(n.modulate) if ghost else null
+			mi.material_override = mat_ghost if ghost else null
 
 # Yapının anlık esnemesi: taverna yükselince büyüme, zar atılınca ezilip sıçrama
 func building_pulse(v: Dictionary) -> Vector3:
@@ -539,15 +688,6 @@ func building_pulse(v: Dictionary) -> Vector3:
 			var y: float = -sin(v["dice"] * TAU * 1.5) * (1.0 - v["dice"]) * 0.2
 			k *= Vector3(1.0 - y * 0.6, 1.0 + y, 1.0 - y * 0.6)
 	return k
-
-var _overlay: StandardMaterial3D
-func ghost_overlay(c: Color) -> Material:
-	if _overlay == null:
-		_overlay = StandardMaterial3D.new()
-		_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_overlay.albedo_color = Color(c.r, c.g, c.b, 0.35)
-	return _overlay
 
 # ---------- eski 2D karakterler: ayakta duran düzlem ----------
 func new_flat(sp: Sprite2D) -> Sprite3D:
@@ -596,6 +736,10 @@ func rebuild_ground():
 			full_hex[c] = true
 		else:
 			grass[c] = true
+	var empties := {}     # boş çıkan yeni bölgeler
+	for u in main.unlocked:
+		if str(u[2]) == "":
+			empties[Vector2i(int(u[0]), int(u[1]))] = true
 	var lists := {}
 	for k in grounds:
 		lists[k] = []
@@ -603,7 +747,10 @@ func rebuild_ground():
 		if full_hex.has(c):
 			continue
 		var src := tile_map.get_cell_source_id(c)
-		if grass.has(c) or src == 1:
+		if empties.has(c) and not grass.has(c):
+			var kind: String = MEADOW_MODELS.get(absi(c.x * 5 + c.y * 11) % 7, "grass")
+			lists[kind if grounds.has(kind) else "grass"].append(c)
+		elif grass.has(c) or src == 1:
 			lists["grass"].append(c)
 		else:
 			lists[src if DIRT_MODELS.has(src) else 0].append(c)
@@ -630,4 +777,8 @@ func sync_light():
 	for n in views:
 		if views[n]["kind"] == "building_tavern":
 			tavern_light.position = views[n]["root"].position + Vector3(0.0, 0.45, 0.85)
+			var smokes: Array = views[n]["smokes"]
+			for i in smokes.size():
+				smokes[i].visible = night > 0.0 and (i == 0 or views[n]["model"] != TAVERN_TIERS[0])
+				smokes[i].modulate.a = 0.55 * night
 	tavern_light.light_energy = lerpf(0.2, 0.9, night) * flick

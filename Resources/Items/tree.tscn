@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://Assets/Art/Hi/tree.png" id="1_ypv7g"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
-radius = 78.33813
+radius = 49.6
 
 [node name="Tree" type="Node2D" unique_id=288698467 groups=["resources"]]
 scale = Vector2(1.15, 1.15)

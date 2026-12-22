@@ -34,3 +34,36 @@ func test_v0_1_0(t):
 	t.ok(g.placed_tokens == 2, "haritadaki jeton %d (başlangıç kaynakları taşındıysa jetonlar kaybolur)" % g.placed_tokens)
 	t.ok(g.week_pending and t.paused and g.week_stats["beers"] == 50, "yarım kalan hafta özeti yeniden açılmalı")
 	t.paused = false
+
+func write(path: String, text: String):
+	var f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+# Kesilen yazma ve bozuk dosya oyuncunun ilerlemesini silmemeli
+func test_bozuk_kayit(t):
+	var g = t.gm()
+	for p in DirAccess.get_files_at("user://"):
+		if ".bak" in p: DirAccess.remove_absolute("user://" + p)
+	await t.open_game()
+	g.resources["gold"] = 321
+	t.current_scene.save_now()
+	t.ok(not FileAccess.file_exists(g.TMP_PATH), "geçici dosya geride kaldı")
+	# yazma yarıda kesildi: asıl kayıt sağlam, geçici dosya bozuk
+	write(g.TMP_PATH, "{\"resources\": {\"go")
+	g.resources["gold"] = 0
+	t.ok(not g.load_game().is_empty() and g.resources["gold"] == 321 and not g.save_was_corrupt, "yarım geçici dosya kaydı bozdu")
+	# ad değişimi yarıda kaldı: yalnız geçici dosya var
+	DirAccess.rename_absolute(g.SAVE_PATH, g.TMP_PATH)
+	g.resources["gold"] = 0
+	t.ok(not g.load_game().is_empty() and g.resources["gold"] == 321, "geçici dosyadan kurtarma")
+	DirAccess.remove_absolute(g.TMP_PATH)
+	# asıl kayıt bozuk: saklanır, sonraki bozuk kayıt ilk yedeğin üstüne yazmaz
+	for i in 2:
+		write(g.SAVE_PATH, "bozuk%d" % i)
+		t.ok(g.load_game().is_empty() and g.save_was_corrupt, "bozuk kayıt fark edilmedi")
+		g.save_game({})
+	t.ok(FileAccess.get_file_as_string(g.SAVE_PATH + ".bak") == "bozuk0", ".bak")
+	t.ok(FileAccess.get_file_as_string(g.SAVE_PATH + ".bak2") == "bozuk1", ".bak2")
+	g.reset_game()
+	t.ok(not g.has_save(), "yeni oyun kaydı silmeli")

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://Assets/Art/Hi/stoneCave.png" id="2_qp3av"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
-radius = 78.33813
+radius = 55.0
 
 [node name="StoneMine" type="Node2D" unique_id=2021798562 groups=["resources"]]
 scale = Vector2(1.09, 1.09)

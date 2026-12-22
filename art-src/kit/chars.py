@@ -64,7 +64,7 @@ def lumberjack():
     ar = arm(-1, "roof", "wood+"); x, y, z = handle(ar, -.10, .27)
     z -= .035; w = .015                                   # balta: ağız dışa (-X)
     ar.add([(x+.028,y-w,z-.024),(x+.028,y+w,z-.024),(x+.028,y+w,z+.024),(x+.028,y-w,z+.024),(x-.085,y-.004,z-.062),(x-.085,y+.004,z-.062),(x-.085,y+.004,z+.05),(x-.085,y-.004,z+.05)],
-           [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)], ["stone2","stone+","stone2","stone2","stone2","stone2"])
+           [(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)], ["stone2","stone+","stone","stone","stone+","stone+"])
     return figure(b, leg("timber+", "timber-"), arm(1, "roof", "wood+"), ar)
 
 def farmer():
@@ -86,7 +86,7 @@ def miner():
     ar = arm(-1, "stone", "cream"); x, y, z = handle(ar, -.10, .27)
     z -= .022; p = [(-.125, -.045), (-.065, .004), (0, .014), (.065, .004), (.125, -.045)]   # kazma: kavisli iki uç, savurma düzleminde (başa girmez)
     for (x0, z0), (x1, z1), w in zip(p, p[1:], (.024, .034, .034, .024)):
-        ar.beam((x, y + x0, z + z0), (x, y + x1, z + z1), w, "stone2" if w > .03 else "stone+", .026)
+        ar.beam((x, y + x0, z + z0), (x, y + x1, z + z1), w, "stone" if w > .03 else "stone+", .026)
     return figure(b, leg("dirt2", "timber-"), arm(1, "stone", "cream"), ar)
 
 def guest_a():

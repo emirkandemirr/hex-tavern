@@ -33,6 +33,7 @@ func _ready():
 func harvest(amount_to_take: int):
 	# Eğer kaynak varsa ver
 	if amount_left > 0:
+		amount_to_take = mini(amount_to_take, amount_left)   # kalandan fazlası çıkmaz
 		amount_left -= amount_to_take
 		
 		# Görsel Efekt: Sallanma
@@ -67,6 +68,7 @@ func sallanma_efekti():
 func tukenme_efekti():
 	#print(resource_type + " tükendi! Yenilenme süreci başlıyor...")
 	
+	get_tree().call_group("tips", "tip", "tukendi")
 	# 1. Görseli değiştir (Şeffaflaştır veya Kütük yap)
 	# (İstersen buraya 'kütük.png' yükleme kodu da yazabiliriz)
 	sprite.modulate = Color(0.5, 0.5, 0.5, 0.5) # Gri ve yarı şeffaf yap
