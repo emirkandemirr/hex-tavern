@@ -40,6 +40,7 @@ func rebuild():
 		var o = GameManager.orders[i]
 		var box = VBoxContainer.new()
 		var top = HBoxContainer.new()
+		top.add_theme_constant_override("separation", 10)
 		var l = Label.new()
 		UIStyle.label(l, 20)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

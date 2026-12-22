@@ -57,6 +57,7 @@ func test_hafta_sonu(t):
 	await t.frames(3)
 	t.ok(g.week_pending and t.paused, "hafta sonunda oyun durmalı")
 	t.ok(g.week_stats["beers"] == 4 and g.week_stats["gold"] == 70, "özet sayıları")
+	await t.click("Devam")
 	var btns := []
 	for b in m.find_children("*", "Button", true, false):
 		for id in g.PERKS:
@@ -71,7 +72,7 @@ func test_hafta_sonu(t):
 	t.ok(g.resources["gold"] == gold + 200 and g.week_stats["gold"] == 200, "Cömert misafir +200, yeni haftanın geliri")
 	var rep = g.reputation
 	g.start_next_week("fame")
-	t.ok(g.reputation == rep + 2, "Ünlü ozan +2 itibar")
+	t.ok(g.reputation == rep + 2 and g.week_stats["rep_start"] == rep, "Ünlü ozan +2 itibar, yeni haftanın özetinde")
 
 func test_bina_sinirlari(t):
 	var m = await quiet(t)

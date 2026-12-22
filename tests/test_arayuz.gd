@@ -50,6 +50,10 @@ func test_yeni_oyun_onayi(t):
 	button(m, "Yeni oyun").pressed.emit()
 	t.ok(not m.new_game_panel.visible, "hafta özeti varken açılmamalı")
 	g.week_pending = false
+	g.feast_offers = [g.make_feast(1, "wood", 6)]
+	m._on_new_game_pressed()
+	t.ok(not m.new_game_panel.visible, "davet seçilirken açılmamalı")
+	g.feast_offers = []
 	button(m, "Yeni oyun").pressed.emit()
 	button(m, "Sil ve yeniden başla").pressed.emit()
 	await t.frames(4)
@@ -223,12 +227,22 @@ func test_yazilar_sigar(t):
 			limit = nx.position.x + nx.size.x * 0.11
 		t.ok(r.end.x < limit, "%s sayısı sonraki ikona değiyor (%d > %d)" % [l.name, r.end.x, limit])
 		t.ok(absf(l.global_position.y - labels[0].global_position.y) < 0.5, "taban çizgisi " + l.name)
-	var gp: Control = m.goal_label.get_parent().get_parent()
-	for i in g.GOALS.size():
+	# hedef paneli 460 px; altındaki 3 siparişle birlikte işçi düğmelerine (y 822) değmez
+	var gp: Control = m.goal_panel
+	g.orders = []
+	for i in 3: g.orders.append({"item": "wheat", "qty": 18, "reward": 236, "left": 150.0, "total": 150.0})
+	g.orders_changed.emit()
+	for i in g.GOALS.size() + 1:      # sonuncusu: Şöhret satırı
 		g.goal_index = i
+		if i < g.GOALS.size() and g.GOALS[i]["id"] == "gold": g.resources["gold"] = 2999
+		m.win_seen = true
 		m.update_goal_ui()
-		await t.frames(2)
-		t.ok(gp.size.x <= 560 and gp.get_global_rect().end.y <= 300, "hedef %d paneli taşıyor: %s" % [i, gp.get_global_rect()])
+		await t.frames(3)
+		t.ok(gp.size.x <= 461 and gp.size.y < 200, "hedef %d paneli taşıyor: %s" % [i, gp.get_global_rect()])
+		for l in [m.goal_label, m.goal_how, m.goal_count]:
+			t.ok(gp.get_global_rect().encloses(l.get_global_rect()), "hedef %d yazısı taşıyor: %s" % [i, l.text])
+		var op: Rect2 = m.orders_panel.get_global_rect()
+		t.ok(op.position.y >= gp.get_global_rect().end.y and op.end.y < 822, "hedef %d: sipariş paneli %s" % [i, op])
 
 func test_yuzen_yazi_turkce(t):
 	var m = await quiet(t)

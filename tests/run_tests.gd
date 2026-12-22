@@ -16,6 +16,16 @@ func open_game() -> Node:
 	change_scene_to_file("res://Scenes/UI/main.tscn")
 	await frames(6)
 	return current_scene
+# Görünen ve basılabilir düğmeler; click ilk eşleşene basar
+func buttons(prefix := "") -> Array:
+	return current_scene.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and b.text.begins_with(prefix))
+func click(prefix: String) -> bool:
+	var b := buttons(prefix)
+	ok(b.size() > 0, "düğme yok: " + prefix)
+	if b.is_empty(): return false
+	b[0].pressed.emit()
+	await frames(2)
+	return true
 func gm() -> Node: return root.get_node("GameManager")
 func _initialize(): run.call_deferred()
 func run():

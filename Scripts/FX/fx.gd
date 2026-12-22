@@ -47,6 +47,42 @@ static func smoke(parent: Node, pos: Vector2) -> CPUParticles2D:
 	return p
 
 
+# Konfeti (şölen kutlaması): palet renklerinde küçük kareler havaya saçılıp süzülür
+static func confetti(parent: Node, pos: Vector2, count: int = 60) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.z_index = 25
+	p.one_shot = true
+	p.emitting = true
+	p.explosiveness = 0.75
+	p.amount = count
+	p.lifetime = 2.4
+	p.direction = Vector2(0, -1)
+	p.spread = 50.0
+	p.gravity = Vector2(0, 95)
+	p.damping_min = 25.0
+	p.damping_max = 45.0
+	p.initial_velocity_min = 90.0
+	p.initial_velocity_max = 190.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -260.0
+	p.angular_velocity_max = 260.0
+	p.scale_amount_min = 3.0
+	p.scale_amount_max = 5.5
+	var cols := Gradient.new()
+	cols.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	cols.offsets = PackedFloat32Array([0.0, 0.3, 0.55, 0.8])
+	cols.colors = PackedColorArray([Color("ffc850"), Color("bc5b43"), Color("fdecc5"), Color("8ec355")])
+	p.color_initial_ramp = cols
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.add_point(0.75, Color.WHITE)
+	fade.set_color(2, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	parent.add_child(p)
+	p.finished.connect(p.queue_free)
+
+
 # Tek seferlik patlama (hasat tozu, altın kıvılcımı)
 static func burst(parent: Node, pos: Vector2, color: Color, count: int = 8, speed: float = 70.0, size: float = 0.32) -> void:
 	var p := CPUParticles2D.new()

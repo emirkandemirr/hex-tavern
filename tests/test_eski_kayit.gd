@@ -110,6 +110,7 @@ func test_avantaj_onerisi_kaydi(t):
 	t.ok(offer.size() == 3 and JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))["perk_offer"] == offer, "öneri özet açılınca kaydedilmeli")
 	for i in 4:
 		var m = await reopen(t)
+		await t.click("Devam")
 		var names := []
 		for b in m.find_children("*", "Button", true, false):
 			for id in g.PERKS:

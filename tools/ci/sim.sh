@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Denge botu: iki profili aynı anda, penceresiz ve sabit tohumla oynatır.   bash tools/ci/sim.sh [hafta] [tohum] [bugday]
-source "$(dirname "$0")/env.sh"; W="${1:-8}"; SD="${2:-20}"; T="${T:-120}"; R=0; declare -A P; SUM=""
+source "$(dirname "$0")/env.sh"; W="${1:-16}"; SD="${2:-20}"; T="${T:-120}"; R=0; declare -A P; SUM=""
 for k in usta acemi; do gd "sim_$k" --headless --fixed-fps "${FPS:-60}" -s res://tools/ci/sim.gd -- $k $W $SD $3 >"$LOGS/sim_$k.log" 2>&1 & P[$k]=$!; done
 for k in usta acemi; do
   L="$LOGS/sim_$k.log"; wait "${P[$k]}"; r=$?

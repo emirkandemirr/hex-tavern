@@ -1,5 +1,5 @@
 extends SceneTree
-# Görsel kontrol: sabit bir sahne kurar, gün içi 3 an ve yakın plan, açık menü + 3 sipariş ve hafta özeti çeker, fps ölçer.
+# Görsel kontrol: sabit bir sahne kurar, gün içi 3 an ve yakın plan, açık menü + 3 sipariş ve hafta sonu ekranlarını çeker, fps ölçer.
 # Kullanım: bash tools/ci/shots.sh <çıktı_klasörü>
 var out: String
 func _initialize():
@@ -11,6 +11,11 @@ func wait(n):
 func shot(n):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out + "/" + n + ".png")
+func press(m, names):
+	for b in m.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and names.any(func(n): return b.text.begins_with(n)):
+			b.pressed.emit(); return
+	print("FAIL düğme yok: ", names)
 func run():
 	await process_frame
 	var gm = root.get_node("GameManager")
@@ -47,11 +52,17 @@ func run():
 	await create_timer(0.6).timeout; await shot("menu")
 	m.toggle_build_menu()
 	await create_timer(0.5).timeout
-	gm.week_time = gm.WEEK_LENGTH
+	gm.week = 2; gm.week_time = gm.WEEK_LENGTH
 	await wait(20); await shot("hafta_ozeti")
-	# ilk avantajı seçip oyunu sürdür (fps ölçümü duraklamış oyunda yapılmasın)
-	for b in m.find_children("*", "Button", true, false):
-		if paused and b.is_visible_in_tree() and gm.PERKS.values().any(func(k): return b.text.begins_with(k["name"])): b.pressed.emit()
+	# hafta sonu akışı: özet -> avantaj -> davetler -> kabul (fps ölçümü duraklamış oyunda yapılmasın)
+	press(m, ["Devam"]); await wait(5); await shot("avantaj")
+	press(m, gm.PERKS.values().map(func(k): return k["name"])); await wait(5); await shot("davetler")
+	for k in ["beer", "wood", "stone", "wheat"]: gm.resources[k] = 30
+	gm.resources["gold"] = 9000
+	if not gm.accept_feast(2): print("FAIL davet kabul edilmedi")
+	m.find_children("*", "Control", true, false).filter(func(c): return c.has_method("next_step"))[0].next_step()
+	await create_timer(0.4).timeout; await shot("solen")
+	if paused: print("FAIL oyun duraklı kaldı"); quit(1); return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	await wait(60)
 	var t0 = Time.get_ticks_usec(); await wait(400)

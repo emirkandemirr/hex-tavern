@@ -65,6 +65,8 @@ var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
 var tavern_light: OmniLight3D
+var feasting := false     # şölen sürüyor: taverna gündüz de ışıklı
+var feast_glow := 0.0     # 0..1, yumuşak geçiş; kabul anında kısa süre 1'i aşar
 var mat_palette: StandardMaterial3D
 var mat_glow: StandardMaterial3D
 var mat_fog: StandardMaterial3D
@@ -133,6 +135,9 @@ func _ready():
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
 	GameManager.zar_atildi.connect(_on_dice)
+	feasting = not GameManager.feast.is_empty()
+	feast_glow = float(feasting)
+	GameManager.feast_changed.connect(_on_feast)
 	sync()
 
 # ---------- koordinat ----------
@@ -612,6 +617,18 @@ func _on_dice(_n):
 		if views[n]["kind"] == "building_dice_tower":
 			views[n]["dice"] = 0.0
 
+# Şölen kabul edilince tavernanın üstünde konfeti, ışık bir an parlar
+func _on_feast():
+	var on: bool = not GameManager.feast.is_empty()
+	if on and not feasting:
+		feast_glow = 2.2
+		for n in views:
+			if views[n]["kind"] == "building_tavern":
+				var at: Vector2 = n.get_node("Sprite2D").position
+				for dx in [-55.0, 55.0]:
+					FXLib.confetti(n, at + Vector2(dx, -70.0))
+	feasting = on
+
 # Tavernanın akşam dumanı; açıklığı sync_light ayarlar
 func tavern_smokes(n: Node2D) -> Array:
 	var out := []
@@ -833,4 +850,5 @@ func sync_light():
 			for i in smokes.size():
 				smokes[i].visible = night > 0.0 and (i == 0 or views[n]["model"] != TAVERN_TIERS[0])
 				smokes[i].modulate.a = 0.55 * night
-	tavern_light.light_energy = lerpf(0.1, 1.1, night) * flick
+	feast_glow = lerpf(feast_glow, float(feasting), 1.0 - exp(-1.2 * get_process_delta_time()))
+	tavern_light.light_energy = (lerpf(0.1, 1.1, night) + 0.6 * feast_glow) * flick

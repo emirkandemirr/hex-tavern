@@ -60,7 +60,7 @@ func setup_audio():
 func _on_dice(n: int):
 	if GameManager.placed_tokens == 0:
 		return
-	var hit = get_tree().get_nodes_in_group("resources").any(func(r): return token_of(r) != null and token_of(r).number == n)
+	var hit = get_tree().get_nodes_in_group("resources").any(func(r): return token_of(r) != null and (token_of(r).number == n or n == 7 and "seven" in GameManager.medals))
 	play_sfx("dice", -8.0 if hit else -20.0)
 
 func play_sfx(name: String, volume_db: float = -6.0):
@@ -202,6 +202,10 @@ var hand_token_node: Node2D
 const TokenScript = preload("res://Scenes/Components/resource_token.gd")
 var goal_bar: ProgressBar
 var goal_how: Label
+var goal_step: Label         # "Hedef 3/8"
+var goal_count: Label        # "0/2"
+var goal_panel: PanelContainer
+var orders_panel: Control
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
 var new_game_panel: PanelContainer
 
@@ -244,6 +248,9 @@ func _ready():
 	setup_ui_theme()
 	var ou = preload("res://Scripts/UI/orders_ui.gd").new()
 	$CanvasLayer.add_child(ou)
+	orders_panel = ou
+	place_orders_panel()
+	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())
 	$CanvasLayer.add_child(tips)
 	if save.is_empty():
@@ -256,6 +263,9 @@ func _ready():
 	setup_daylight()
 	setup_autosave()
 	GameManager.week_ended.connect(func(): save_now.call_deferred())   # önerilen avantajlar kayda girsin
+	GameManager.feast_changed.connect(func():
+		update_goal_ui()
+		save_now.call_deferred())
 	setup_view3d()
 	
 	if build_menu:
@@ -971,6 +981,8 @@ func setup_ui_theme():
 func setup_goal_ui():
 	var layer = $CanvasLayer
 	var gp = PanelContainer.new()
+	goal_panel = gp
+	gp.resized.connect(place_orders_panel)
 	gp.position = Vector2(24, 150)
 	UIStyle.panel(gp)
 	var gv = VBoxContainer.new()
@@ -981,12 +993,23 @@ func setup_goal_ui():
 	gv.add_child(goal_label)
 	goal_how = Label.new()
 	UIStyle.label(goal_how, 20)
-	goal_how.custom_minimum_size = Vector2(500, 0)
+	goal_how.custom_minimum_size = Vector2(428, 0)   # panel 460 px
 	goal_how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gv.add_child(goal_how)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	goal_step = Label.new()
+	UIStyle.label(goal_step, 20)
+	row.add_child(goal_step)
 	goal_bar = ProgressBar.new()
 	UIStyle.progress(goal_bar)
-	gv.add_child(goal_bar)
+	goal_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(goal_bar)
+	goal_count = Label.new()
+	UIStyle.label(goal_count, 20)
+	row.add_child(goal_count)
+	gv.add_child(row)
 	layer.add_child(gp)
 
 	win_label = Label.new()
@@ -1052,13 +1075,27 @@ func toggle_sound():
 	cf.set_value("audio", "on", on)
 	cf.save(PREFS_PATH)
 
+# Sipariş paneli hedef panelinin altında başlar (açıklama iki veya üç satır olabilir)
+func place_orders_panel():
+	if orders_panel != null:
+		orders_panel.position.y = maxf(300.0, goal_panel.position.y + goal_panel.size.y + 10.0)
+
+func set_goal_text(title: String, how: String, step: String, count: String, ratio: float):
+	if goal_label.text != title or goal_how.text != how:
+		goal_label.text = title
+		goal_how.text = how
+		goal_panel.reset_size.call_deferred()
+	goal_step.text = step
+	goal_count.text = count
+	goal_bar.value = 100.0 * ratio
+
 func update_goal_ui():
 	if goal_label == null:
 		return
 	if GameManager.goals_done():
-		goal_label.text = "Hedef: hepsi tamam!"
-		goal_bar.value = 100
-		goal_how.visible = false
+		var fame = mini(GameManager.feast_stars, GameManager.FEAST_TARGET)
+		set_goal_text("Şöhret: %d/%d yıldız" % [fame, GameManager.FEAST_TARGET],
+			"Hafta sonunda bir şölen daveti seç. İstenen birayı ve malı hafta bitmeden ver.", "", "", float(fame) / GameManager.FEAST_TARGET)
 		if win_seen:
 			return
 		win_seen = true
@@ -1070,10 +1107,7 @@ Tavernan açık kalıyor, istediğin kadar sürdürebilirsin." % [secs / 60, sec
 	else:
 		var g = GameManager.GOALS[GameManager.goal_index]
 		var cur = min(GameManager.goal_progress(g["id"]), g["target"])
-		goal_label.text = "Hedef %d/%d: %s (%d/%d)" % [GameManager.goal_index + 1, GameManager.GOALS.size(), g["text"], cur, g["target"]]
-		goal_bar.value = 100.0 * cur / g["target"]
-		if goal_how.text != g["how"]:
-			goal_how.text = g["how"]
+		set_goal_text(g["text"], g["how"], "Hedef %d/%d" % [GameManager.goal_index + 1, GameManager.GOALS.size()], "%d/%d" % [cur, g["target"]], float(cur) / g["target"])
 		win_panel.visible = false
 
 # Onay paneli: oyunu duraklatır, kapanınca önceki duraklatma durumu geri gelir
@@ -1118,7 +1152,7 @@ func setup_new_game_panel():
 	$CanvasLayer.add_child(new_game_panel)
 
 func _on_new_game_pressed():
-	if new_game_panel.visible or GameManager.week_pending:
+	if new_game_panel.visible or GameManager.week_flow_pending():
 		return
 	paused_before = get_tree().paused
 	get_tree().paused = true

@@ -73,9 +73,9 @@ def farmer():
     for x in (-.043, .043): b.box((x, -.058, .33), (.02, .03, .045), "grass2-", rot=(-.35, 0, 0))
     loft(b, [(.49, .205, .195), (.503, .20, .19), (.518, .115, .108)], "wheat", n=9)     # hasır şapka
     loft(b, [(.51, .108, .102), (.533, .105, .1), (.575, .085, .08), (.592, .045, .042)], ["roof", "wheat+", "wheat+"], n=9)
-    ar, tl = arm(-1, "cream", "wood+"), B(); x, y, z = handle(tl, -.18, .16)
-    tl.box((x, y, z), (.115, .02, .022), "wood-")         # yaba
-    for d in (-.048, 0, .048): tl.beam((x + d, y, z), (x + d, y - .018, z + .085), .015, "stone2")
+    ar, tl = arm(-1, "cream", "wood+"), B(); x, y, z = handle(tl, -.18, .06)
+    tl.box((x, y, z), (.10, .02, .022), "wood-")         # yaba; kısa ki kol kalkınca şapkaya değmesin
+    for d in (-.042, 0, .042): tl.beam((x + d, y, z), (x + d, y - .018, z + .055), .015, "stone2")
     return figure(b, leg("grass2", "timber"), arm(1, "cream", "wood+"), ar, tool=tl)
 
 def miner():

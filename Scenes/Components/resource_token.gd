@@ -36,11 +36,12 @@ func _draw():
 		draw_circle(Vector2(x0 + i * 4.8, 13.0), 1.5, col)
 
 func _on_roll(n):
-	if n != number:
+	var seven = n == 7 and "seven" in GameManager.medals
+	if n != number and not seven:
 		return
 	var res = get_parent()
 	var type = res.resource_type
-	var gain = int(GameManager.TOKEN_BONUS * GameManager.perk_mult("token"))
+	var gain = 1 if seven else int(GameManager.TOKEN_BONUS * GameManager.perk_mult("token"))
 	GameManager.add_resource(type, gain)
 	# geri bildirim: sıçrama + kıvılcım + yüzen yazı
 	var tw = create_tween()

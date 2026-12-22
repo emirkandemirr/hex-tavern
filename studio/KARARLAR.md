@@ -12,3 +12,5 @@
 | 2026-12-22 | Bölge maliyeti: max(80+50n, 40+60n); ilk 5 bölge ucuzlar, sonrası pahalanır | lider |
 | 2026-12-22 | Bekleyen kullanıcı kararları: Şölen Defteri, Harabe, hedef sırası, duraklat/2x, boş zemine yürüyen oduncu | kullanıcı |
 | 2026-12-22 | Şölen Defteri eklenecek (ekonomi.md c bölümü) | kullanıcı |
+| 2026-12-22 | Şölen sayıları şartnamedeki gibi kaldı. Usta kasası davet ödenmeden önce 6141-6304 (sınır 6000, %2-5 aşım), ödendikten sonra ~1900. Aşım bilerek kabul edildi, sınır değiştirilmedi | ekip lideri |
+| 2026-12-22 | Botun "hedefler geç bitti" sınırı 900'den 2000 sn'ye çıktı: "3000 altın" hedefi şölenle yarışıyor. Hedef sırası kararı çıkınca sınır geri indirilecek | ekip lideri |
