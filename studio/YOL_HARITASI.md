@@ -31,3 +31,9 @@ Sıra 0.5 > 0.6 > 0.7 > 0.8; kaynaklar değirmen/kereste/demirciye; taverna içi
 
 ## Yön süzgeci (ekip liderinin önerisi)
 "Yol kenarındaki bir tavernanın etrafında şehir büyür." Yeni her sistem tavernadan beslenmeli ve tavernaya geri dönmeli; dönmüyorsa eklenmez.
+
+## İlk gerçek oyuncu verisi (kullanıcı, 22 Aralık 2026, kayıttan okundu)
+"15 dakikada bitirdim." Kayıt: 9. hafta sonu, 8/8 hedef, 10/15 yıldız, şölen 4/4 başarılı, 75 işçi, 34 bölge, taverna sv.6, 10 jeton, son hafta 15.038 altın ve 369 bira; elde 6.512 altın, 7.831 odun, 3.658 taş.
+- Bot 12 işçide duruyor ve haftada 4,5-7 bin kazanıyor; gerçek oyuncu iki katından fazlasını kazandı. Ekonomi.md'deki "40 işçi geliri artırmaz" sonucu bu oyunda tutmadı.
+- Muhtemel sebep: işçi bedeli hep 50 altın, sınır yok. 0.5'te ilk ele alınacak denge sorunu; %25'i aşan değişiklik kullanıcıya sorulur.
+- Bota "çok işçi alan oyuncu" profili eklenmeli.
