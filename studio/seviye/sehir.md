@@ -157,3 +157,5 @@ Hesap `world_map.tscn`'den; 1920x1080 varsayıldı.
 - Fıçıcılar, ekonomide elenen "yıllanmış bira" fikrine benziyor (para fazlasını büyütüyordu); 30 bira sınırı bu yüzden var.
 - Sipariş yuvası 5 olunca fiş paneli uzar, haritayı örtebilir; arayüzde denenmeli.
 - Şehirden sonra yine "şimdi ne yapacağım" sorusu gelir. Bunun cevabı 0.8'dir; 0.7 tek başına oyunu sonsuz yapmaz.
+
+**Model notu (23 Aralık):** şehir aşamasında taverna hücresinin zemini de `tile_plaza` olsun; çim kalınca taverna taşların ortasında yeşil ada gibi duruyor. Çit aynı kenara iki hücreden birden konmaz; fener yolun kenarına konur.

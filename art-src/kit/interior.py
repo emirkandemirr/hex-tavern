@@ -86,15 +86,15 @@ def clip(poly, nx, ny, d):
         if p * q < 0: t = p / (p - q); out.append((ax + (bx - ax) * t, ay + (by - ay) * t))
     return [p for i, p in enumerate(out) if math.dist(p, out[i - 1]) > 1e-4]
 
-def prism(b, poly, z0, z1, c, top=None):
+def prism(b, poly, z0, z1, c, top=None, side=None):
     n = len(poly)
     if n < 3: return
     b.add([(x, y, z0) for x, y in poly] + [(x, y, z1) for x, y in poly],
           [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)],
-          [c, top or c] + [c] * n)
+          [c, top or c] + [side or c] * n)
 
-def planks(b, poly, z0, z1, n, cols, gap=.014, split=True, h=.97):
-    """Çokgeni X boyunca tahtalara böler"""
+def planks(b, poly, z0, z1, n, cols, gap=.014, split=True, h=.97, side=None):
+    """Çokgeni X boyunca tahtalara böler. side: tahta yanlarının rengi"""
     w = 2 * h / n
     for i in range(n):
         s = clip(clip(poly, 0, 1, -h + (i + 1) * w - gap / 2), 0, -1, h - i * w - gap / 2)
@@ -102,8 +102,8 @@ def planks(b, poly, z0, z1, n, cols, gap=.014, split=True, h=.97):
         c = b.rnd.choice(cols)
         if split and max(p[0] for p in s) - min(p[0] for p in s) > .9:
             x = b.rnd.uniform(-.35, .35)
-            prism(b, clip(s, 1, 0, x - gap / 2), z0, z1, c); prism(b, clip(s, -1, 0, -x - gap / 2), z0, z1, b.rnd.choice(cols))
-        else: prism(b, s, z0, z1, c)
+            prism(b, clip(s, 1, 0, x - gap / 2), z0, z1, c, side=side); prism(b, clip(s, -1, 0, -x - gap / 2), z0, z1, b.rnd.choice(cols), side=side)
+        else: prism(b, s, z0, z1, c, side=side)
 
 FLOORC = [FL, FL, "dirt", "dirt-", "dirt2+", "dirt-"]
 
@@ -117,8 +117,9 @@ def base(b, half=False):
               [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], [c, t] + [c] * n)
 
 # ---------- zemin ----------
-def zemin_ahsap(b): base(b); planks(b, hexpoly(.978), -.03, 0, 6, FLOORC)
-def zemin_ahsap_yarim(b): base(b, True); planks(b, clip(hexpoly(.978), -1, 0, -.004), -.03, 0, 6, FLOORC, split=False)
+# Tahta yanları koyu: güneş derzin içine girince çizgiler silinmesin (oyunda tahta üç yöne döner)
+def zemin_ahsap(b): base(b); planks(b, hexpoly(.978), -.03, 0, 6, FLOORC, side="timber-")
+def zemin_ahsap_yarim(b): base(b, True); planks(b, clip(hexpoly(.978), -1, 0, -.004), -.03, 0, 6, FLOORC, split=False, side="timber-")
 def zemin_tas(b, half=False):
     base(b, half); cut = (lambda p: clip(p, -1, 0, -.004)) if half else (lambda p: p)
     prism(b, cut(hexpoly(.36)), -.03, 0, "stone")

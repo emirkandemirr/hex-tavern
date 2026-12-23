@@ -33,3 +33,7 @@
 | 2026-12-23 | Misafir sıklığı değişmedi: sık misafir geliri artırmıyor, hedefleri çok erken bitiriyor. Sayılar kullanıcıya bu turda gösteriliyor | ölçüm |
 | 2026-12-23 | Ordu (0.8) onaylandı (`tasarim/ordu.md`): üç cephe, 3 tur, bira = moral = zar; kimse ölmez, yaralı dinlenir; savaşmadan da sona ulaşılır. Önce oyuna bağlı olmayan deneme meydanı; sıkıcıysa gerisi yapılmaz | kullanıcı |
 | 2026-12-23 | 0.5.0 son denge: toplama süresi demirciyle ×0,65 / ×0,4, işçi eğrisi 1,07. Bilinen sapma: acemi hedefleri eskiden %38 uzun, usta 15 yıldıza %15 erken; kullanıcının oynayışıyla yeniden bakılacak | ekip lideri, 10 tohum |
+| 2026-12-23 | 0.6 bedelleri `tasarim/taverna_ici_bedel.md`: salon hücresi = eski taverna yükseltmesi (eski sv. N = N hücre), odalar sv.3'te açılır ve 0.6.1'e alındı, 400 bira tavanı 0.6.0'da aynı kalır ama oyuncuya söylenir. Hesap, oyunda ölçülmedi. | ekip lideri |
+| 2026-12-23 | Sıcak (ocak başı) masada bira siparişi birimi `max(27, 2 × satış fiyatı)`; sv.0-1 değişmez. Botla ölçülecek, gelir fazla artarsa kısılır | kullanıcı |
+| 2026-12-23 | 0.5.1: Söz görevinde 1 sipariş kaçabilir (bot 39 denemede 4-5 kez tutturuyordu); Karşı Hancı şölene verilen birayı da sayar | ekip lideri, ölçümle |
+| 2026-12-23 | 0.6.0 sözleşmesi kabul (`tasarim/v06_sozlesme.md`): masa kuralı oyuncu ilk kez masaya dokununca başlar; para hemen kesilir, etki "Bitti"de; büyük ocak ve süsler 0.6.1, sahne ve zar masası 0.6.2 | ekip lideri |

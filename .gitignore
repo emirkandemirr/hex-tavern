@@ -8,3 +8,5 @@
 /studio/log/
 __pycache__/
 /onizleme/*.import
+
+art/tanitim/*.mp4

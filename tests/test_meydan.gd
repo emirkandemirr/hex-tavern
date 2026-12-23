@@ -71,6 +71,22 @@ func test_kural_sonuc(t):
 		t.ok(w.intent.reduce(func(a, b): return a + b) == total and w.intent.min() >= 2, "niyet toplamı %d: %s" % [total, w.intent])
 
 
+# kalkan2: kalkan sancağı ortada ve geride tutar, öndeyken tutmaz
+func test_kural_kalkan2(t):
+	for lead in [true, false]:
+		var w = _war([9, 9, 9], [0, 1, 2], [1, 1], [2, 2])
+		w.shield_guards_lead = lead
+		w.flags.assign([1, 0, 1])
+		var r: Array = w.charge()
+		t.ok(w.flags == ([1, 0, 0] if lead else [0, 0, 0]), "%s, önde ve ortada: %s" % ["eski kural" if lead else "kalkan2", w.flags])
+		t.ok(r[0]["held"] == lead and r[1]["held"] and not r[2]["held"], "öndeki kalkan yalnız eski kuralda tutar")
+	var w = _war([9, 9, 9], [0, 1, 2], [1, 1], [2, 2])
+	w.shield_guards_lead = false
+	w.flags.assign([-1, 2, 0])
+	w.charge()
+	t.ok(w.flags == [-1, 1, -1], "kalkan2, geride tutar, 2 önden 1 öne iner: %s" % [w.flags])
+
+
 # ---------- fare ----------
 func _button(e_at: Vector2, t, down: bool):
 	var e := InputEventMouseButton.new()

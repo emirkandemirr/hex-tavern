@@ -608,11 +608,22 @@ def gable_in(b, to, *a, **k):
 
 def arch(b, x, y, z, r, d, c, n=7, t=.05):
     """Önden görünen taş kemer: yarım daire üstünde n kama taşı"""
+    F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     for i in range(n):
-        a = PI * (i + .5) / n; b.box((x + math.cos(a) * r, y, z + math.sin(a) * r), (t, d, PI * r / n * 1.06), c, rot=(0, -a, 0))
+        q = [(R * math.cos(a), R * math.sin(a)) for R, a in ((r - t / 2, PI * i / n), (r - t / 2, PI * (i + 1) / n), (r + t / 2, PI * (i + 1) / n), (r + t / 2, PI * i / n))]
+        e = d / 2 + .006 * (i % 2); b.add([(x + u, y + s * e, z + v) for s in (-1, 1) for u, v in q], F, c)
 
 def ring_path(b, pts, w, c, y=0, d=None):
-    for p, q in zip(pts, pts[1:]): b.beam((p[0], y, p[1]), (q[0], y, q[1]), w, c, d)
+    """Önden görünen düz yüzlü şerit (simit, tekerlek, lir): köşeler gönyeli, aralık ve çakışan yüz yok. Kapalıysa ilk nokta = son nokta."""
+    n, h, Q = len(pts), (d or w) / 2, []; shut = math.dist(pts[0], pts[-1]) < 1e-6
+    U = [((q[0] - p[0]) / math.dist(p, q), (q[1] - p[1]) / math.dist(p, q)) for p, q in zip(pts, pts[1:])]
+    for i, (x, z) in enumerate(pts):
+        u, v = (U[i - 1] if i else U[-1 if shut else 0]), (U[i] if i < n - 1 else U[0 if shut else -1])
+        nx, nz = -(u[1] + v[1]), u[0] + v[0]; L = math.hypot(nx, nz) or 1; nx, nz = nx / L, nz / L
+        k = w / 2 / max(.6, abs(nz * u[0] - nx * u[1])); Q += [(x + nx * k, y - h, z + nz * k), (x - nx * k, y - h, z - nz * k), (x - nx * k, y + h, z - nz * k), (x + nx * k, y + h, z + nz * k)]
+    F = [(4 * i + a, 4 * i + (a + 1) % 4, 4 * i + 4 + (a + 1) % 4, 4 * i + 4 + a) for i in range(n - 1) for a in range(4)]
+    if not shut: F += [(3, 2, 1, 0), (4 * n - 4, 4 * n - 3, 4 * n - 2, 4 * n - 1)]
+    b.add(Q, F, c)
 
 def loaf(b, x, y, z, r, i=0, rz=0):
     k = K(); k.frustum((0, 0, -r * .5), r * .92, r, r * .55, "wheat2", n=8); k.frustum((0, 0, r * .05), r, r * .5, r * .6, "wheat2+", n=8); k.box((0, 0, r * .66), (r * .9, r * .2, r * .08), "cream"); b.merge(k, (x, y, z), rz)
@@ -623,7 +634,7 @@ def guild_bakers():
     b.box((0, .07, .035), (1.04, .86, .07), S2)
     b.frustum((cx, cy, .06), .405, .395, .17, ST, n=12); b.frustum((cx, cy, .225), .415, .41, .035, S2, n=12)
     P = [(.39, .25), (.375, .36), (.325, .47), (.245, .56), (.135, .625), (.0, .65)]
-    for i, ((r0, z0), (r1, z1)) in enumerate(zip(P, P[1:])): b.frustum((cx, cy, z0), r0, r1, z1 - z0, ("plaster", "plaster~", "plaster", "plaster~", "plaster+")[i], n=12)
+    for i, ((r0, z0), (r1, z1)) in enumerate(zip(P, P[1:])): b.frustum((cx, cy, z0), r0, r1, z1 - z0, ("plaster-", "plaster~", "plaster", "plaster~", "plaster")[i], n=12)
     # ağız: taş kemer, kor, raf
     f = cy - .40
     b.box((cx, f + .02, .20), (.36, .16, .26), "stone"); b.box((cx, f - .045, .235), (.20, .05, .15), "glow"); b.frustum((cx, f - .02, .31), .10, .10, .05, "glow", n=10, rot=(PI / 2, 0, 0))
@@ -647,7 +658,7 @@ def guild_bakers():
     for i in range(3): b.blob((x0 + .045 + i * .078, .06, .40), .042, "wheat2", seed=i, sub=0, squash=(1, 1, .75), colors=["wheat2", "wheat2+"])
     for i, (x, y, r) in enumerate(((.45, -.38, .08), (.33, -.39, .068))): b.blob((x, y, r * .85), r, "plaster", seed=i + 3, sub=0, jitter=.06, squash=(1, .9, 1.05), colors=["plaster", "plaster-", "plaster+"]); b.frustum((x, y, r * 1.6), .02, .036, .03, "wood+", n=5)
     # simit tabela
-    q = [(.0, -.045), (-.055, .03), (-.10, .05), (-.125, .005), (-.10, -.055), (-.04, -.085), (.04, -.085), (.10, -.055), (.125, .005), (.10, .05), (.055, .03), (.0, -.045)]
+    q = [(.012, -.06), (-.055, .03), (-.10, .05), (-.125, .005), (-.10, -.055), (-.04, -.085), (.04, -.085), (.10, -.055), (.125, .005), (.10, .05), (.055, .03), (.010, -.03)]
     px, pz = .40, .64; b.box((px, y0 - .06, .59), (.03, .03, .16), T); ring_path(b, [(px + u * 1.25, pz + .05 + v * 1.35) for u, v in q], .034, "wheat2+", y0 - .06, .05)
     return b, {"smoke": (None, (cx, .46, 1.40))}
 
@@ -697,9 +708,9 @@ def guild_carpenters():
     # iskelet sağ yarı
     s = h / (d / 2 + .01)
     for x in (.08, .20, .31, .42):
-        for q in (-1, 1): b.beam((x, y + q * (d / 2 + .06), ze - .06 * s + .03), (x, y, ze + h + .03), .032, "wood+", .045)
-        b.beam((x, y - .13, ze + .16), (x, y + .13, ze + .16), .024, "wood")
-    b.box((.22, y, ze + h + .035), (.46, .045, .045), "wood+")
+        for q in (-1, 1): b.beam((x, y + q * (d / 2 + .06), ze - .06 * s + .03), (x, y, ze + h + .03), .032, "cream-", .045)
+        b.beam((x, y - .13, ze + .16), (x, y + .13, ze + .16), .024, "cream-")
+    b.box((.22, y, ze + h + .035), (.46, .045, .045), "cream-")
     for t in (.30, .68): b.beam((.03, f - .0 + t * d / 2, ze + t * h + .035), (.45, f - .0 + t * d / 2, ze + t * h + .035), .022, "wood")
     for x in (.055, .155, .255): b.box((x, y + .19, ze + .11), (.09, .16, .02), WD, rot=(-math.atan(s), 0, 0))                    # çakılan ilk tahtalar
     b.beam((.42, f, .10), (.20, f, ze), .028, T); b.beam((.42, bk, .10), (.20, bk, ze), .028, T)
@@ -714,14 +725,14 @@ def guild_carpenters():
     mx, my = .52, -.17
     b.box((mx, my, .025), (.18, .18, .05), ST); b.box((mx, my, .62), (.055, .055, 1.20), T)
     tip = Vector((.20, -.42, 1.24)); b.beam((mx + .10, my + .045, 1.02), tip, .042, WD); b.beam((mx, my, .72), (mx - .22, my - .10, 1.10), .03, T); b.beam((mx, my, 1.22), tip.lerp(Vector((mx, my, 1.05)), .3) + Vector((0, 0, .03)), .012, "cream-")
-    b.beam(tip, (tip.x, tip.y, .69), .013, "cream-"); b.box((tip.x, tip.y, .635), (.40, .055, .055), "wood+", rot=(0, .06, .25))
+    b.beam(tip, (tip.x, tip.y, .69), .013, "cream-"); b.box((tip.x, tip.y, .635), (.40, .055, .055), "cream", rot=(0, .06, .25))
     for u in (-.10, .10): b.beam((tip.x, tip.y, .73), (tip.x + u, tip.y + u * .25, .655), .012, "cream-")
     # sehpa, kereste, merdiven
     for x in (-.52, -.26):
         for q in (-1, 1): b.beam((x, -.36 + q * .06, 0), (x, -.36, .17), .024, T)
-    b.box((-.38, -.36, .185), (.46, .08, .028), "wood+"); b.box((-.30, -.35, .215), (.13, .022, .035), "stone2", rot=(0, 0, .5))
+    b.box((-.38, -.36, .185), (.46, .08, .028), "cream-"); b.box((-.30, -.35, .215), (.13, .022, .035), "stone2", rot=(0, 0, .5))
     for l in range(3):
-        for i in range(2): b.box((-.565 + i * .07, y + .06, .02 + l * .042), (.062, .40, .034), WD if (l + i) % 2 else "wood+")
+        for i in range(2): b.box((-.565 + i * .07, y + .06, .02 + l * .042), (.062, .40, .034), "cream-" if (l + i) % 2 else "wood+")
     chimney(b, -.33, y + .13, .72, 1.12, .12, .12)
     return b, {"smoke": (None, (-.33, y + .13, 1.19))}
 
@@ -729,7 +740,7 @@ def guild_dicers():
     """Zarcılar: dev bir zarın içine kurulmuş atölye; ön yüzün noktaları ışıklı yuvarlak pencere"""
     b = K(); s, y = .78, .12; zc = .07 + s / 2; f = y - s / 2
     b.box((0, .10, .035), (.94, .86, .07), S2)
-    die(b, (0, y, zc), s, (0, 0, 0), "cream", "timber-", (5, 0, 3, 0, 2, 0), n=10)
+    die(b, (0, y, zc), s, (0, 0, 0), "cream-", "timber-", (5, 0, 3, 0, 2, 0), n=10)
     for sx in (-1, 1): b.box((sx * .30, f - .012, .12), (.16, .05, .10), ST); b.box((sx * (s / 2 + .005), y, .12), (.05, .62, .10), ST)
     g = s * .27
     for sx in (-1, 1):
@@ -837,6 +848,7 @@ def townhouse_c():
     for s, w, z1, z2, h, c in ((-1, .36, .36, .72, .29, "stone2"), (1, .34, .33, .60, .27, "wood")):
         k = K(); q = .03 if s > 0 else 0; f, F = storeys(k, y + q, w, d - q, z1, z2, (), .05, 3)
         gable_in(k, c, 0, y + q, z2, d + .03 - q, w + .03, h, over=.035, cols=4, rows=4, rz=PI / 2)
+        k.box((0, y + q, z2 + h - .02), (.07, d + .04, .06), T)
         door(k, -.07 * s, f - .01, .15, .27); hwin(k, .095 * s, f - .01, .21, .11, .14)
         if s < 0:
             for u in (-.085, .085): hwin(k, u, F - .01, .55, .12, .17)
@@ -845,7 +857,7 @@ def townhouse_c():
         hwin(k, s * ((w + .05) / 2 + .003), y, .50, .12, .14, s * PI / 2); b.merge(k, (s * .20 + .01, 0, 0))
     chimney(b, .02, y + .10, .66, 1.18, .13, .15); lantern(b, .0, y - d / 2 - .05, .29)
     fence(b, [(.23, -.33), (.36, -.34), (.47, -.28)], .11)
-    for i, (x, q) in enumerate(((.28, -.27), (.35, -.27), (.42, -.23))): b.blob((x, q, .032), .042, "leaf", seed=i, sub=0, squash=(1, 1, .8), colors=["leaf", "leaf+", "leaf2"]); b.blob((x, q - .01, .072), .017, ("cream", "wheat", "cream")[i], seed=i, sub=0)
+    for i, (x, q) in enumerate(((.29, -.27), (.39, -.255))): b.blob((x, q, .032), .042, "leaf", seed=i, sub=0, squash=(1, 1, .8), colors=["leaf", "leaf+", "leaf2"]); b.blob((x, q - .01, .072), .017, ("cream", "wheat", "cream")[i], seed=i, sub=0)
     return b, {"smoke": (None, (.02, y + .10, 1.25))}
 
 def gate():

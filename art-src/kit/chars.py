@@ -329,7 +329,63 @@ def villager_d():
     return (b, {"leg_l": (small(leg("dirt2", "timber-")), (.034, 0, hip)), "leg_r": (small(leg("dirt2", "timber-")), (-.034, 0, hip)),
                     "arm_l": (small(arm(1, c + "+", "wood+")), (.078, 0, sho)), "arm_r": (ar, (-.078, 0, sho), {"tool": (tl, tuple(q * k for q in HAND))})})
 
-MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d)}
+# --- sıradan müşteriler: masada yukarıdan bakınca baş ve omuzdan ayrılırlar (üç yuvarlak / çapraz bere + kürk / yüksek sırt yükü) ---
+def patron_a():
+    """Kahkahacı kadın: iki yanda iri topuz, krem bluz, deri korse, pantolon"""
+    b = B(); c = "cream+"
+    loft(b, [(.135, .112, .09), (.20, .094, .074), (.225, .086, .068), (.275, .094, .078)], ["wood-", "timber", "wood-"])
+    loft(b, [(.27, .098, .080), (.325, .096, .076), (.366, .058, .05)], c)
+    for z in (.238, .262): b.box((0, -.078, z), (.052, .012, .009), "cream", rot=(-.15, 0, 0))                   # korse bağı
+    head(b, "cream")
+    for s in (-1, 1):
+        b.box((s * .062, -.0975, .42), (.022, .008, .014), "roof+", rot=(0, 0, s * .3))
+        b.blob((s * .142, .022, .515), .066, "timber-", seed=5, jitter=.06, sub=0, squash=(.95, 1, 1.05), colors=["timber-", "timber"])       # topuz
+        b.frustum((s * .098, .018, .500), .058, .056, .026, "leaf2+", n=6, rot=(0, s * 1.35, 0))                    # kurdele
+    loft(b, [(.40, .098, .045, .056), (.47, .115, .072, .038), (.535, .106, .098, .006), (.572, .066, .062, .006)], "timber-", n=8)
+    loft(b, [(.488, .098, .034), (.532, .096, .042), (.55, .07, .036)], "timber-", n=6, y=-.068)                 # perçem
+    def sl(s):                                                                                                  # balon kol
+        q = B(); loft(q, [(-.088, .036, .038), (-.055, .05, .05), (-.012, .046, .048), (.016, .024, .026)], c, n=6, x=s * .012)
+        q.beam((s*.016, -.006, -.082), (s*.024, -.012, -.125), .044, "cream", .046); q.box((s*.027, -.014, -.146), (.044, .048, .044), "cream"); return q
+    return figure(b, leg("dirt2", "timber-"), sl(1), sl(-1), .11)
+
+def patron_b():
+    """Seyyar satıcı: başını aşan sırt sepeti, üstünde dürülü yaygı, yanında tava; pos bıyık"""
+    b = B(); torso(b, "stone+", "timber"); head(b, "wood+")
+    for s in (-1, 1):
+        b.beam((s * .062, -.066, .345), (s * .066, -.082, .235), .024, "timber", .012); b.beam((s * .06, -.068, .342), (s * .062, .08, .372), .024, "timber", .012)       # kayışlar
+        b.beam((s * .006, -.118, .412), (s * .078, -.10, .388), .032, "timber", .026)
+        b.box((s * .043, -.106, .478), (.042, .018, .014), "timber")
+    loft(b, [(.425, .108, .05, .046), (.50, .116, .096, .012), (.545, .10, .094, .004), (.578, .05, .048, .004)], "timber", n=8)
+    # sepet: tabureye değmez, otururken masadan uzakta kalır
+    y = .155; b.frustum((0, y, .20), .088, .118, .27, "wheat2-", n=8, top="timber-", phase=math.pi / 8)
+    for z, q in ((.225, .096), (.325, .110), (.445, .124)): b.frustum((0, y, z), q, q + .002, .026, "wheat2", n=8, phase=math.pi / 8)
+    b.frustum((-.19, y + .005, .535), .062, .062, .38, "cream+", n=7, top="plaster-", rot=(0, math.pi / 2, 0))
+    for s in (-1, 1): b.frustum((s * .10 - .014, y + .005, .535), .067, .067, .028, "leaf2-", n=7, rot=(0, math.pi / 2, 0))
+    b.blob((0, y - .02, .475), .085, "wheat2", seed=4, sub=0, jitter=.06, squash=(1.05, .9, .5), colors=["leaf2-", "leaf2"])
+    b.frustum((.122, y, .33), .062, .066, .018, "stone2-", n=8, rot=(0, math.pi / 2, 0)); b.beam((.131, y, .385), (.131, y, .475), .018, "stone2")      # tava
+    return figure(b, leg("dirt2", "timber-"), arm(1, "stone+", "wood+"), arm(-1, "stone+", "wood+"))
+
+def patron_c():
+    """Varlıklı şişman: yana yatık kocaman bere, ak kürk yaka, altın zincir"""
+    b = B(); c = "stone2-"
+    loft(b, [(.14, .122, .102), (.19, .142, .126, -.012), (.215, .144, .128, -.014), (.29, .128, .110, -.006), (.36, .07, .06)], ["stone2", "wheat", c, c])
+    b.box((0, -.146, .203), (.044, .014, .034), "wheat+")
+    rnd = [(i * math.tau / 9, .118 + .008 * (i % 2)) for i in range(9)]                                       # kürk yaka: tutam tutam
+    for i, (a, q) in enumerate(rnd): b.blob((math.cos(a) * q, math.sin(a) * q * .86, .345 - .012 * math.sin(a + math.pi) * 0), .046, "cream+", seed=i, sub=0, jitter=.10, squash=(1, 1, .85), colors=["cream+", "cream+", "cream"])
+    for s in (-1, 1): b.beam((s * .056, -.128, .325), (0, -.142, .262), .014, "wheat+", .012)
+    b.frustum((0, -.142, .252), .022, .022, .012, "wheat+", n=6, rot=(math.pi / 2, 0, 0))
+    h = B(); head(h, "cream+")
+    for s in (-1, 1): h.box((s * .06, -.099, .422), (.03, .01, .02), "roof+", rot=(0, 0, s * .3)); h.beam((s * .012, -.117, .408), (s * .05, -.106, .412), .014, "timber", .014)
+    loft(h, [(.40, .100, .058, .046), (.455, .116, .080, .034), (.51, .113, .100, .012)], "timber", n=8)
+    b.merge(h, (0, 0, .012))
+    t = B(); loft(t, [(0, .112, .108), (.022, .114, .110), (.034, .182, .168), (.066, .176, .162), (.092, .09, .085)], ["leaf2-", "leaf2-", "leaf2", "leaf2+"], n=9); t.frustum((0, 0, .088), .014, .010, .026, "leaf2-", n=5)
+    from mathutils import Matrix
+    M = Matrix.Translation((.022, .006, .500)) @ Matrix.Rotation(.21, 4, "Y") @ Matrix.Rotation(-.10, 4, "X"); b.add(t.v, t.f, t.c, M)
+    b.frustum((-.062, -.112, .53), .020, .016, .014, "wheat+", n=6, rot=(math.pi / 2, 0, 0))                      # broş
+    def sl(s): q = arm(s, c, "cream+"); q.beam((s*.021, -.008, -.094), (s*.026, -.012, -.122), .074, "cream+", .076); return q
+    return figure(b, leg("stone2-", "timber-"), sl(1), sl(-1), .142)
+
+MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d, patron_a, patron_b, patron_c)}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
