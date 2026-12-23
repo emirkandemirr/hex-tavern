@@ -20,3 +20,12 @@
 | 2026-12-22 | Büyüme yönü: kaynak kendi yapısına, daha çok görev, şehir, ordu ve komşu köyler, taverna içi (`YOL_HARITASI.md`) | kullanıcı; ayrıntılar onay bekliyor |
 | 2026-12-22 | İşçi bedeli her alımda artacak (0.5). Mevcut işçiler kalır. Eğri botla seçilecek | kullanıcı |
 | 2026-12-22 | Yerleşim bonusu 0.5e eklenecek: yapının komşu kaynaklara göre verimi artar | kullanıcı |
+| 2026-12-22 | Misafir görevleri onaylandı (`tasarim/gorevler.md`): görevleri misafirler verir, "hatır" ödülü var. Önce A dilimi (1, 2, 5), kullanıcı oynayınca B | kullanıcı; dilim sırası ekip lideri |
+| 2026-12-22 | Misafirler komik konuşacak, her birinin kendi huyu olacak (0.5.1) | kullanıcı |
+| 2026-12-22 | Misafir sözleri beğenildi (`tasarim/misafir_metinleri.md`), 0.5.1 bu metinlerle yapılır | kullanıcı |
+| 2026-12-22 | Godot dışa aktarma paketi (1,35 GB) şimdilik indirilmeyecek; sürümler `Oyna.bat` ile. Yeniden sorma | kullanıcı |
+| 2026-12-22 | İşçi bedeli: ilk 5 işçi 50, sonra her işçide x1,07. D adımında yeniden ölçülecek | ekip lideri (artış kullanıcı onaylı) |
+| 2026-12-22 | Taverna içi (0.6): oyuncu kendisi döşer; hücreleri tek tek açar, masa, ocak ve süsü istediği yere koyar. Taslak görüntüleri `art/interior/` | kullanıcı |
+| 2026-12-22 | Taverna içi oynanışı onaylandı (`tasarim/taverna_ici.md`): masanın yeri sipariş türünü belirler; "Taverna yükselt" yerine içeride hücre açılır; yalnız eşya yerleştirirken zaman durur (genel duraklat düğmesi değildir) | kullanıcı |
+| 2026-12-22 | Bira siparişi birimi 18 → 22 denenecek (+%22); D ölçümü sınırları bozarsa 18 kalır | ekip lideri |
+| 2026-12-22 | Şehir (0.7) onaylandı (`seviye/sehir.md`, `art/sehir/`): evleri ve mahalleleri oyuncu yerleştirir; beş mahalleden üçü, kalıcı; önce yalnız kapı, surlar 0.8 | kullanıcı |

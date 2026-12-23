@@ -1,8 +1,8 @@
 extends RefCounted
 # Başlangıç yerleşimi (studio/seviye/harita.md) ve eski yerleşimle açılan kayıtlar
 const Kayit = preload("res://tests/test_eski_kayit.gd")
-const CELLS = {"Tavern": Vector2i(6, 6), "Tree": Vector2i(4, 5), "Tree2": Vector2i(5, 4), "Tree3": Vector2i(4, 4), "StoneMine": Vector2i(7, 5),
-	"WheatFarm": Vector2i(7, 8), "WheatFarm2": Vector2i(6, 8), "DiceTower": Vector2i(8, 5)}
+const CELLS = {"Tavern": Vector2i(6, 6), "Tree": Vector2i(3, 5), "Tree2": Vector2i(5, 4), "Tree3": Vector2i(4, 4), "StoneMine": Vector2i(7, 5),
+	"WheatFarm": Vector2i(7, 8), "WheatFarm2": Vector2i(8, 8), "DiceTower": Vector2i(8, 5)}
 const PLOTS = [Vector2i(5, 5), Vector2i(6, 5), Vector2i(4, 6), Vector2i(5, 6), Vector2i(7, 6), Vector2i(8, 6), Vector2i(4, 7), Vector2i(5, 7), Vector2i(6, 7), Vector2i(7, 7), Vector2i(4, 8), Vector2i(5, 8)]
 
 func overlap(m) -> bool:
@@ -28,7 +28,7 @@ func test_yeni_oyun(t):
 			dirt += 1
 			t.ok(c in PLOTS, "beklenmeyen toprak %s" % c)
 		if m.is_tile_free(m.cell_to_world(c)): free += 1
-	t.ok(m.tile_map.get_used_cells().size() == 56 and dirt == 12 and free == 48, "hücre %d toprak %d boş %d" % [m.tile_map.get_used_cells().size(), dirt, free])
+	t.ok(m.tile_map.get_used_cells().size() == 56 and dirt == 12 and free == 44, "hücre %d toprak %d boş %d" % [m.tile_map.get_used_cells().size(), dirt, free])
 	# menü açık ve 3 sipariş varken nesneler ve arsalar arayüz altında kalmamalı
 	var g = t.gm()
 	g.orders.clear()
@@ -46,11 +46,11 @@ func test_yeni_oyun(t):
 	# yeni oyunun kaydı: taşınan tarladaki jeton kapat-aç sonrası durur
 	m.attach_token(wm.get_node("WheatFarm"), 8)
 	m.save_now()
-	t.ok(JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))["layout"] == 2, "layout 2 yazılmalı")
+	t.ok(JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))["layout"] == 3, "layout 3 yazılmalı")
 	t.change_scene_to_file("res://Scenes/UI/main.tscn")
 	await t.frames(6)
 	m = t.current_scene
-	t.ok(m.layout == 2 and m.token_of(m.get_node("WorldMap/WheatFarm")) != null, "jeton kapat-aç")
+	t.ok(m.layout == 3 and m.token_of(m.get_node("WorldMap/WheatFarm")) != null, "jeton kapat-aç")
 
 func test_eski_yerlesim(t):
 	var m = await Kayit.new().load_fixture(t, "save_yerlesim1.json")
@@ -71,7 +71,7 @@ func test_eski_yerlesim(t):
 func test_isci_kapidan_ise(t):
 	var m = await t.open_game()
 	for job in ["wood", "wheat", "stone"]:
-		m.worker_al(job, 50)
+		m.worker_al(job)
 		var w = m.world_map.get_child(-1)
 		var p: Vector2 = t.root.get_canvas_transform() * w.get_node("Sprite2D").global_position
 		t.ok(Rect2(0, 0, 1920, 1080).has_point(p), "işçi ekran dışında doğdu")

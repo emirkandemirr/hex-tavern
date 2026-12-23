@@ -152,3 +152,67 @@ Beşi birlikte, 40 koşu: 6. hafta kasası usta 24 346'dan 22 671'e, yavaş 21 8
 - `orders_ui.gd`: çubuğun üst sınırı `ORDER_TIME` (100); "Sabırlı müşteriler" haftasında süre 150 olduğundan çubuk ilk 50 sn dolu görünür. Sadık Dostlar da bundan etkilenir. Siparişe toplam süre yazılmalı, eski kayıtta varsayılan 100.
 - `tree.gd` `harvest()`: kalandan fazlasını verir (10'luk kaynaktan 4'er alınca 12 çıkar). Düzeltmek geliri düşürür, denge ölçümüyle birlikte yapılmalı.
 - `OYUN_TASARIM_NOTU.md` 14. tur sipariş ödülünü "%60 fazla" diyor; kod birim değerin 1,5 katını kullanıyor.
+
+## 0.5.1 / 0.6 notları
+
+**Düzeltme:** (a) bölümündeki "40 işçi geliri artırmıyor" bulgusu gerçek oyunda tutmadı: kullanıcı 75 işçi ve 34 bölgeyle haftada 15 038 altın kazandı. O bulguya dayanarak karar verilmesin.
+
+### 1. Bira siparişi geç oyunda satıştan az ödüyor (koddan doğrulandı)
+
+Satış: `int((10 + 3×seviye) × 1,3 [Kalabalık gece])`, `tavern.gd:143`. Sipariş: `int(adet × 18 × 1,5 × 1,25 [Sabırlı müşteriler])`, `GameManager.gd:316`; seviyeye bakmaz. İki avantaj aynı hafta olamaz. Birim başına altın (aşağı yuvarlama sipariş toplamındadır):
+
+| Taverna | Satış | Satış, Kalabalık gece | Sipariş bugün | Sipariş bugün, Sabırlı | Sipariş öneri (22) | Öneri, Sabırlı |
+|---|---|---|---|---|---|---|
+| 0 | 10 | 13 | 27 | 33,75 | 33 | 41,25 |
+| 1 | 13 | 16 | 27 | 33,75 | 33 | 41,25 |
+| 2 | 16 | 20 | 27 | 33,75 | 33 | 41,25 |
+| 3 | 19 | 24 | 27 | 33,75 | 33 | 41,25 |
+| 4 | 22 | **28** | 27 | 33,75 | 33 | 41,25 |
+| 5 | 25 | **32** | 27 | 33,75 | 33 | 41,25 |
+| 6 | **28** | **36** | 27 | 33,75 | 33 | 41,25 |
+
+Kalın: bugünkü 27 altından fazla ödeyen satış. Sipariş, avantajsız haftada yalnız sv.6'da, Kalabalık gecede sv.4'ten itibaren zarar ettirir. Teslim +1 itibar verir, ama yuva 20 itibarda tavana ulaştığı için geç oyunda bunun değeri azdır.
+
+**Öneri:** `ORDER_UNIT["beer"]` **18 → 22** (+%22, onay gerekmez). Tek sayı değişir. sv.6'da sipariş satıştan %18 fazla öder. Açık siparişler eski ödülüyle kalır.
+- Kalan istisna: sv.6 + Kalabalık gece (36'ya karşı 33). Bırakılmalı; o hafta satışın öne çıkması avantajın anlamı.
+- Etki tahmini: haftada 9 siparişin 2/5'i bira ve adet 5-6 ise ~20 bira, yani ~+120 altın. Bugünkü bot gelirinin %2'si kadar. Botla ölçülmedi.
+- Onu da kapatmak için birim en az 25 olmalı (+%39): **kullanıcıya sorulur**, önermiyorum.
+- `taverna_ici.md` "Masanın türü" bölümündeki "27 altın" ve "geç oyunda satıştan iyi değildir" cümlesi buna göre değişmeli.
+
+### 2. 0.6 ve 0.7 bedelleri gerçek oyuncunun yanında
+
+Ölçü: kasada 6512 altın, 7831 odun, 3658 taş; son hafta 15 038 altın ve 369 bira.
+
+| Bedel (taslak) | Gerçek oyuncuya göre | Sonuç |
+|---|---|---|
+| Salon hücreleri, toplam 2520 altın, 1008 odun, 252 taş | Haftalık gelirin %17'si; sv.6 kaydında zaten açık | Kalsın, erken oyun içindir |
+| Masa 60 altın + 20 odun | Gelirin %0,4'ü | Anlamsız ama doğru: karar bedelde değil, yerde |
+| Büyük ocak, sahne, zar masası, 2 yatak, 2 fıçı istifi: toplam 1650 altın, 420 odun, 120 taş | Gelirin %11'i, odunun %5'i, taşın %3'ü | **Anlamsız:** hepsi ilk girişte alınır |
+| 6 yan hücre: 10 800 altın, 1200 odun, 600 taş | Gelirin %72'si; odunun %15'i, taşın %16'sı | Altını iyi, odun ve taşı **zayıf** (her hücrede aynı varsayıldı) |
+| Süs 20-100 | %1'in altı | Kalsın; ama altını eritmez |
+| Haftanın eli: zar × 5, ortalama ~40 mal | Odun stokunun %0,5'i | **Anlamsız ödül** |
+| 14 ev: ~3920 odun, ~1570 taş | Stokun %50'si ve %43'ü; ilk 3 ev %6 ve %5 | Bu kayıtta **süreyi belirlemez**; altın hiç istemez |
+| Mahalle | Bedeli yazılmamış | **Eksik** |
+| Kuruluş şöleni 60 / 150 / 300 bira | Haftalık biranın %16 / %41 / %81'i | **En sağlam bedel**, birikmiyor |
+| Marangozlar: odun indirimi | 7831 odunu olana bir şey vermez | Seçenek olarak ölü kalır |
+
+**Oran önerisi.** 0.5 ölçülünce şu dört sayı usta botun oturmuş haftasından alınsın: **H** haftalık altın, **O** ve **T** haftada artan odun ve taş, **B** haftalık bira. Koda sabit sayı yazılsın; bedel oyuncunun o anki gelirine bağlanırsa büyümek cezalandırılır.
+
+| Kalem | Öneri |
+|---|---|
+| Masa | ~%1 H |
+| İşlevli eşya (ocak, sahne, zar masası, yatak, istif) | tanesi %5-10 H |
+| Yan hücre | ilki %15 H, sonuncusu %50 H, toplam ~2 H; odun %25'ten %75 O'ya, taş aynı oranda T'ye çıksın |
+| 2-3 gösterişli süs (avize gibi) | %20-30 H; işlevi yine yok, isteyene altın harcatır |
+| Haftanın eli | gelen toplam kadar yüzde: 8 atan, seçtiği malın haftalık üretiminin %8'ini alır |
+| Evler | odun 14 evde ~5 O, taş ~5 T; ayrıca her eve %3'ten %10 H'ye çıkan altın |
+| Mahalle | sırayla %50, %75, %100 H; ayrıca 1 O ve 1 T |
+| Kuruluş şöleni | %40, %90, %180 B (usta bot haftada ~165 satarken bugünkü 60/150/300 buna denk) |
+| Marangozlar | indirim altını da kapsasın; oranı üçlü karşılaştırmasıyla botla seçilsin |
+
+**Süreler**
+- Şehrin 8-14 haftası, malzemesi hazır olan bu kayıtta bira, misafir işi ve "haftada 1 mahalle" sınırına kalır. Süreyi bunlar taşımalı.
+- Bedeller **birikmiş stoka göre şişirilmesin**: 7831 odun 9 haftada, ucuz işçi döneminde birikti. Yeni oyuncu bunu ödeyemez. Eski kayıt odunu bir kez hızlı harcar, altın ve bira onu yine yavaşlatır.
+- 75 işçi artan bedelle zor tekrarlanır; H büyük olasılıkla 15 binin altında çıkar. Ölçüm gelmeden kesin sayı yazılmasın.
+
+0.6 ve 0.7 bedelleri henüz oyunda olmadığı için %25 kuralına girmez; ilgili taslağın kullanıcı onayıyla birlikte geçer.

@@ -16,7 +16,7 @@ func test_v0(t):
 	var m = await load_fixture(t, "save_eski_v0.json")
 	var g = t.gm()
 	t.ok(g.resources["gold"] == 742 and g.resources["stone"] == 18, "kaynaklar")
-	t.ok(g.tool_level == 1 and g.delivery_bonus["wheat"] == 1 and g.goal_index >= 2, "seviyeler")
+	t.ok(g.tool_level == 1 and g.building_count == {"blacksmith": 1, "windmill": 1, "lumbermill": 0} and g.goal_index >= 2, "seviyeler")
 	t.ok(g.tavern_level == 0 and g.week == 1 and g.reputation == 0 and g.token_hand == 0, "yeni alanlar varsayılan")
 	t.ok(g.workers_total == 5, "işçi %d" % g.workers_total)
 	t.ok(m.placed_buildings.size() == 2, "tanınmayan bina atlanmalı, bilinenler kalmalı")
@@ -79,7 +79,7 @@ func reopen(t) -> Node:
 func test_yuk_ve_bekleme_kaydi(t):
 	var m = await t.open_game()
 	var g = t.gm()
-	m.worker_al("wheat", 50)
+	m.worker_al("wheat")
 	var ws = m.world_map.get_children().filter(func(n): return "assigned_job" in n)
 	for w in ws: w.tasinan_miktar = 0; w.tasinan_kaynak_turu = ""
 	m.manual_worker.yuk_ver("wood", 3)
@@ -99,7 +99,7 @@ func test_yuk_ve_bekleme_kaydi(t):
 	t.ok(loads == {"wood": 3, "wheat": 2} and g.workers_total == 4, "yük %s, işçi %d" % [loads, g.workers_total])
 	var wood = g.resources["wood"]
 	m.manual_worker.on_arrival("base")
-	t.ok(g.resources["wood"] == wood + 3, "kayıttan dönen yük teslim edilmeli")
+	t.ok(g.resources["wood"] == wood + 4, "3 odun + kerestenin 1 bonusu: kayıttan dönen yük teslim edilmeli")
 
 func test_avantaj_onerisi_kaydi(t):
 	await t.open_game()

@@ -22,3 +22,9 @@ Onaylı kararlar: `studio/KARARLAR.md`. Kapsam dışı: duraklat/2x, oduncu yür
 - `placement_info(id: String, cell: Vector2i) -> Dictionary` : `{"bonus": int, "cells": Array[Vector2i]}` (bonusu veren hücreler)
 - `building_bonus(node) -> int`
 - `GameManager.worker_cost() -> int`
+
+## Denge düzeltmesi (ekip lideri, baslangic_v3.md bulgusu üzerine)
+Kısa yol + komşu bonusu + hazır demirci, işçi başına üretimi 4-5 katına çıkarıyor. Oyun zaten çabuk bitiyor.
+- Hazır demirci taşıma artışı VERMEZ (yalnız taş için teslim yeri ve komşu bonusu). Yeni oyunda taşıma artışı 2. ve 3. demirciden gelir. Eski kayıtların `tool_level` değeri korunur.
+- Hedef: işçi başına üretim, bugünkünün en çok 1,3 katı. Ayar kolu sırası: önce toplama süresi, sonra kaynak hücresinin miktarı/yenilenmesi. Bonus kuralı ve yollar değişmez.
+- Geçme sınırı: hedeflerin bitişi hiçbir profilde bugünkünden erken değil; 15 yıldız 10. haftadan önce değil; ilk bira ve ilk 3 dakika bugünkünden yavaş değil.

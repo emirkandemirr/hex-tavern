@@ -1,4 +1,10 @@
 extends RefCounted
+
+# Yapının üstünde (teslim): yazı çatının ortasından yükselir
+static func over(building: Node2D, text: String, color := Color("fff1cf")):
+	var world: Node2D = building.get_parent()
+	show(world, world.to_local(building.get_node("Sprite2D").global_position) + Vector2(0, -40), text, color)
+
 # Yukarı süzülüp kaybolan yazı. center: yazının ortası, parent'ın yerel konumu.
 static func show(parent: Node, center: Vector2, text: String, color := Color("fff1cf"), delay := 0.0):
 	var l := Label.new()

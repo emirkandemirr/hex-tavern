@@ -28,9 +28,9 @@ var current_ghost = null
 # Bina tanimlari: ad, sahne, maliyet, etki (apply), kosul (can_build)
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const BUILDINGS = {
-	"blacksmith": {"name": "Demirci", "scene": "res://Scenes/Buildings/Blacksmith.tscn", "cost": {"gold": 100, "stone": 10, "wood": 10}},
-	"windmill": {"name": "Değirmen", "scene": "res://Scenes/Buildings/Windmill.tscn", "cost": {"gold": 80, "wood": 15, "stone": 10}},
-	"lumbermill": {"name": "Kereste", "scene": "res://Scenes/Buildings/Lumbermill.tscn", "cost": {"gold": 80, "stone": 15, "wood": 10}},
+	"blacksmith": {"name": "Demirci", "res": "stone", "scene": "res://Scenes/Buildings/Blacksmith.tscn", "cost": {"gold": 100, "stone": 10, "wood": 10}},
+	"windmill": {"name": "Değirmen", "res": "wheat", "scene": "res://Scenes/Buildings/Windmill.tscn", "cost": {"gold": 80, "wood": 15, "stone": 10}},
+	"lumbermill": {"name": "Kereste", "res": "wood", "scene": "res://Scenes/Buildings/Lumbermill.tscn", "cost": {"gold": 80, "stone": 15, "wood": 10}},
 }
 # ---- SES ----
 const SFX = {
@@ -107,6 +107,11 @@ func setup_fog():
 	hint_label.z_index = 10
 	$CanvasLayer.add_child(hint_label)
 
+const ROOF = 92.0            # hücre merkezinden çatıya, dünya pikseli
+
+func reveal_cell(cell: Vector2i):
+	$Camera2D.reveal(world_map.to_global(cell_to_world(cell)).y - ROOF)
+
 func refresh_fog():
 	fog_layer.clear()
 	for c in tile_map.get_used_cells():
@@ -153,6 +158,7 @@ func do_unlock(cell: Vector2i, type: String):
 	GameManager.stats["unlocked"] = unlocked.size()
 	GameManager.check_goals()
 	spawn_resource(cell, type)
+	refresh_bonuses()
 	refresh_fog()
 
 func try_unlock(cell: Vector2i):
@@ -160,6 +166,7 @@ func try_unlock(cell: Vector2i):
 	if GameManager.resources["gold"] >= cost:
 		GameManager.add_resource("gold", -cost)
 		do_unlock(cell, roll_resource(cell))
+		reveal_cell(cell)      # do_unlock'ta değil: kayıt açılırken kamera kaymasın
 		play_sfx("build", -3.0)
 		var at = cell_to_world(cell)
 		FloatText.show(world_map, at, "-%d altın" % cost, UIStyle.GOLD_LIGHT)
@@ -210,17 +217,23 @@ var orders_panel: Control
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
 var new_game_panel: PanelContainer
 
-# Başlangıç yerleşimi: 1 = eski kayıtlar, 2 = yeni oyunlar. Jeton ve binalar konumla kayıtlı olduğundan
-# eski kayıt kendi yerleşiminde açılır (studio/seviye/harita.md).
+# Başlangıç yerleşimi: 1 ve 2 = eski kayıtlar (2 = sahnedeki hali), 3 = yeni oyunlar. Jeton ve binalar konumla kayıtlı olduğundan
+# eski kayıt kendi yerleşiminde açılır (studio/seviye/harita.md, baslangic_v3.md).
 const LEGACY_POS = {"Tree": Vector2(429.7, 364), "WheatFarm": Vector2(565.6, 534.4), "DiceTower": Vector2(1235, 476.5)}
-var layout = 2
+const V3_POS = {"Tree": Vector2(429.7, 364), "WheatFarm2": Vector2(1024.1, 616.9)}
+const V3_MINE = Vector2i(8, 4)
+const V3_BUILDINGS = {"lumbermill": Vector2i(4, 6), "windmill": Vector2i(8, 7), "blacksmith": Vector2i(8, 6)}
+var layout = 3
 
 func apply_layout(save: Dictionary):
-	layout = 2 if save.is_empty() else int(save.get("layout", 1))
-	if layout != 1:
+	layout = 3 if save.is_empty() else int(save.get("layout", 1))
+	var moved = {1: LEGACY_POS, 3: V3_POS}.get(layout, {})
+	if moved.is_empty():
 		return
-	for n in LEGACY_POS:
-		world_map.get_node(n).position = LEGACY_POS[n]
+	for n in moved:
+		world_map.get_node(n).position = moved[n]
+	if layout == 3:
+		spawn_resource(V3_MINE, "stone")
 	for w in world_map.get_children():   # işçiler hedefini _ready'de, yeni yere göre seçti
 		if "assigned_job" in w and w.assigned_job != "none":
 			w.find_and_go_to_resource()
@@ -315,7 +328,7 @@ func update_hint():
 
 func hint_text(cell: Vector2i, res) -> String:
 	if current_ghost != null:
-		return "Sol tık: kur\nSağ tık veya Esc: vazgeç"
+		return "Sol tık: kur\nSağ tık veya Esc: vazgeç\nWASD: haritayı kaydır"
 	if GameManager.token_hand != 0:
 		return "Elindeki jeton [%d]: bir kaynağa tıkla" % GameManager.token_hand
 	if fog_layer.get_cell_source_id(cell) != -1:
@@ -545,11 +558,42 @@ func _on_btn_build_blacksmith_pressed():
 	try_start_building("blacksmith")
 
 func at_limit(id: String) -> bool:
-	match id:
-		"blacksmith": return GameManager.tool_level >= GameManager.MAX_TOOL_LEVEL
-		"windmill": return GameManager.delivery_bonus["wheat"] >= GameManager.MAX_DELIVERY_BONUS
-		"lumbermill": return GameManager.delivery_bonus["wood"] >= GameManager.MAX_DELIVERY_BONUS
-	return false
+	return GameManager.building_count[id] >= GameManager.MAX_BUILDINGS
+
+# ---- yerleşim bonusu (studio/tasarim/v05_sozlesme.md) ----
+# Yapının komşu 6 hücresindeki kendi kaynağı kadar, en çok 3; tükenmiş kaynak da sayılır
+func placement_info(id: String, cell: Vector2i) -> Dictionary:
+	var around = tile_map.get_surrounding_cells(cell)
+	var cells: Array[Vector2i] = []
+	for r in get_tree().get_nodes_in_group("resources"):
+		var c = global_to_cell(r.get_node("Sprite2D").global_position)
+		if r.resource_type == BUILDINGS[id]["res"] and c in around:
+			cells.append(c)
+	return {"bonus": mini(cells.size(), GameManager.MAX_PLACE_BONUS), "cells": cells}
+
+func building_bonus(node) -> int:
+	return placement_info(node.get_meta("id"), node.get_meta("cell"))["bonus"] if node.has_meta("id") else 0
+
+# İşçiler bonusu yapının üstünden okur; kaynak veya yapı eklenince yenilenir
+func refresh_bonuses():
+	for b in get_tree().get_nodes_in_group("buildings"):
+		if b.has_meta("id"):
+			b.set_meta("bonus", building_bonus(b))
+
+# Kurulu yapıyı kayda, sayaca ve teslim yerlerine ekler
+func register_building(id: String, bina: Node2D):
+	bina.set_meta("id", id)
+	bina.set_meta("cell", world_to_cell(bina.position))
+	bina.add_to_group("depot_" + BUILDINGS[id]["res"])
+	placed_buildings.append({"id": id, "x": bina.position.x, "y": bina.position.y})
+	GameManager.building_count[id] += 1
+	refresh_bonuses()
+
+func add_building(id: String, pos: Vector2):
+	var bina = load(BUILDINGS[id]["scene"]).instantiate()
+	world_map.add_child(bina)
+	bina.position = pos
+	register_building(id, bina)
 
 func try_start_building(id: String):
 	if current_ghost != null:
@@ -605,9 +649,9 @@ func set_menu_info(id: String):
 func info_text(id: String) -> String:
 	var lv = GameManager.tavern_level
 	match id:
-		"blacksmith": return "İşçiler seferde 1 fazla yük taşır. Kurulu: %d/%d" % [GameManager.tool_level, GameManager.MAX_TOOL_LEVEL]
-		"windmill": return "Her buğday teslimatına +1. Kurulu: %d/%d" % [GameManager.delivery_bonus["wheat"], GameManager.MAX_DELIVERY_BONUS]
-		"lumbermill": return "Her odun teslimatına +1. Kurulu: %d/%d" % [GameManager.delivery_bonus["wood"], GameManager.MAX_DELIVERY_BONUS]
+		"blacksmith": return "Taş buraya gelir, bitişik her ocak +1. İşçiler seferde 1 fazla taşır. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
+		"windmill": return "Buğday buraya gelir. Bitişik her tarla, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
+		"lumbermill": return "Odun buraya gelir. Bitişik her ağaç, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"tavern":
 			var tav = $WorldMap/Tavern
 			var price = tav.beer_price + 3 * lv
@@ -707,18 +751,12 @@ func refresh_build_buttons():
 		tavern_button.get_meta("pic").texture = UIStyle.art(KIT_UI + "icon_%s.png" % portrait, CARD_PIC)
 	refresh_card(tavern_button, GameManager.tavern_upgrade_cost(), limit_text(GameManager.MAX_TAVERN_LEVEL) if maxed else "")
 	for id in build_buttons:
-		var maxn = GameManager.MAX_TOOL_LEVEL if id == "blacksmith" else GameManager.MAX_DELIVERY_BONUS
-		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(maxn) if at_limit(id) else "")
+		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
+	var fee = GameManager.worker_cost()
 	for b in worker_info:
-		worker_info[b]["cost"].show_cost({"gold": WORKER_COST}, GameManager.resources)
-		UIStyle.set_kind(b, "btn", GameManager.resources["gold"] < WORKER_COST)
+		worker_info[b]["cost"].show_cost({"gold": fee}, GameManager.resources)
+		UIStyle.set_kind(b, "btn", GameManager.resources["gold"] < fee)
 	set_menu_info(info_id)
-
-func apply_building_effect(id: String):
-	match id:
-		"blacksmith": GameManager.tool_level += 1
-		"windmill": GameManager.delivery_bonus["wheat"] += 1
-		"lumbermill": GameManager.delivery_bonus["wood"] += 1
 
 func start_placing_building(building_scene):
 	if current_ghost != null:
@@ -735,8 +773,9 @@ func place_building():
 		cancel_building()
 		return
 	GameManager.spend(BUILDINGS[placing_id]["cost"])
-	apply_building_effect(placing_id)
-	var placing_id_saved = placing_id
+	if placing_id == "blacksmith":
+		GameManager.tool_level += 1      # başta hazır gelen demirci taşımayı artırmaz
+	register_building(placing_id, current_ghost)
 	placing_id = ""
 	refresh_build_buttons()
 	GameManager.check_goals()
@@ -744,10 +783,10 @@ func place_building():
 	save_now.call_deferred()
 	current_ghost.modulate = Color(1, 1, 1, 1)
 	var bina = current_ghost
-	placed_buildings.append({"id": placing_id_saved, "x": bina.position.x, "y": bina.position.y})
 	current_ghost = null
 	# Yerlesme animasyonu: yukaridan dusup hafif ezilir
 	var son_y = bina.position.y
+	reveal_cell(bina.get_meta("cell"))
 	bina.position.y = son_y - 40
 	bina.modulate.a = 0.0
 	var tw = create_tween()
@@ -762,18 +801,17 @@ func cancel_building():
 		current_ghost = null
 	placing_id = ""
 
-const WORKER_COST = 50
-
 func _on_build_button_pressed():
-	worker_al("wood", WORKER_COST)
+	worker_al("wood")
 
 func _on_farmer_button_pressed():
-	worker_al("wheat", WORKER_COST)
+	worker_al("wheat")
 
 func _on_miner_button_pressed():
-	worker_al("stone", WORKER_COST)
+	worker_al("stone")
 
-func worker_al(meslek: String, fiyat: int):
+func worker_al(meslek: String):
+	var fiyat = GameManager.worker_cost()
 	var current_gold = GameManager.resources["gold"]
 	
 	if current_gold >= fiyat:
@@ -845,6 +883,7 @@ func update_worker_counts():
 	for d in [[build_button, wood_count], [farmer_button, wheat_count], [miner_button, stone_count]]:
 		if worker_info.has(d[0]):
 			worker_info[d[0]]["count"].text = "%d çalışıyor" % d[1]
+	refresh_build_buttons()      # sıradaki işçinin bedeli
 
 
 # ---------------- GÜN IŞIĞI DÖNGÜSÜ ----------------
@@ -1063,6 +1102,9 @@ func setup_goal_ui():
 	goal_label = Label.new()
 	UIStyle.ink(goal_label, 23)
 	UIStyle.title(goal_label)
+	goal_label.custom_minimum_size = Vector2(390, 0)
+	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_label.add_theme_constant_override("line_spacing", -6)
 	gv.add_child(goal_label)
 	goal_how = Label.new()
 	UIStyle.ink(goal_how, 18)
@@ -1286,6 +1328,8 @@ func _notification(what):
 		save_now()
 
 func restore_from_save(save: Dictionary):
+	for id in BUILDINGS:
+		GameManager.building_count[id] = 0      # yapılar kurulurken yeniden sayılır
 	for u in save.get("unlocked", []):
 		do_unlock(Vector2i(int(u[0]), int(u[1])), str(u[2]))
 	for tk in save.get("tokens", []):
@@ -1297,10 +1341,10 @@ func restore_from_save(save: Dictionary):
 	for b in save.get("buildings", []):
 		if not BUILDINGS.has(b.get("id", "")):
 			continue
-		var inst = load(BUILDINGS[b["id"]]["scene"]).instantiate()
-		world_map.add_child(inst)
-		inst.position = Vector2(b["x"], b["y"])
-		placed_buildings.append(b)
+		add_building(b["id"], Vector2(b["x"], b["y"]))
+	if save.is_empty():
+		for id in V3_BUILDINGS:
+			add_building(id, cell_to_world(V3_BUILDINGS[id]))
 	# Sahnede zaten olan isciler sayilir; kayittaki fazlasi uretilir
 	var mevcut = {}
 	for child in world_map.get_children():

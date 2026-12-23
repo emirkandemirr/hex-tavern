@@ -47,6 +47,8 @@ const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "ston
 const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
 const GROW_TIME := 0.6        # taverna büyüme animasyonu
 const DICE_TIME := 0.5        # zar kulesi tepkisi
+const DELIVER_TIME := 0.35    # yük giren yapının esnemesi
+const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53")}
 const SPIN_SPEED := 0.9
 
 # Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)
@@ -408,6 +410,10 @@ func setup_placement():
 	place_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	place_mark.visible = false
 	add_child(place_mark)
+	var bonus := preload("res://Scripts/UI/placement_ui.gd").new()
+	bonus.name = "PlacementUI"
+	bonus.setup(self)
+	add_child(bonus)
 
 # Yere yatık altıgen halka (iç yarıçap 0 = dolu)
 func hex_ring(inner: float, outer: float) -> Mesh:
@@ -545,6 +551,11 @@ func sync_worker(n: Node2D):
 			return
 		c = make_char(n, model)
 		sp.self_modulate.a = 0.0      # visible oyun kodunca kullanılıyor, ona dokunma
+	# eli boşaldı: yük, götürdüğü yapıya girdi
+	if n.tasinan_miktar == 0 and c.load_kind != "" and is_instance_valid(c.load_to):
+		_on_delivery(c.load_to, c.load_kind)
+	c.load_kind = n.tasinan_kaynak_turu if n.tasinan_miktar > 0 else ""
+	c.load_to = n.depo if c.load_kind != "" else null
 	# yük: gerçekten taşınan tür, bilinmiyorsa mesleğin türü
 	var kind := ""
 	if item.visible:
@@ -729,6 +740,13 @@ func update_view(n: Node2D, v: Dictionary):
 		for mi in v["meshes"]:
 			mi.material_override = mat_ghost if ghost else null
 
+# Teslim tepkisi: yükün girdiği yapı hafifçe esner, çatısından kaynağın renginde kırıntı saçılır
+func _on_delivery(to: Node2D, kind: String):
+	if not views.has(to):
+		return
+	views[to]["deliver"] = 0.0
+	FXLib.burst(world_map, world_map.to_local(to.get_node("Sprite2D").global_position) + Vector2(0, -20), LOAD_COLORS.get(kind, PLACE_HINT), 8, 80.0, 0.2)
+
 # Yapının anlık esnemesi: taverna yükselince büyüme, zar atılınca ezilip sıçrama
 func building_pulse(v: Dictionary) -> Vector3:
 	var k := Vector3.ONE
@@ -751,6 +769,13 @@ func building_pulse(v: Dictionary) -> Vector3:
 		else:
 			var y: float = -sin(v["dice"] * TAU * 1.5) * (1.0 - v["dice"]) * 0.2
 			k *= Vector3(1.0 - y * 0.6, 1.0 + y, 1.0 - y * 0.6)
+	if v.has("deliver"):
+		v["deliver"] += dt / DELIVER_TIME
+		if v["deliver"] >= 1.0:
+			v.erase("deliver")
+		else:
+			var d: float = sin(v["deliver"] * PI) * 0.05
+			k *= Vector3(1.0 + d, 1.0 - d, 1.0 + d)
 	return k
 
 # ---------- eski 2D karakterler: ayakta duran düzlem ----------

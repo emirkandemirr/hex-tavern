@@ -1,5 +1,5 @@
 """Önizleme: blender -b -P art-src/kit/preview.py -- [--petek] <çıktı.png> model1 model2 ...
-Oyun kamerası açısı ve ışığı. Kadraj modellerin gerçek boyuna göre kurulur, uzun bina kesilmez.
+Model adı yerine .glb yolu da verilebilir. Oyun kamerası açısı ve ışığı. Kadraj modellerin gerçek boyuna göre kurulur, uzun bina kesilmez.
 --petek: modelleri bitişik altıgenlere, her birini 60 derece adımla döndürerek dizer (zemin uyumu için)."""
 import bpy, sys, os, math
 from mathutils import Vector
@@ -16,7 +16,7 @@ def span(objs):
     return min(p.x for p in q), max(p.x for p in q), min(p.dot(UP) for p in q), max(p.dot(UP) for p in q)
 items = []
 for i, n in enumerate(names):
-    p = next(p for p in (os.path.join(ROOT, d, n + ".glb") for d in ("Assets/Models", "hextavern_test_set")) if os.path.exists(p))
+    p = n if n.endswith(".glb") else next(p for p in (os.path.join(ROOT, d, n + ".glb") for d in ("Assets/Models", "hextavern_test_set")) if os.path.exists(p))
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p)
     new = [o for o in bpy.data.objects if o not in before]; pivot = bpy.data.objects.new("p", None); sc.collection.objects.link(pivot)
     for o in new:

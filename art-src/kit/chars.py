@@ -1,8 +1,9 @@
-"""İşçiler ve misafirler. blender -b -P art-src/kit/chars.py [-- model1 ...]
+"""İşçiler ve misafirler. blender -b -P art-src/kit/chars.py [-- [--out klasör] model1 ...]
 Boy ~0.60, ön yüz -Y, köken ayak tabanı ortası. Alt düğümler: leg_l, leg_r, arm_l, arm_r (l = karakterin solu = +X).
 Eklem kökenleri kalça ve omuzda; yürüme için X ekseninde döndürülür. İşçilerde alet, arm_r altında ayrı `tool` düğümü; kökeni el (sapın tutulduğu yer)."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit
 from kit import B, export
 
 HIP, SHO = .175, .345          # kalça ve omuz yüksekliği
@@ -135,8 +136,202 @@ def guest_c():
     ar.box((x - .05, y, -.062), (.03, .014, .05), "wood-")
     return figure(b, leg("dirt2", "timber-"), arm(1, "plaster", "wood+"), ar, .135)
 
-MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, guest_a, guest_b, guest_c)}
+def shell(b, front, back, c, inner=None):
+    """İki ızgara (satır satır noktalar) arasında kapalı ince kabuk: pelerin, önlük, zırh üstü bez. back = ön yüzün arkasında kalan ızgara."""
+    R, n = len(front), len(front[0]); V = [p for g in (front, back) for row in g for p in row]; F, C = [], []
+    I = lambda t, j, i: t * R * n + j * n + i
+    for j in range(R - 1):
+        for i in range(n - 1):
+            for t in (0, 1): F.append((I(t, j, i), I(t, j, i + 1), I(t, j + 1, i + 1), I(t, j + 1, i))); C.append((inner or c) if t else c)
+        for i in (0, n - 1): F.append((I(0, j, i), I(1, j, i), I(1, j + 1, i), I(0, j + 1, i))); C.append(c)
+    for i in range(n - 1):
+        for j in (0, R - 1): F.append((I(0, j, i), I(0, j, i + 1), I(1, j, i + 1), I(1, j, i))); C.append(c)
+    b.add(V, F, C)
+
+def crest(b, y, z, w, h, tilt=0):
+    """Sancaktaki altın baklava; tilt: pelerin eğimi"""
+    q = [(0, -h), (w, 0), (0, h), (-w, 0)]; T = math.tan(tilt)
+    b.add([(u, y - v * T + d, z + v) for d in (-.010, .010) for u, v in q], [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], "wheat+")
+
+def cape(b, c, z0, w0, y0, w1, y1, torn=False):
+    """Omuzdan yere inen pelerin. z0 etek, w yarı genişlik, y arka uzaklık (0 üst, 1 etek). Yanları kolların dışına taşar ki önden de görünsün."""
+    n, zt, G = 6, .358, ([], [])
+    for k in (0, .5, 1):
+        w = w0 + (w1 - w0) * k ** .7
+        for t, g in zip((.014, 0), G):
+            row = []
+            for i in range(n):
+                u = 2 * i / (n - 1) - 1; z = zt + (z0 - zt) * k + ((0, .045, .01, .0, .06, .02)[i] if torn and k == 1 else 0)
+                row.append((u * w, y0 + (y1 - y0) * k + (.013 if i % 2 else -.007) * k - .045 * u * u + t, z))
+            g.append(row)
+    shell(b, *G, c, c + "-")
+    a = math.atan2(y1 - y0, zt - z0); z = zt - .125; y = y0 + (y1 - y0) * (zt - z) / (zt - z0) + .010
+    crest(b, y, z, .040, .066, a)
+
+def plate(b, c, dark):
+    """Göğüs zırhı: kalkık göğüs, dar bel, dilimli etek"""
+    loft(b, [(.128, .112, .092), (.205, .096, .077), (.228, .092, .074), (.30, .108, .09, -.006), (.345, .094, .072), (.368, .062, .056)], [c, "timber", c, c, dark])
+    b.box((0, -.08, .217), (.036, .014, .03), "wheat")
+
+def surcoat(b, c, torn=False):
+    """Kemerden sarkan sancak renginde bez"""
+    lo = (.075, .10, .08) if torn else (.07, .062, .07)
+    f = [[(x, -.084, .206) for x in (-.046, 0, .046)], [(x, -.108, z) for x, z in zip((-.056, 0, .056), lo)]]
+    shell(b, f, [[(x, y + .013, z) for x, y, z in r] for r in f], c)
+
+def armleg(c, dark):
+    b = leg(dark, dark); b.box((0, -.036, -.052), (.056, .03, .05), c); return b
+
+def armarm(s, c, hand):
+    b = B(); b.beam((0, 0, 0), (s*.024, -.009, -.118), .058, c, .064); b.box((s*.028, -.014, -.142), (.05, .052, .05), hand); return b
+
+def tash(b, c):
+    for s in (-1, 1): b.beam((s * .004, -.119, .410), (s * .06, -.103, .386), .026, c, .024)
+
+def pauldron(b, s, c, dark):
+    """Omuzluk, omuz eklemini örter"""
+    loft(b, [(-.038, .054, .066), (.004, .056, .068), (.042, .026, .032)], [dark, c], n=6, x=s * .012)
+
+def knight():
+    """Yaralı şövalye: başı açık ve sargılı, matlaşmış zırh, yırtık pelerin, sol kolu askıda.
+    Askıdaki kol gövdededir; arm_l yalnız omuz başıdır ki yürürken askı sallanmasın."""
+    b = B(); plate(b, "stone", "stone2"); head(b, "wood+")
+    for s in (-1, 1): b.box((s * .043, -.106, .475), (.04, .018, .013), "timber", rot=(0, s * .12, 0))
+    tash(b, "timber")
+    loft(b, [(.395, .092, .035, .064), (.47, .113, .062, .048), (.528, .110, .106, .003), (.565, .086, .082, .004), (.59, .042, .04, .008)], "timber", n=8)     # saç, enseye iner
+    loft(b, [(.497, .121, .121, .002), (.528, .114, .114, .004)], "cream+", n=8)                                  # sargı
+    b.beam((.118, .03, .51), (.135, .055, .44), .034, "cream+", .012)
+    loft(b, [(.325, .122, .092), (.376, .07, .062)], "roof", n=6)                                               # pelerin yakası
+    b.box((-.055, -.09, .272), (.034, .02, .034), "stone2-", rot=(0, .5, .5))                                    # göçük
+    cape(b, "roof", .055, .118, .091, .198, .15, torn=True); surcoat(b, "roof", True)
+    # askıdaki kol
+    b.beam((.118, 0, .335), (.142, -.022, .235), .058, "stone2", .064)
+    b.beam((.146, -.022, .232), (.006, -.122, .262), .056, "stone2", .058); b.box((-.012, -.128, .266), (.046, .046, .046), "wood+")
+    b.add([(.166, -.018, .262), (.012, -.142, .292), (.03, -.142, .222), (.150, -.040, .186), (.150, .016, .262), (.010, -.088, .292), (.03, -.088, .222), (.136, .0, .186)],
+          [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "cream+")
+    b.beam((.02, -.122, .285), (-.066, -.062, .375), .028, "cream+", .016); b.beam((.152, -.018, .255), (.07, -.035, .38), .028, "cream+", .016)
+    al = B(); al.blob((.004, 0, 0), .05, "stone2+", seed=3, jitter=.02, sub=0)
+    ar = armarm(-1, "stone2", "wood+"); pauldron(ar, -1, "stone+", "stone2-")
+    return figure(b, armleg("stone", "stone2-"), al, ar)
+
+def knight_well():
+    """İyileşmiş şövalye: açık yüzlü miğfer, kızıl sorguç, onarılmış pelerin, solda kınında kılıç"""
+    b = B(); plate(b, "stone+", "stone"); head(b, "wood+"); tash(b, "timber")
+    for s in (-1, 1): b.box((s * .1, -.028, .432), (.026, .10, .10), "stone")                                  # yanaklık
+    loft(b, [(.41, .112, .05), (.49, .12, .06)], "stone", n=6, y=.062)                                          # enselik
+    loft(b, [(.488, .126, .122), (.512, .126, .122), (.557, .106, .102), (.60, .045, .044)], ["wheat", "stone+", "stone+"], n=8)
+    b.box((0, -.124, .468), (.018, .018, .06), "wheat")
+    q = [(-.085, .575), (-.045, .655), (.03, .69), (.105, .665), (.155, .58), (.165, .49), (.115, .53), (.05, .585)]; n = len(q)      # sorguç
+    b.add([(x, y, z) for x in (-.024, .024) for y, z in q], [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], ["roof+"] * (n + 2))
+    loft(b, [(.325, .122, .092), (.376, .07, .062)], "roof", n=6)
+    crest(b, -.094, .280, .026, .042)
+    cape(b, "roof", .045, .118, .091, .205, .155); surcoat(b, "roof")
+    A, Z = (.112, -.085, .238), (.140, .082, .112)                                                              # kın ve kabza
+    b.beam(A, Z, .026, "timber", .042)
+    b.beam((.103, -.062, .188), (.116, -.112, .288), .026, "wheat"); b.beam(A, (.102, -.150, .286), .026, "wood"); b.box((.101, -.155, .290), (.030, .028, .030), "wheat+")
+    al, ar = armarm(1, "stone", "timber"), armarm(-1, "stone", "timber")
+    pauldron(al, 1, "stone+", "stone"); pauldron(ar, -1, "stone+", "stone")
+    return figure(b, armleg("stone+", "stone"), al, ar, .116)
+
+def merchant():
+    """Pazar satıcısı: çan etekli elbise, geniş beyaz önlük, tepeden düğümlü yemeni, kolunda elma sepeti"""
+    b = B(); c = "stone2"
+    loft(b, [(.05, .165, .14), (.075, .165, .14), (.205, .105, .086), (.225, .10, .082), (.315, .098, .08), (.366, .058, .052)], [c + "-", c, "timber", c + "+", c + "+"], n=8)
+    # önlük: eteğin ön üç yüzüne sarılır
+    def wrap(z, rx, ry, o=.011, side=.5):
+        t = math.tan(math.pi / 8); rx += o; ry += o; x, y = rx * t, ry; e = (x + (rx - x) * side, -(y + (ry * t - y) * side))
+        return [(-e[0], e[1], z), (-x, -y, z), (x, -y, z), e + (z,)]
+    rows = [(.228, .10, .082), (.20, .107, .088), (.085, .161, .137)]
+    shell(b, [wrap(*r) for r in rows], [wrap(*r, o=-.004) for r in rows], "cream+")
+    f = [[(x, -.092, .325) for x in (-.05, .05)], [(x, -.094, .222) for x in (-.05, .05)]]; shell(b, f, [[(x, y + .016, z) for x, y, z in r] for r in f], "cream+")
+    b.box((0, -.135, .150), (.082, .02, .042), "cream-", rot=(-.40, 0, 0))                                        # cep
+    for s in (-1, 1): b.beam((0, .082, .222), (s * .062, .112, .175), .03, "cream+", .02); b.box((s * .04, -.072, .345), (.022, .04, .04), "cream+", rot=(-.5, 0, 0))
+    head(b, "cream", "timber-")
+    for s in (-1, 1): b.box((s * .062, -.0975, .42), (.024, .008, .015), "roof+", rot=(0, 0, s * .3))              # al yanak
+    loft(b, [(.475, .108, .04), (.515, .108, .05), (.545, .08, .04)], "timber", n=6, y=-.062)                    # kâkül
+    loft(b, [(.385, .085, .05, .055), (.44, .122, .09, .03), (.515, .124, .108, .012), (.562, .096, .088, .008), (.592, .045, .042, .008)], ["roof", "roof", "roof+", "roof+"], n=8)
+    b.box((0, -.05, .592), (.04, .04, .036), "roof")                                                             # tepe düğümü
+    for s in (-1, 1): b.add([(s * .012, -.05 + d, .588) for d in (-.014, .014)] + [(s * .095, -.045 + d, .625) for d in (-.014, .014)] + [(s * .062, -.045 + d, .672) for d in (-.014, .014)], [(0, 2, 4), (5, 3, 1), (0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 1, 0)], "roof+")
+    al = B(); al.beam((0, 0, 0), (.036, .0, -.098), .058, c + "+", .062); al.beam((.036, .01, -.096), (.03, -.10, -.075), .046, "cream", .046)
+    # sepet: dirsekte
+    x, y, z = .098, -.03, -.17
+    al.frustum((x, y, z), .058, .078, .07, "wood", n=7, top="wood-"); al.frustum((x, y, z + .062), .084, .084, .016, "wood+", n=7)
+    for p, q in (((x, y - .075, z + .07), (x - .02, y - .045, z + .155)), ((x - .02, y - .045, z + .155), (x - .02, y + .045, z + .155)), ((x - .02, y + .045, z + .155), (x, y + .075, z + .07))): al.beam(p, q, .018, "wood+")
+    for i, (u, v) in enumerate(((-.03, -.03), (.035, -.02), (.0, .035))): al.blob((x + u, y + v, z + .088), .036, "roof", seed=i, sub=0, jitter=.05, colors=["roof", "roof+"] if i != 1 else ["leaf2", "leaf2+"])
+    ar = arm(-1, c + "+", "cream")
+    return figure(b, leg("timber", "timber-"), al, ar)
+
+# --- köylüler: taverna kalabalığı. Meslek işareti taşımazlar. Etekleri tabure üstünün (.143) altına inmez ki otursunlar. ---
+def villager_a():
+    """Yaşlı: kambur, dağınık ak saç, kemere inen sakal, örgü şal, baston (`tool`: içeride taşınmaz)"""
+    b = B()
+    loft(b, [(.135, .108, .09), (.205, .098, .082), (.228, .098, .082, .004), (.30, .102, .098, .022), (.35, .078, .08, .006), (.37, .05, .05, -.02)], ["dirt2", "timber", "dirt2+", "dirt2+", "dirt2+"])
+    loft(b, [(.262, .138, .118, .012), (.282, .136, .116, .014), (.345, .104, .10, .008), (.385, .058, .056, -.02)], ["wood", "plaster", "plaster"], n=8)      # şal
+    h = B(); head(h, "wood+")
+    for x in (-1, 1):
+        h.box((x * .044, -.108, .477), (.05, .026, .02), "cream+", rot=(0, x * .25, 0))                         # gür kaş
+        h.blob((x * .108, .014, .462), .05, "cream+", seed=4 + x, jitter=.12, sub=0, squash=(.75, 1.15, 1.1))     # yan saç
+    h.blob((0, .082, .455), .075, "cream+", seed=2, jitter=.08, sub=0, squash=(1.25, .6, .95))
+    b.merge(h, (0, -.045, -.035))
+    loft(b, [(.215, .018, .014, -.012), (.275, .055, .032, -.006), (.355, .09, .046, .0), (.382, .10, .05, .006)], "cream+", n=6, y=-.112)     # sakal
+    b.beam((-.05, -.166, .376), (.05, -.166, .376), .026, "cream+", .022)
+    ar, tl = arm(-1, "dirt2+", "wood+"), B()
+    tl.beam((0, -.035, -.166), (0, 0, .03), .022, "wood"); tl.beam((0, .032, .036), (0, -.042, .04), .03, "wood+", .028)
+    z = .312; return (b, {"leg_l": (leg("timber", "timber-"), (.048, 0, HIP)), "leg_r": (leg("timber", "timber-"), (-.048, 0, HIP)),
+                              "arm_l": (arm(1, "dirt2+", "wood+"), (.114, -.012, z)), "arm_r": (ar, (-.114, -.012, z), {"tool": (tl, HAND)})})
+
+def villager_b():
+    """Genç ve iri: geniş omuz, sıvalı kalın kollar, kısa saç, pantolon askısı"""
+    b = B(); c = "stone2+"
+    loft(b, [(.14, .112, .088), (.205, .11, .086), (.232, .112, .088), (.33, .152, .104, -.004), (.378, .118, .086), (.40, .06, .056)], ["timber+", "timber-", c, c, c])
+    b.box((0, -.09, .218), (.04, .014, .03), "stone+")
+    for s in (-1, 1): b.beam((s * .062, -.092, .232), (s * .074, -.106, .33), .024, "cream", .012); b.beam((s * .074, -.106, .328), (s * .07, -.05, .394), .024, "cream", .012); b.beam((s * .03, .092, .232), (s * .07, .108, .334), .024, "cream", .012); b.beam((s * .07, .108, .332), (s * .07, .045, .398), .024, "cream", .012)
+    h = B(); head(h, "wood+")
+    loft(h, [(.36, .07, .05), (.392, .106, .06)], "wood", n=6, y=-.045)                                         # geniş çene
+    loft(h, [(.44, .106, .062, .042), (.50, .113, .098, .014), (.548, .108, .10, .004), (.572, .09, .084, .004)], "timber-", n=8)     # kısa düz saç
+    for x in (-1, 1): h.box((x * .043, -.106, .476), (.042, .018, .014), "timber-")
+    b.merge(h, (0, -.004, .028))
+    def big(s):
+        a = B(); a.beam((0, 0, .012), (s*.026, -.004, -.052), .084, c, .09); a.beam((s*.024, -.004, -.05), (s*.034, -.014, -.135), .066, "wood+", .07)
+        a.box((s*.036, -.018, -.162), (.06, .062, .054), "wood+"); return a
+    l = B(); loft(l, [(-.10, .04, .04), (.0, .046, .044)], "timber+", n=6); l.box((0, -.012, -.137), (.086, .116, .08), "timber-")
+    return (b, {"leg_l": (l, (.056, 0, HIP + .002)), "leg_r": (l, (-.056, 0, HIP + .002)), "arm_l": (big(1), (.158, 0, .352)), "arm_r": (big(-1), (-.158, 0, .352))})
+
+def villager_c():
+    """İnce uzun: dar gövde, boyna iki kat sarılı çizgili atkı, ucu arkada savrulur"""
+    b = B(); c = "stone2-"
+    loft(b, [(.135, .086, .07), (.215, .076, .062), (.236, .076, .062), (.36, .082, .064), (.415, .05, .046)], ["stone2-", "timber+", c, c])
+    b.box((0, -.064, .225), (.03, .012, .026), "wheat")
+    h = B(); head(h, "cream")
+    loft(h, [(.39, .10, .05, .052), (.47, .114, .072, .036), (.53, .108, .098, .008), (.58, .082, .078, -.008), (.612, .034, .04, -.03)], ["wheat2-", "wheat2-", "wheat2-", "wheat2"], n=8)     # öne kabaran saç
+    b.merge(h, (0, 0, .082), 0, .97)
+    loft(b, [(.372, .092, .08), (.398, .104, .092), (.424, .092, .082)], ["wheat", "cream+"], n=8); loft(b, [(.418, .082, .076), (.444, .092, .084, -.002), (.466, .078, .072)], ["wheat", "cream+"], n=8)
+    p = [(.05, .075, .405), (.066, .125, .372), (.078, .165, .322), (.092, .19, .262), (.112, .222, .212)]
+    for i, (q, r) in enumerate(zip(p, p[1:])): b.beam(q, r, .062, ("wheat", "cream+")[i % 2], .02)
+    p = [(-.045, -.088, .40), (-.05, -.082, .335), (-.052, -.078, .275)]
+    for i, (q, r) in enumerate(zip(p, p[1:])): b.beam(q, r, .05, ("cream+", "wheat")[i % 2], .02)
+    def thin(s):
+        a = B(); a.beam((0, 0, 0), (s*.018, -.006, -.125), .046, c, .052); a.beam((s*.018, -.006, -.122), (s*.022, -.01, -.142), .052, "wheat", .056); a.box((s*.024, -.012, -.166), (.04, .044, .046), "cream"); return a
+    l = B(); loft(l, [(-.10, .027, .031), (.0, .033, .036)], "dirt2-", n=6); l.box((0, -.014, -.135), (.062, .11, .08), "timber-")
+    return (b, {"leg_l": (l, (.04, 0, HIP)), "leg_r": (l, (-.04, 0, HIP)), "arm_l": (thin(1), (.096, 0, .378)), "arm_r": (thin(-1), (-.096, 0, .378))})
+
+def villager_d():
+    """Çocuk: boyu yetişkinin 0.7'si, iri baş, dik perçem, elinde tahta kılıç (`tool`). Yalnız köyde dolaşır."""
+    b = B(); c = "leaf2"
+    loft(b, [(.088, .084, .068), (.142, .07, .057), (.158, .07, .057), (.215, .068, .055), (.25, .04, .038)], [c, "timber", c + "+", c + "+"])
+    h = B(); head(h, "wood+")
+    loft(h, [(.41, .104, .055, .046), (.485, .116, .10, .012), (.54, .10, .092, .006), (.572, .055, .055, .01)], "timber", n=8)
+    for x, y, r, t in ((0, .03, .3, .0), (-.05, -.03, -.35, -.5), (.055, -.02, -.2, .5)): h.frustum((x, y, .548), .034, 0, .075, "timber+", n=4, rot=(r, t, 0))     # perçem
+    b.merge(h, (0, 0, -.045), 0, .80)
+    k = .68; hip, sho = .175 * k, .228; small = lambda o: B().merge(o, (0, 0, 0), 0, k)
+    ar, tl = small(arm(-1, c + "+", "wood+")), B()
+    tl.beam((0, .010, -.03), (0, -.032, .128), .026, "plaster+", .014); tl.beam((-.038, -.004, .020), (.038, -.004, .020), .02, "plaster-")
+    return (b, {"leg_l": (small(leg("dirt2", "timber-")), (.034, 0, hip)), "leg_r": (small(leg("dirt2", "timber-")), (-.034, 0, hip)),
+                    "arm_l": (small(arm(1, c + "+", "wood+")), (.078, 0, sho)), "arm_r": (ar, (-.078, 0, sho), {"tool": (tl, tuple(q * k for q in HAND))})})
+
+MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d)}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--out" in want: i = want.index("--out"); kit.OUT = os.path.abspath(want[i + 1]); del want[i:i + 2]
     export({n: MODELS[n]() for n in (want or MODELS)})

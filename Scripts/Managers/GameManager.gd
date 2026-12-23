@@ -22,8 +22,16 @@ var resources = {
 }
 
 const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira"}
-# İşçinin girip çıktığı kapı önü (taverna kökenine göre)
+# İşçinin girip çıktığı kapı önü (taverna kökenine göre) ve yapılarda aynı bağıl yer (yapı kökeni = hücre merkezi)
 const DOOR = Vector2(3, 45)
+const DEPOT_DOOR = Vector2(-80, -51)
+# İşçi kaynağın başında bu kadar sn çalışır. Kısa yol ve komşu bonusu üretimi 3-4 kat artırıyordu; bu süre dengeler.
+const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7}
+const HARVEST_TOOL = [1.0, 1.0, 1.0, 1.0]     # demircinin aletleri süreyi kısaltır (tool_level 0-3)
+
+func harvest_time(kind: String) -> float:
+	return HARVEST_TIME[kind] * HARVEST_TOOL[mini(tool_level, HARVEST_TOOL.size() - 1)]
+
 
 # Demirci sayisi kadar isciler seferde fazla tasir (en fazla 3)
 var tool_level: int = 0
@@ -35,20 +43,20 @@ const MAX_TAVERN_LEVEL = 6
 func tavern_upgrade_cost() -> Dictionary:
 	var n = tavern_level + 1
 	return {"gold": 120 * n, "wood": 48 * n, "stone": 12 * n}
-const MAX_TOOL_LEVEL = 3
 
-# Degirmen (wheat) ve kereste atolyesi (wood): her teslimatta kaynak basina ekstra
-var delivery_bonus = {"wheat": 0, "wood": 0}
-const MAX_DELIVERY_BONUS = 2
+# Kurulu yapı sayıları (main.gd yazar). Teslim bonusu yapının yerinden gelir: main.gd building_bonus.
+var building_count = {"blacksmith": 0, "windmill": 0, "lumbermill": 0}
+const MAX_BUILDINGS = 3      # tür başına
+const MAX_PLACE_BONUS = 3    # komşu kaynaktan en çok
 
 # -- HEDEFLER --
 const GOALS = [
 	{"id": "workers", "text": "5 işçi çalıştır", "target": 5,
 		"how": "Sol alttaki düğmelerden işçi al. Çiftçi buğday, oduncu odun, madenci taş getirir."},
-	{"id": "blacksmith", "text": "Demirci kur", "target": 1,
-		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Demirci, işçilerin seferde taşıdığı yükü 1 artırır."},
-	{"id": "mills", "text": "Değirmen ve kereste atölyesi kur", "target": 2,
-		"how": "Değirmen her buğday, kereste atölyesi her odun teslimatına 1 ekler."},
+	{"id": "blacksmith", "text": "İkinci demirciyi kur", "target": 2,
+		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Yeni demirciyle işçiler seferde 1 fazla yük taşır."},
+	{"id": "mills", "text": "İkinci değirmeni ve ikinci keresteyi kur", "target": 2,
+		"how": "Değirmeni tarlaya, keresteyi ağaca bitişik kur. Komşu her kaynak teslimatı 1 artırır."},
 	{"id": "tokens", "text": "3 zar jetonu yerleştir", "target": 3,
 		"how": "Yapı menüsünden zar jetonu al, bir ağaca, tarlaya veya taş ocağına koy."},
 	{"id": "beer", "text": "10 bira sat", "target": 10,
@@ -286,6 +294,8 @@ func load_feast(data: Dictionary):
 const ORDER_UNIT = {"beer": 18, "wheat": 7, "wood": 7, "stone": 9}
 const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş"}
 const ORDER_TIME = 100.0
+const ORDER_GAP = [14.0, 24.0]        # yeni siparişten sonra bekleme (sn)
+const ORDER_GAP_DONE = [10.0, 18.0]   # teslimden sonra
 var reputation: int = 0
 var orders: Array = []
 var order_cooldown: float = 4.0
@@ -329,7 +339,7 @@ func tick_orders(delta: float):
 		order_cooldown -= delta
 		if order_cooldown <= 0.0:
 			orders.append(new_order())
-			order_cooldown = randf_range(14.0, 24.0)
+			order_cooldown = randf_range(ORDER_GAP[0], ORDER_GAP[1])
 			changed = true
 			order_event.emit("new", orders.back())
 	if changed:
@@ -347,7 +357,7 @@ func fulfill_order(i: int) -> bool:
 	orders.remove_at(i)
 	reputation += 1
 	stats["orders_done"] += 1
-	order_cooldown = randf_range(10.0, 18.0)
+	order_cooldown = randf_range(ORDER_GAP_DONE[0], ORDER_GAP_DONE[1])
 	orders_changed.emit()
 	check_goals()
 	return true
@@ -356,11 +366,19 @@ var goal_index: int = 0
 var stats = {"beers_sold": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 var workers_total: int = 0
 
+# İşçi bedeli toplam işçi sayısıyla artar; ilk WORKER_FLAT işçiye dek sabit ("5 işçi çalıştır" hedefi zorlaşmasın)
+const WORKER_COST = 50
+const WORKER_FLAT = 5
+const WORKER_GROWTH = 1.07
+
+func worker_cost() -> int:
+	return roundi(WORKER_COST * pow(WORKER_GROWTH, maxi(0, workers_total - WORKER_FLAT)) / 5.0) * 5
+
 func goal_progress(id: String) -> int:
 	match id:
 		"workers": return workers_total
-		"blacksmith": return tool_level
-		"mills": return min(delivery_bonus["wheat"], 1) + min(delivery_bonus["wood"], 1)
+		"blacksmith": return building_count["blacksmith"]
+		"mills": return int(building_count["windmill"] >= 2) + int(building_count["lumbermill"] >= 2)
 		"tokens": return placed_tokens
 		"beer": return stats["beers_sold"]
 		"orders": return stats["orders_done"]
@@ -388,7 +406,7 @@ var tips_seen := {}
 
 func save_game(extra: Dictionary):
 	var data = {
-		"resources": resources, "tool_level": tool_level, "tavern_level": tavern_level, "delivery_bonus": delivery_bonus,
+		"resources": resources, "tool_level": tool_level, "tavern_level": tavern_level,
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders,
@@ -442,9 +460,6 @@ func load_game() -> Dictionary:
 			resources[k] = int(data["resources"][k])
 	tool_level = int(data.get("tool_level", 0))
 	tavern_level = int(data.get("tavern_level", 0))
-	for k in data.get("delivery_bonus", {}):
-		if k in delivery_bonus:
-			delivery_bonus[k] = int(data["delivery_bonus"][k])
 	goal_index = int(data.get("goal_index", 0))
 	token_hand = int(data.get("token_hand", 0))
 	tokens_bought = int(data.get("tokens_bought", 0))
@@ -477,7 +492,7 @@ func reset_game():
 	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0}
 	tool_level = 0
 	tavern_level = 0
-	delivery_bonus = {"wheat": 0, "wood": 0}
+	building_count = {"blacksmith": 0, "windmill": 0, "lumbermill": 0}
 	goal_index = 0
 	token_hand = 0
 	tokens_bought = 0

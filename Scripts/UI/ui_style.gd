@@ -364,6 +364,20 @@ class Hex extends Control:
 		draw_colored_polygon(pts, col)
 
 
+# Haritanın üstünde gezen parçalar (balon, bonus tabelası) sabit panellerin altında veya üstünde kalmasın diye:
+# yer bir panele değiyor mu? "floating" işaretli parçalar sayılmaz.
+static func covered(at: Rect2, node: Node) -> bool:
+	for c in node.get_children():
+		if not c is Control or not c.visible or c.has_meta("floating"):
+			continue
+		if c is PanelContainer or c is Panel or c is BaseButton or c is TextureRect or c is ProgressBar:
+			if c.get_global_rect().intersects(at):
+				return true
+		elif covered(at, c):
+			return true
+	return false
+
+
 # ---- main ve bildirim köprüsü: düğüm yoksa (test, henüz eklenmemiş) sessizce geçer ----
 static func sfx(from: Node, id: String, volume_db: float = -6.0) -> void:
 	var main := from.get_tree().current_scene

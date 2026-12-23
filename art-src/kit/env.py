@@ -1,7 +1,8 @@
 """Zemin, doğa ve taşınan yükler.
-blender -b -P art-src/kit/env.py [-- model1 model2 ...]   (argüman yoksa hepsi)"""
+blender -b -P art-src/kit/env.py [-- --out klasör] [model1 model2 ...]   (argüman yoksa hepsi; --out yoksa Assets/Models)"""
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit
 from kit import B, export
 from mathutils import Vector
 
@@ -120,9 +121,263 @@ def carry_stone():
     b.box((.02, -.055, .028), (.06, .05, .05), "stone2+", rot=(.1, .1, .5))
     return b
 
+# --- taş yol: zemin hücresinin üstüne konan ince parça (studio/tasarim/gorevler.md 8) ---
+# Ad = kolların yönleri: 0 = +X, her adım 60 derece saat yönünün tersi (Godot'ta Y ekseninde +60). prop_road_013 = 0, 1 ve 3 yönüne kol.
+# 64 birleşimin hepsi bu 14 parçanın 60 derecelik dönüşleriyle kurulur. Ağızlar kenar ortasında, hepsi aynı kesitte biter.
+ROADS = ["", "0", "01", "02", "03", "012", "013", "014", "024", "0123", "0124", "0134", "01234", "012345"]
+R_EDGE = .985 * math.cos(math.pi / 6)
+R_W, R_BASE, R_TOP, R_GAP = .185, .030, .046, .020      # yarı genişlik, harç üstü, taş üstü, derz
+
+def cap(b, P, z0, z1, c, ch=0.0):
+    """Alt yüzü olmayan alçak kabuk (altı zemine gömülü): üst çokgen + etek"""
+    n = len(P); g = sum((Vector(p) for p in P), Vector((0, 0))) / n
+    Q = [Vector(p) + (g - Vector(p)).normalized() * ch for p in P]
+    V = [(x, y, z0) for x, y in P] + [(q.x, q.y, z1) for q in Q]
+    return b.add(V, [tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], c)
+
+def stone_at(b, P, rnd):
+    cap(b, P, R_BASE - .006, R_TOP + rnd.uniform(-.005, .005), rnd.choice(["stone", "stone", "stone+", "stone-", "stone2+"]), .013)
+
+def road(arms):
+    rnd = random.Random("yol" + arms); b = B(); D = [int(c) for c in arms]; w = R_W - .016; g = R_GAP / 2
+    U = lambda k: Vector((math.cos(k * TAU / 6), math.sin(k * TAU / 6)))
+    J = lambda q=.007: rnd.uniform(-q, q)
+    def strip(at, s0, s1, rows, hw=lambda s, side: w, first_open=False, single=()):
+        """at(s, t): şerit koordinatından düzleme. Taş sıraları s boyunca; ağız kenarında oynama yok, derz yarım."""
+        cut = [s0 + (s1 - s0) * i / rows for i in range(rows + 1)]; cut = [c if i in (0, rows) else c + J(.014) for i, c in enumerate(cut)]
+        for i in range(rows):
+            a, z = cut[i] + g, cut[i + 1] - g; ja = 0 if i == 0 else 1; jz = 0 if i == rows - 1 else 1
+            la, ra, lz, rz = hw(a, 1), hw(a, -1), hw(z, 1), hw(z, -1)
+            if i in single: stone_at(b, [at(a, -ra), at(z + J() * jz, -rz), at(z + J() * jz, lz), at(a, la)], rnd); continue
+            m = (.05 if i % 2 else -.045) + J(.02); ma = max(-ra * .4, min(la * .4, m))
+            stone_at(b, [at(a + J() * ja, -ra), at(z + J() * jz, -rz), at(z + J() * jz, m - g), at(a + J() * ja, ma - g)], rnd)
+            stone_at(b, [at(a + J() * ja, ma + g), at(z + J() * jz, m + g), at(z + J() * jz, lz), at(a + J() * ja, la)], rnd)
+    if len(D) == 2:                                        # düz ya da yay: kenarlara dik girer
+        k = D[1] - D[0]
+        if k == 3: at = lambda s, t: (s, t); s0, s1, n = -R_EDGE, R_EDGE, 1
+        else:
+            th = k * TAU / 6; rad = R_EDGE * math.tan(th / 2); C = U(D[0]) * R_EDGE + Vector((0, rad)); L = rad * (math.pi - th)
+            def at(s, t):                                  # t: merkeze uzak taraf eksi
+                a = -math.pi / 2 - s / rad; q = rad - t; return (C.x + math.cos(a) * q, C.y + math.sin(a) * q)
+            s0, s1, n = 0, L, 5
+        S = [s0 + (s1 - s0) * i / n for i in range(n + 1)]
+        cap(b, [at(s, -R_W) for s in S] + [at(s, R_W) for s in reversed(S)], -.045, R_BASE, "stone2-")
+        strip(at, s0, s1, max(4, round((s1 - s0) / .213)))
+        return b
+    if len(D) < 2:                                         # uç ve tek başına hücre: yuvarlak taşlık
+        r = .30; P = []
+        a0 = math.asin(R_W / r) if D else 0; n = 8 if D else 9
+        for i in range(n + (1 if D else 0)):
+            a = a0 + (TAU - 2 * a0) * i / n; P.append((math.cos(a) * r, math.sin(a) * r))
+        if D: P += [(R_EDGE, -R_W), (R_EDGE, R_W)]
+        cap(b, P, -.045, R_BASE, "stone2-")
+        stone_at(b, [(math.cos(i * TAU / 6 + .3) * .105, math.sin(i * TAU / 6 + .3) * .105) for i in range(6)], rnd)
+        for i in range(6):
+            a, z = i * TAU / 6 + .5236 + .06, (i + 1) * TAU / 6 + .5236 - .06; o = r - .022
+            stone_at(b, [(math.cos(a) * .135, math.sin(a) * .135), (math.cos(a) * o, math.sin(a) * o), (math.cos((a+z)/2) * o, math.sin((a+z)/2) * o), (math.cos(z) * o, math.sin(z) * o), (math.cos(z) * .135, math.sin(z) * .135)], rnd)
+        if D: strip(lambda s, t: (s, t), r - .02, R_EDGE, 3)
+        return b
+    # kavşak: ortada altıgen taş, her kolda sıralar
+    n = len(D); P = []; gap = [((D[(i + 1) % n] - D[i]) % 6) for i in range(n)]
+    for i, k in enumerate(D):
+        u = U(k); v = Vector((-u.y, u.x)); P += [tuple(u * R_EDGE - v * R_W), tuple(u * R_EDGE + v * R_W)]
+        if gap[i] < 3: P.append(tuple(Vector((math.cos((k + gap[i] / 2) * TAU / 6), math.sin((k + gap[i] / 2) * TAU / 6))) * (R_W / math.sin(gap[i] * TAU / 12))))
+        elif gap[i] > 3:
+            for q in range(gap[i] - 2): P.append(tuple(U(k + 1.5 + q) * R_W * 1.035))
+    cap(b, P, -.045, R_BASE, "stone2-")
+    r0 = .20; d = [r0 - g if k in D else R_W - .022 for k in range(6)]; H = []
+    for k in range(6):                                     # komşu iki yarı düzlemin kesişimi
+        u, v = U(k), U(k + 1); e, f = d[k], d[(k + 1) % 6]; det = u.x * v.y - u.y * v.x; H.append(((e * v.y - f * u.y) / det, (f * u.x - e * v.x) / det))
+    stone_at(b, H, rnd)
+    for i, k in enumerate(D):
+        u = U(k); v = Vector((-u.y, u.x)); tl, tr = gap[i], gap[i - 1]
+        lim = lambda s, side, tl=tl, tr=tr: min(w, s * math.tan((tl if side > 0 else tr) * TAU / 12) - g * 1.2) if (tl if side > 0 else tr) < 3 else w
+        rows, single = {3: (3, (0,)), 4: (3, (0,)), 5: (3, (0, 1)), 6: (2, (0,))}[n]
+        strip(lambda s, t, u=u, v=v: tuple(u * s + v * t), r0, R_EDGE, rows, lim, single=single)
+    return b
+
+def camp():
+    """Sisin içindeki gezgin kampı: sönmüş ateş, serili yatak, çıkın, yan yana duran botlar"""
+    rnd = random.Random(6); b = B()
+    # sönmüş ateş
+    fx, fy = -.20, -.16; patch(b, oval(fx, fy, .13, .12, 0, 7, rnd), .010, "stone2-", .006)
+    for i in range(6):
+        a = i * TAU / 6 + .2; b.blob((fx + math.cos(a) * .165, fy + math.sin(a) * .155, .032), .046, "stone", seed=i + 3, jitter=.16, sub=0, squash=(1.1, 1, .85), colors=["stone", "stone-", "stone2+"])
+    for a, h in ((.3, .03), (2.2, .045), (1.2, .06)):
+        c, s = math.cos(a) * .10, math.sin(a) * .10; b.beam((fx - c, fy - s, .022), (fx + c, fy + s, h), .034, "timber-")
+    # yatak: serili hasır, geriye atılmış battaniye, rulo yastık
+    z = .35; c, s = math.cos(z), math.sin(z); W = lambda x, y: (.24 + x * c - y * s, .10 + x * s + y * c)
+    b.box((*W(0, 0), .024), (.25, .56, .028), "plaster-", rot=(0, 0, z)); b.box((*W(0, -.09), .046), (.275, .34, .032), "roof", rot=(0, 0, z))
+    b.box((*W(.01, .075), .062), (.27, .075, .03), "roof+", rot=(0, 0, z + .06))
+    b.frustum((*W(-.105, .215), .075), .045, .045, .21, "cream-", n=6, rot=(0, math.pi / 2, z))
+    # çıkın: sopaya bağlı bohça, kütüğe dayalı
+    b.frustum((-.42, .13, .062), .07, .064, .34, "timber", n=7, top="wood+", rot=(0, math.pi / 2, .75))
+    b.beam((-.46, .02, .012), (-.20, .42, .30), .022, "wood")
+    b.blob((-.17, .43, .20), .085, "leaf", seed=5, jitter=.07, sub=0, squash=(1, 1, .95), colors=["wheat2", "wheat2-", "wheat2"])
+    for sx in (-1, 1): b.frustum((-.185, .415, .275), .02, .032, .055, "wheat2+", n=4, rot=(.35 * sx, .5 * sx, 0))
+    for i, x in enumerate((.02, .105)):                    # botlar
+        y = -.36 + i * .015; b.box((x, y, .035), (.058, .115, .046), "timber-", rot=(0, 0, .15)); b.box((x - .004, y + .03, .085), (.054, .056, .062), "timber", rot=(0, 0, .15))
+    tuft(b, .50, -.22, rnd); tuft(b, -.55, -.12, rnd, .08, 3)
+    for v in b.v: v.z += .022                              # toprak leke, zemindeki çim lekelerinin üstünde kalsın
+    patch(b, oval(.0, -.02, .64, .54, .2, 10, rnd, .07), 0, "dirt", .030)
+    return b
+
+def plain():
+    """Ayrıntısız çim hücre: yolun ve kampın altına; öteki zeminlerin çiçeği ve taşı yoldan fırlar"""
+    from ground import slab
+    return slab()
+
+# --- şehir zemini (studio/seviye/sehir.md): dikişsiz taş döşeme ---
+# Hücre kenarına oturan taşların merkezi tam kenar çizgisindedir ve yerleri simetriktir: komşu hücrede öbür yarıları vardır.
+# Bu yüzden cobble_a, cobble_b ve plaza kendi türüyle HER 60 derecelik dönüşte dikişsiz birleşir.
+def clip(P, nx, ny, d):
+    out = []
+    for (ax, ay), (bx, by) in zip(P, P[1:] + P[:1]):
+        p, q = nx * ax + ny * ay - d, nx * bx + ny * by - d
+        if p <= 1e-9: out.append((ax, ay))
+        if p * q < -1e-14: t = p / (p - q); out.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+    return [p for i, p in enumerate(out) if math.dist(p, out[i - 1]) > 1e-4]
+
+HEXP = [(kit.R * math.cos(math.pi / 6 + i * TAU / 6), kit.R * math.sin(math.pi / 6 + i * TAU / 6)) for i in range(6)]
+
+def stones(sites, gap):
+    """Her merkezin taşı: komşularla orta dikmelerden derz payı düşülür, hücre kenarında pay yoktur"""
+    out = []
+    for i, (x, y) in enumerate(sites):
+        P = HEXP
+        for j, (u, v) in enumerate(sites):
+            L = math.hypot(u - x, v - y)
+            if i != j and L < .95: n = ((u - x) / L, (v - y) / L); P = clip(P, *n, n[0] * (x + u) / 2 + n[1] * (y + v) / 2 - gap / 2)
+        out.append(P)
+    return out
+
+def paved(joint, side):
+    b = B(); b.frustum((0, 0, -.42), .90, kit.R, .30, "dirt", n=6, phase=math.pi / 6)
+    b.c[:] = ["dirt+"] + ["dirt", "dirt", "dirt", "dirt+", "dirt-", "dirt-"] + ["dirt"]
+    return b.frustum((0, 0, -.12), kit.R, kit.R, .12, side, n=6, top=joint, phase=math.pi / 6)
+
+def cobble(kind):
+    """Şehir sokağı: iri, düzensiz, neredeyse tek tonlu taş. Yapılar ve taş yol öne çıksın diye sakin."""
+    rnd = random.Random({"a": 4, "b": 9}[kind]); b = paved("stone-", "stone2")
+    edge = [tuple(Vector(HEXP[i]).lerp(Vector(HEXP[(i + 1) % 6]), k / 3)) for i in range(6) for k in range(3)]
+    lim = R_EDGE - .205; pts = []; N = 13
+    inside = lambda p, m: max(p[0] * math.cos(k * TAU / 6) + p[1] * math.sin(k * TAU / 6) for k in range(6)) <= m
+    while len(pts) < N:
+        p = (rnd.uniform(-.8, .8), rnd.uniform(-.8, .8))
+        if inside(p, lim) and all(math.dist(p, q) > .27 for q in pts): pts.append(p)
+    for _ in range(3):                                     # gevşetme: taş boyları birbirine yaklaşır, düzensizlik kalır
+        for i, P in enumerate(stones(pts + edge, 0)[:N]):
+            c = (sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P)); m = max(c[0] * math.cos(k * TAU / 6) + c[1] * math.sin(k * TAU / 6) for k in range(6))
+            pts[i] = tuple(q * min(1, lim / m) for q in c)
+    odd = set(rnd.sample(range(N), 2))
+    for i, P in enumerate(stones(pts + edge, .015)):
+        cap(b, P, -.004, .010 if i >= N else .010 + rnd.uniform(-.002, .002), "stone+" if i in odd else "stone")
+    if kind == "b": p = min(pts, key=lambda q: q[0] + q[1]); tuft(b, p[0] * 1.22, p[1] * 1.22, rnd, .06, 3)      # derz otu
+    return b
+
+def plaza():
+    """Taverna meydanı: açık renk altıgen plaka taş; iç taşların bir kısmı ikiye bölünmüş. Tek ton: karışık ton küp yanılsaması yapıyor"""
+    rnd = random.Random(2); b = paved("plaster-", "stone"); s = 2 * R_EDGE / 4; h = s * math.sqrt(3) / 2; S = []
+    for j in range(-3, 4):
+        for i in range(-4, 5):
+            p = ((i + .5 * (j & 1)) * s, j * h); m = max(p[0] * math.cos(k * TAU / 6) + p[1] * math.sin(k * TAU / 6) for k in range(6))
+            if m < R_EDGE + 1e-6: S.append((m > R_EDGE - .01, p))
+            elif m < R_EDGE + s * .7: S.append((True, p))
+    P = stones([p for _, p in S], .016)
+    for (e, p), q in zip(S, P):
+        if len(q) < 3: continue
+        if e or rnd.random() < .6: cap(b, q, -.004, .010, "plaster"); continue
+        a = (rnd.randrange(3) + .5) * TAU / 6; n = (math.cos(a), math.sin(a)); d = n[0] * p[0] + n[1] * p[1]
+        for t in (1, -1): cap(b, clip(q, t * n[0], t * n[1], t * d - .007), -.004, .010 + rnd.uniform(-.0015, .0015), rnd.choice(["plaster", "plaster", "cream-"]))
+    return b
+
+# --- şehir ve çayır eşyaları ---
+def well():
+    """Meydan kuyusu: örme bilezik, ahşap çatı (kırmızı değil; o tavernanın), çıkrık ve kova"""
+    rnd = random.Random(3); b = B(); n = 8
+    b.frustum((0, 0, 0), .235, .235, .035, "stone2", n=n)
+    for lv in range(2):                                    # örgü taşlar
+        for i in range(n):
+            a = (i + .5 * lv) * TAU / n; b.box((math.cos(a) * .165, math.sin(a) * .165, .075 + lv * .075), (.062, .108, .07), rnd.choice(["stone", "stone", "stone+", "stone-"]), rot=(0, 0, a))
+    b.frustum((0, 0, .19), .205, .20, .03, "stone+", n=n, top="stone+"); b.frustum((0, 0, .19), .135, .135, .034, "stone2-", n=n, top="stone2-")
+    for s in (-1, 1): b.box((s * .175, 0, .34), (.036, .042, .30), "timber"); b.beam((s * .175, -.105, .478), (s * .175, .105, .478), .03, "timber")
+    b.beam((-.215, 0, .365), (.225, 0, .365), .034, "wood"); b.beam((.225, 0, .365), (.225, -.055, .335), .02, "timber")
+    b.frustum((-.045, 0, .365), .03, .03, .09, "wheat2-", n=5, rot=(0, math.pi / 2, 0))                          # halat
+    b.beam((0, -.03, .36), (0, -.03, .30), .010, "wheat2-"); b.frustum((0, -.03, .235), .036, .046, .06, "wood", n=7, top="stone2+")
+    for t in (-1, 1):                                      # iki yüzde üçer sıra tahta
+        for j in range(3):
+            u = (j + .5) / 3; y = t * (.165 * (1 - u) + .01); z = .475 + u * .125
+            b.box((rnd.uniform(-.006, .006), y, z + .012), (.46, .072, .018), ("wood-", "wood", "wood-")[j], rot=(-t * .65, 0, 0))
+    b.beam((-.235, 0, .622), (.235, 0, .622), .028, "timber")
+    return b
+
+LIGHT = (.115, 0, .545)
+def street_lamp():
+    """Sokak feneri: taş ayak, ahşap direk, demir kol. `light` boş düğümü alevin yerindedir."""
+    b = B(); b.frustum((0, 0, 0), .062, .052, .05, "stone", n=6, top="stone+"); b.box((0, 0, .34), (.036, .036, .62), "timber"); b.frustum((0, 0, .65), .03, 0, .04, "timber+", n=4, phase=math.pi / 4)
+    b.beam((-.03, 0, .615), (.145, 0, .615), .022, "stone2-"); b.beam((.0, 0, .52), (.075, 0, .612), .018, "stone2-"); x, _, z = LIGHT
+    b.box((x, 0, .597), (.010, .010, .03), "stone2-"); b.frustum((x, 0, z + .03), .052, .012, .032, "stone2-", n=6); b.frustum((x, 0, z - .042), .034, .046, .074, "glow", n=6); b.frustum((x, 0, z - .056), .03, .042, .016, "stone2-", n=6)
+    for i in range(3): a = i * TAU / 3; b.beam((x + math.cos(a) * .036, math.sin(a) * .036, z - .044), (x + math.cos(a) * .048, math.sin(a) * .048, z + .032), .010, "stone2-")
+    return b, {"light": (B(), LIGHT)}
+
+def fence():
+    """Hücre kenarı çiti. Köken HÜCRE MERKEZİ, parça 0 yönünün (+X) kenarında; yollar gibi r * 60 derece döner. Uç direkleri köşede
+    altıgendir: komşu parçanın direğiyle üst üste gelince tek direk olur."""
+    rnd = random.Random(8); b = B(); x, h = R_EDGE, kit.R / 2
+    for s in (-1, 1): b.frustum((x, s * h, -.06), .032, .030, .26, "timber", n=6, top="wood", phase=math.pi / 6); b.frustum((x, s * h, .20), .030, .006, .028, "wood", n=6, phase=math.pi / 6)
+    for y in (-.17, .17): b.box((x + .004, y, .075), (.034, .036, .24), "timber+", rot=(rnd.uniform(-.06, .06), 0, 0))
+    for z, d in ((.150, .012), (.072, -.008)):
+        b.beam((x - .022, -h, z + d), (x - .022, .03, z - d * .6), .032, "wood", .018); b.beam((x - .026, -.03, z - d), (x - .022, h, z + d * .5), .032, "wood-" if z < .1 else "wood", .018)
+    return b
+
+def scarecrow():
+    """Korkuluk: çapraz sırık, saman dolu gömlek, sarkık keçe şapka, kolunda karga"""
+    b = B(); b.beam((0, 0, -.02), (.015, 0, .50), .03, "timber"); b.beam((-.235, 0, .345), (.235, -.01, .375), .026, "timber")
+    b.frustum((.004, 0, .175), .098, .06, .20, "stone2", n=7); b.frustum((.004, 0, .150), .075, .10, .03, "wheat", n=7); b.box((.035, -.078, .235), (.05, .014, .05), "roof", rot=(.18, 0, .3)); b.box((0, 0, .218), (.17, .15, .018), "wheat2-", rot=(0, 0, .39))
+    for s, z in ((-1, .345), (1, .372)):                   # kollar ve uçlarında saman
+        b.beam((s * .03, 0, .355), (s * .175, 0, z), .062, "stone2+", .058)
+        for d in (-.024, .0, .024): b.beam((s * .168, d * .5, z), (s * .235, d * 1.3, z - .012 + d * .7), .018, "wheat")
+    b.blob((.014, -.004, .452), .072, "plaster", seed=3, jitter=.05, sub=0, squash=(1, .95, 1.05), colors=["plaster", "plaster-", "plaster"])
+    for x in (-.012, .038): b.box((x, -.066, .462), (.014, .012, .014), "timber-")
+    b.beam((-.012, -.066, .432), (.042, -.066, .438), .010, "timber-")
+    b.frustum((.014, 0, .488), .125, .118, .012, "timber", n=8, rot=(.06, -.14, 0)); b.frustum((.012, 0, .497), .068, .058, .035, "roof-", n=7, top="timber+", rot=(.06, -.14, 0)); b.frustum((.008, 0, .52), .060, .012, .075, "timber+", n=7, rot=(.30, -.32, 0))
+    x, z = .19, .428; b.blob((x, 0, z), .034, "timber-", seed=1, jitter=.03, sub=0, squash=(1.35, .8, .9)); b.blob((x - .038, -.006, z + .03), .022, "timber-", seed=2, jitter=.03, sub=0); b.frustum((x - .056, -.008, z + .03), .008, 0, .024, "wheat", n=3, rot=(0, -1.5, 0)); b.beam((x + .03, 0, z), (x + .075, .004, z - .008), .024, "timber-", .010)
+    return b
+
+def haystack():
+    """Ot yığını: sırıklı kubbe, üç kat, dibinde dökülmüş tutam ve dayalı tırmık"""
+    rnd = random.Random(12); b = B(); n = 10
+    patch(b, oval(0, 0, .30, .27, .3, 9, rnd, .12), 0, "wheat2-", .010)
+    for z, h, r0, r1, c in ((0, .15, .205, .185, "wheat2-"), (.085, .16, .245, .155, "wheat-"), (.185, .145, .205, .085, "wheat-"), (.275, .13, .135, .022, "wheat")):   # üst üste binen kat kat ot, etekleri dişli
+        V, F, C = [], [], []; w = rnd.random() * TAU
+        for i in range(n): a = w + i * TAU / n; k = r0 * (1 + (.035 if i % 2 else -.045)); V.append((math.cos(a) * k, math.sin(a) * k * .95, z + (-.022 if i % 2 and z else 0)))
+        for i in range(n): a = w + i * TAU / n; k = r1 * (1 + (.06 if i % 2 else -.06)); V.append((math.cos(a) * k, math.sin(a) * k * .95, z + h))
+        V += [(0, 0, z + .02), (0, 0, z + h)]
+        for i in range(n):
+            q = (i + 1) % n; F += [(i, q, n + q, n + i), (q, i, 2 * n), (n + i, n + q, 2 * n + 1)]; C += [c if i % 3 else ("wheat2+" if c == "wheat-" else "wheat-" if c == "wheat" else "wheat2"), "wheat2-", c]
+        b.add(V, F, C)
+    b.beam((0, 0, .38), (.012, 0, .47), .022, "timber")
+    for i in range(7): a = i * TAU / 7 + .3; b.frustum((math.cos(a) * .215, math.sin(a) * .205, .035), .022, 0, .10, rnd.choice(["wheat-", "wheat2+"]), n=3, rot=(-math.sin(a) * 1.35, math.cos(a) * 1.35, 0))     # taşan saplar
+    p, q = Vector((.31, -.12, 0)), Vector((.135, -.085, .36)); b.beam(p, q, .02, "wood"); w = Vector((.0, 1, 0)) * .062
+    b.beam(q - w, q + w, .022, "wood-"); u = (q - p).normalized().cross(Vector((0, 1, 0))) * -.04
+    for t in (-1, -.33, .33, 1): b.beam(q + w * t, q + w * t + u, .012, "wood+")
+    return b
+
 MODELS = {f"tile_dirt_{k}": (lambda k=k: dirt(k)) for k in "abcd"}
 MODELS |= {"tile_wheat": wheat, "prop_carry_wood": carry_wood, "prop_carry_wheat": carry_wheat, "prop_carry_stone": carry_stone}
+MODELS |= {"prop_road_" + (a or "x"): (lambda a=a: road(a)) for a in ROADS}
+MODELS |= {"prop_camp": camp, "tile_plain": plain}
+MODELS |= {"tile_cobble_a": lambda: cobble("a"), "tile_cobble_b": lambda: cobble("b"), "tile_plaza": plaza, "prop_well": well,
+           "prop_street_lamp": street_lamp, "prop_fence": fence, "prop_scarecrow": scarecrow, "prop_haystack": haystack}
+
+def _node(name, b, parent=None, loc=(0, 0, 0), mesh=kit.to_object):
+    """Boş B() = boş düğüm (ışık yeri)"""
+    if b.v: return mesh(name, b, parent, loc)
+    import bpy
+    o = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(o); o.location = loc; o.parent = parent; return o
+kit.to_object = _node
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--out" in want: i = want.index("--out"); kit.OUT = os.path.abspath(want[i + 1]); del want[i:i + 2]
     export({n: MODELS[n]() for n in (want or MODELS)})

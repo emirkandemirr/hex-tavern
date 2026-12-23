@@ -11,6 +11,9 @@ var speed = 100
 var target_position = Vector2.ZERO
 var target_tree = null # Hedeflenen kaynak (Ağaç, Taş vb.)
 var home_base = null   # Ev (Taverna)
+var depo = null        # Yükün gideceği yapı: kaynağın yapısı, yoksa taverna
+var toplama = 0.0      # kaynak başında kalan süre
+var toplanan = 0       # süre dolunca ele geçecek miktar
 
 # -- MESLEK SİSTEMİ --
 # Editörden seçilebilir: İşçinin görevi ne?
@@ -54,13 +57,15 @@ func _physics_process(delta):
 			move_and_check_arrival(target_position, delta, "target")
 
 		State.RETURNING:
-			if home_base:
-				var kapi_onu = home_base.global_position + GameManager.DOOR
-				
-				move_and_check_arrival(kapi_onu, delta, "base")
+			if not is_instance_valid(depo):
+				depo_sec(global_position)
+			if depo:
+				move_and_check_arrival(teslim_noktasi(depo), delta, "base")
 
 		State.HARVESTING:
-			pass # (Burada vurma animasyonu oynatılabilir)
+			toplama -= delta
+			if toplama <= 0.0:
+				yuku_al()
 
 	# --- GÖRSEL CİLA (Sallanma Animasyonu) ---
 	# Eğer yürüyorsa sağa sola yatsın (Waddle effect)
@@ -90,26 +95,11 @@ func on_arrival(place):
 	elif place == "target":
 		# Kaynağa vardık
 		if is_instance_valid(target_tree):
-			# Kaynağın türünü öğren
-			var tur = target_tree.resource_type
-			
-			current_state = State.HARVESTING
-			var alinan = target_tree.harvest(1 + GameManager.tool_level)
-			
-			if alinan > 0:
-				# Kaynağı aldım
-				tasinan_kaynak_turu = tur
-				tasinan_miktar = alinan
-				
-				# Yükü görselleştir
-				if carried_item_sprite:
-					carried_item_sprite.visible = true
-					# (İstersen burada textura'yı kaynağa göre değiştirebilirsin)
-				
-				var fx_col = {"wood": Color(0.62, 0.42, 0.22, 0.9), "stone": Color(0.72, 0.72, 0.75, 0.9), "wheat": Color(0.98, 0.84, 0.35, 0.9)}.get(tur, Color(1, 1, 1, 0.8))
-				FXLib.burst(get_parent(), position + Vector2(70, 95), fx_col, 7)
-				#print("🎒 " + tur + " alındı. Eve dönüyorum.")
-				current_state = State.RETURNING
+			# Miktar varışta ayrılır (başkası kapmasın), toplama süresi dolunca ele geçer
+			toplanan = target_tree.harvest(1 + GameManager.tool_level)
+			if toplanan > 0:
+				toplama = GameManager.harvest_time(target_tree.resource_type)
+				current_state = State.HARVESTING
 			else:
 				# Kaynak bitmiş, yenisini ara
 				find_and_go_to_resource()
@@ -120,11 +110,12 @@ func on_arrival(place):
 	elif place == "base":
 		# Eve vardık
 		if tasinan_kaynak_turu != "":
-			var toplam = tasinan_miktar + GameManager.delivery_bonus.get(tasinan_kaynak_turu, 0)
+			if not is_instance_valid(depo):
+				depo_sec(global_position)
+			var toplam = tasinan_miktar + int(depo.get_meta("bonus", 0))   # komşu bonusu: main.gd refresh_bonuses
 			GameManager.add_resource(tasinan_kaynak_turu, toplam)
-			# işçi resmi düğümden kayık: yazı resmin 60 px üstünde
-			FloatText.show(get_parent(), position + $Sprite2D.position + Vector2(0, -60), "+%d %s" % [toplam, GameManager.RES_TR[tasinan_kaynak_turu]])
-			#print("💰 " + tasinan_kaynak_turu + " depoya eklendi.")
+			FloatText.over(depo, "+%d %s" % [toplam, GameManager.RES_TR[tasinan_kaynak_turu]])
+		depo = null
 		
 		# Yükü indir
 		if carried_item_sprite:
@@ -140,6 +131,29 @@ func on_arrival(place):
 			find_and_go_to_resource()
 		else:
 			current_state = State.IDLE
+
+func yuku_al():
+	tasinan_kaynak_turu = target_tree.resource_type
+	tasinan_miktar = toplanan
+	toplanan = 0
+	carried_item_sprite.visible = true
+	var fx_col = {"wood": Color(0.62, 0.42, 0.22, 0.9), "stone": Color(0.72, 0.72, 0.75, 0.9), "wheat": Color(0.98, 0.84, 0.35, 0.9)}[tasinan_kaynak_turu]
+	FXLib.burst(get_parent(), position + Vector2(70, 95), fx_col, 7)
+	depo_sec(target_tree.global_position)
+	current_state = State.RETURNING
+
+# Verilen yere en yakın uygun yapı; o türün yapısı yoksa taverna
+func depo_sec(yer: Vector2):
+	depo = home_base
+	var en_kisa = INF
+	for b in get_tree().get_nodes_in_group("depot_" + tasinan_kaynak_turu):
+		var mesafe = b.global_position.distance_to(yer)
+		if mesafe < en_kisa:
+			en_kisa = mesafe
+			depo = b
+
+func teslim_noktasi(yapi: Node2D) -> Vector2:
+	return yapi.global_position + (GameManager.DOOR if yapi == home_base else GameManager.DEPOT_DOOR)
 
 # -- ZEKA: En Yakın Kaynağı Bul --
 func find_and_go_to_resource():
@@ -176,6 +190,8 @@ func yuk_ver(tur: String, miktar: int):
 
 # -- EMİRLER --
 func go_harvest(resource_node):
+	if current_state == State.HARVESTING:   # yarım iş bitsin, ayrılan miktar kaybolmasın
+		yuku_al()
 	if tasinan_miktar > 0:
 		bekleyen_kaynak = resource_node
 		current_state = State.RETURNING
@@ -186,6 +202,8 @@ func go_harvest(resource_node):
 	current_state = State.MOVING
 
 func move_to(pos: Vector2):
+	if current_state == State.HARVESTING:
+		yuku_al()
 	target_position = pos
 	target_tree = null
 	bekleyen_kaynak = null

@@ -24,6 +24,7 @@ Sakin yönetim + zar stratejisi. Sıcak, mum ışıklı low-poly diorama. Merkez
 2. Uzmanlar aynı anda çalışır. Tasarımcılar yazılı şartname üretir; kodu kod rolleri yazar.
 3. Lider farkı okur, görüntülere bakar, `tools/ci/ci.sh --full` koşar, commit eder.
 4. Sprint sonunda `tools/cd/release.sh` sürüm çıkarır.
+5. Boşa çıkan uzmana lider, kullanıcıya sormadan, onaylı yol haritasından çakışmayan sıradaki işi verir. Gerçek iş yoksa uydurmaz.
 
 ## Yalnız kullanıcının verdiği kararlar
 - Yeni oyun mekaniği, bir mekaniğin kaldırılması, oyunun türünün veya kimliğinin değişmesi
@@ -52,3 +53,5 @@ Diğer her şeyde ekip kendi karar verir ve `KARARLAR.md`'ye yazar.
 - Dönen parça ayrı düğüm (örnek `mill_sails`).
 - Önizleme: `blender -b -P art-src/kit/preview.py -- <çıktı.png> <model...>`. Render'ı aç, kendin eleştir, en az bir kez düzelt. Onaylı 6 modelle yan yana koyup aynı elden çıkmış mı diye bak.
 - Blender: `"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe"`
+
+**Sessiz çalışma (kullanıcı isteği):** Godot denemeleri hep sessiz koşar. `env.sh` içindeki `gd` bunu yapar; Godot doğrudan çağrılırsa `--audio-driver Dummy` ekle.

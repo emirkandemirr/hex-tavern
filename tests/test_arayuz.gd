@@ -136,11 +136,11 @@ func test_hata_nedenleri(t):
 	m.try_unlock(fog)
 	t.ok(shown(m) == "Bu bölge için 40 altın daha gerekli." and m.unlocked.is_empty(), shown(m))
 	clear_tips(m)
-	g.tool_level = g.MAX_TOOL_LEVEL
+	g.building_count["blacksmith"] = g.MAX_BUILDINGS
 	m.try_start_building("blacksmith")
 	m.refresh_build_buttons()
 	t.ok(shown(m) == "Bu yapıdan daha fazla kurulamaz." and m.build_buttons["blacksmith"].get_meta("status").text == "En çok 3, tamam" and not m.build_buttons["blacksmith"].get_meta("cost").visible, shown(m))
-	g.tool_level = 0
+	g.building_count["blacksmith"] = 1
 	g.resources.merge({"gold": 900, "wood": 90, "stone": 90}, true)
 	m.try_start_building("blacksmith")
 	m._process(0.0)
@@ -255,7 +255,8 @@ func test_yuzen_yazi_turkce(t):
 		var l = m.world_map.get_child(-1)
 		t.ok(l is Label and l.text.ends_with(" " + g.RES_TR[k]), "yüzen yazı")
 		var c = l.position + l.get_minimum_size() / 2.0
-		t.ok(absf(c.x - (w.position.x + 70)) < 2.0, "yazı işçinin üstünde olmalı")
+		var yapi = t.get_first_node_in_group("depot_" + k)
+		t.ok(yapi != null and c.distance_to(yapi.position + Vector2(0, -40)) < 2.0, "yazı yapının üstünde olmalı")
 	var res = m.get_node("WorldMap/Tree2")
 	m.attach_token(res, 8)
 	m.get_node("WorldMap/DiceTower/Timer").wait_time = 3.0
@@ -290,7 +291,7 @@ func test_kucuk_pencere(t):
 	g.orders_changed.emit()
 	g.feast = g.make_feast(3, "wheat", 6)
 	g.feast_changed.emit()
-	g.tool_level = g.MAX_TOOL_LEVEL
+	g.building_count["blacksmith"] = g.MAX_BUILDINGS
 	m.toggle_build_menu()
 	await t.create_timer(0.5).timeout
 	for c in m.get_node("CanvasLayer").find_children("*", "Control", true, false):

@@ -21,6 +21,8 @@ var speed := 0.0
 var yaw := 0.0
 var goal_yaw := 0.0
 var phase := 0.0
+var load_kind := ""            # geçen karede taşınan tür
+var load_to = null             # yükün gittiği yapı (silinmiş olabilir, tipsiz)
 var swing := 1.0               # 0..1 vuruş ilerlemesi, 1 = vuruş yok
 var grown := 0.0               # belirirken 0 -> 1
 var placed := false

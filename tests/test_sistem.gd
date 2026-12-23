@@ -77,10 +77,9 @@ func test_hafta_sonu(t):
 func test_bina_sinirlari(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	var maxes = {"blacksmith": g.MAX_TOOL_LEVEL, "windmill": g.MAX_DELIVERY_BONUS, "lumbermill": g.MAX_DELIVERY_BONUS}
 	for k in ["gold", "wood", "stone"]: g.resources[k] = 9000
-	for id in maxes:
-		for i in maxes[id]:
+	for id in m.BUILDINGS:
+		for i in range(1, g.MAX_BUILDINGS):      # ilki hazır gelir
 			m.try_start_building(id)
 			t.ok(m.current_ghost != null, "%s %d. başlamadı" % [id, i + 1])
 			if m.current_ghost == null: return
@@ -90,6 +89,7 @@ func test_bina_sinirlari(t):
 		var gold = g.resources["gold"]
 		m.try_start_building(id)
 		t.ok(m.at_limit(id) and m.current_ghost == null and g.resources["gold"] == gold, "sınır aşıldı: " + id)
+	t.ok(g.tool_level == 2, "taşıma artışı yalnız sonradan kurulan demircilerden: %d" % g.tool_level)
 
 # Hayalet açıkken altın başka yere harcanırsa bina bedava/eksiye kurulmamalı
 func test_bina_parasi_biterse(t):
@@ -98,9 +98,9 @@ func test_bina_parasi_biterse(t):
 	g.resources.merge({"gold": 100, "wood": 10, "stone": 10}, true)
 	m.try_start_building("blacksmith")
 	m.current_ghost.position = free_cell(m)
-	m.worker_al("wood", 50)
+	m.worker_al("wood")
 	m.place_building()
-	t.ok(g.resources["gold"] == 50 and g.tool_level == 0 and m.placed_buildings.is_empty(), "altın %d, seviye %d" % [g.resources["gold"], g.tool_level])
+	t.ok(g.resources["gold"] == 50 and g.tool_level == 0 and m.placed_buildings.size() == 3, "altın %d, seviye %d" % [g.resources["gold"], g.tool_level])
 
 func test_taverna_yukseltme(t):
 	var m = await quiet(t)
@@ -147,7 +147,7 @@ func test_isci_yuku_kaybolmaz(t):
 		for i in 4000:
 			w._physics_process(0.05)
 			if g.resources["wood"] + g.resources["wheat"] > 0: break
-		t.ok(g.resources["wood"] == 3, "%s emri yükü yuttu (odun %d)" % [emir, g.resources["wood"]])
+		t.ok(g.resources["wood"] == 4, "%s emri yükü yuttu (odun %d)" % [emir, g.resources["wood"]])
 
 func test_hasat_kalandan_fazla_vermez(t):
 	var m = await quiet(t)
