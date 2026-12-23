@@ -103,6 +103,9 @@ func _input(e):
 
 
 func _process(_delta):
+	if main.get("inside") == true:      # tavernanın içindeyken harita görünmez
+		tip.visible = false
+		return
 	_ghost()
 	_hover()
 

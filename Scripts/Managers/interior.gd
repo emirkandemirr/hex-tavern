@@ -1,0 +1,316 @@
+extends RefCounted
+# Taverna içinin kuralı ve kaydı: hücre, eşya, depo, bedel, masa türü, taslak ve geri al (studio/tasarim/v06_sozlesme.md).
+# Düğüm bilmez. bank: GameManager ya da testte onun yerine geçen; kasa, tavern_level ve sinyaller oradadır.
+#
+# Yerler salon hücresi (q, r). Eşya: {no, id, c: Vector2i, slot, rot}. Kayıtta c yerine q ve r yazar.
+# Değiştiren çağrılar yalnız taslak açıkken (begin) çalışır; why_* taslaksız da sorulabilir ("" = olur).
+
+const START: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]
+const GROW: Array[Vector2i] = [Vector2i(3, 0), Vector2i(2, 1), Vector2i(3, 2), Vector2i(1, 3), Vector2i(0, 3), Vector2i(2, 3)]   # eski kayıtta ve open_next'te açılış sırası
+const COUNTER := Vector2i(0, 0)
+const HEARTH := Vector2i(2, 0)
+const TABLES: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici"]      # 0.6.0'da bilinen eşyaların hepsi
+const TABLE_COST := {"gold": 30, "wood": 60}
+const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlangıçtaki iki altıgen masa: sıcak ve kuytu
+
+var bank: Object
+var cells: Array[Vector2i] = []      # açılan salon hücreleri, açılış sırasıyla
+var items: Array[Dictionary] = []
+var store := {}                      # eşya -> depodaki adet
+var arranged := false                # masa kuralı başladı
+var drafting := false
+var next := 1                        # sıradaki eşya numarası
+var _steps: Array[Dictionary] = []   # taslağın adımları: {before, cost, table}
+var _live: Array = []                # taslaktan önceki masalar: "Bitti"ye dek siparişler bunlardan gelir
+
+
+func _init(p_bank: Object):
+	bank = p_bank
+	from_save({}, 0)
+
+
+# ---------- salon ----------
+static func entrance(opened: Array) -> Vector2i:
+	return Vector2i(1, 3) if Vector2i(1, 3) in opened else Vector2i(1, 2)
+
+
+# Tek satırlar yarım hücre kayıktır: yan komşu ±2, çapraz komşu ±1 yarım sütun
+static func touching(a: Vector2i, b: Vector2i) -> bool:
+	var d := Vector2i(absi(2 * a.x + (a.y & 1) - 2 * b.x - (b.y & 1)), absi(a.y - b.y))
+	return d == Vector2i(2, 0) or d == Vector2i(1, 1)
+
+
+func is_open(c: Vector2i) -> bool:
+	return c in START or c in cells
+
+
+func item_at(c: Vector2i) -> Dictionary:
+	for i in items:
+		if i["c"] == c:
+			return i
+	return {}
+
+
+func item(no: int) -> Dictionary:
+	for i in items:
+		if i["no"] == no:
+			return i
+	return {}
+
+
+func table_kind(c: Vector2i) -> String:
+	return "hot" if touching(c, HEARTH) else "quiet"
+
+
+# Siparişin gelebileceği masalar: [{no, kind}]. Kural başlamadıysa boş.
+func order_tables() -> Array:
+	if not arranged:
+		return []
+	return (_live if drafting else items).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"])})
+
+
+# ---------- bedel ----------
+func next_cost() -> Dictionary:
+	return bank.tavern_cost(cells.size() + 1)
+
+
+# Satın alma bedeli; depoda varsa (store) ödenmez
+func item_cost(id: String) -> Dictionary:
+	return TABLE_COST if id in TABLES else {}
+
+
+# ---------- taslak ----------
+func begin():
+	if drafting:
+		return
+	_match_level(bank.tavern_level)
+	drafting = true
+	_steps = []
+	_live = items.duplicate(true)
+
+
+# Döner: masa kuralı şimdi mi başladı
+func commit() -> bool:
+	if not drafting:
+		return false
+	var started := not arranged and _touched()
+	arranged = arranged or started
+	drafting = false
+	_steps = []
+	_live = []
+	for o in bank.orders:      # depoya kalkan masanın siparişi masasız kalır
+		if item(o.get("table", -1)).is_empty():
+			o["table"] = -1
+	var grew: bool = cells.size() > bank.tavern_level
+	bank.tavern_level = cells.size()
+	bank.interior_changed.emit()
+	if grew:
+		bank.tavern_grew.emit(cells.size())
+	return started
+
+
+func can_undo() -> bool:
+	return not _steps.is_empty()
+
+
+func undo() -> bool:
+	if not can_undo():
+		return false
+	var step: Dictionary = _steps.pop_back()
+	var b: Dictionary = step["before"]
+	cells.assign(b["cells"])
+	items.assign(b["items"])
+	store = b["store"]
+	next = b["next"]
+	bank.refund(step["cost"])
+	bank.interior_changed.emit()
+	return true
+
+
+func _touched() -> bool:
+	return _steps.any(func(s): return s["table"])
+
+
+# Adımı yazar ve bedeli keser; değişiklik bundan sonra yapılır
+func _step(cost: Dictionary, table: bool):
+	_steps.append({"before": {"cells": cells.duplicate(), "items": items.duplicate(true), "store": store.duplicate(), "next": next}, "cost": cost, "table": table})
+	bank.spend(cost)
+
+
+# ---------- hücre ----------
+func why_open(c: Vector2i) -> String:
+	if is_open(c):
+		return "Burası zaten açık."
+	if not c in GROW:
+		return "Burası açılamaz."
+	return "" if bank.can_afford(next_cost()) else bank.missing_text(next_cost())
+
+
+func open_cell(c: Vector2i) -> bool:
+	if not drafting or why_open(c) != "":
+		return false
+	_step(next_cost(), false)
+	cells.append(c)
+	bank.interior_changed.emit()
+	return true
+
+
+func open_next() -> bool:
+	for c in GROW:
+		if not c in cells:
+			return open_cell(c)
+	return false
+
+
+# ---------- eşya ----------
+func _can_hold(c: Vector2i) -> bool:
+	return is_open(c) and not c in [COUNTER, HEARTH, entrance(cells)]
+
+
+# no: taşınan eşyanın numarası; -1 = depodan ya da yeni
+func why_place(id: String, c: Vector2i, no := -1) -> String:
+	if not id in TABLES:
+		return "Bu eşya konamaz."
+	if not is_open(c):
+		return "Önce burayı aç."
+	if c == entrance(cells):
+		return "Kapının önü boş kalmalı."
+	if not _can_hold(c):
+		return "Burası dolu."
+	if no >= 0:
+		return ""      # doluysa yer değişir
+	if not item_at(c).is_empty():
+		return "Burası dolu."
+	if store.get(id, 0) > 0 or bank.can_afford(item_cost(id)):
+		return ""
+	return bank.missing_text(item_cost(id))
+
+
+func place(id: String, c: Vector2i, rot: int) -> bool:
+	if not drafting or why_place(id, c) != "":
+		return false
+	var stored: bool = store.get(id, 0) > 0
+	_step({} if stored else item_cost(id), true)
+	if stored:
+		_store(id, -1)
+	items.append({"no": next, "id": id, "c": c, "slot": "big", "rot": posmod(rot, 6)})
+	next += 1
+	bank.interior_changed.emit()
+	return true
+
+
+# Yalnız dönüş değişirse masa kuralı başlamaz
+func move(no: int, c: Vector2i, rot: int) -> bool:
+	var i := item(no)
+	if not drafting or i.is_empty() or why_place(i["id"], c, no) != "":
+		return false
+	rot = posmod(rot, 6)
+	if i["c"] == c and i["rot"] == rot:
+		return true
+	_step({}, i["c"] != c)
+	var other := item_at(c)
+	if not other.is_empty():
+		other["c"] = i["c"]
+	i["c"] = c
+	i["rot"] = rot
+	bank.interior_changed.emit()
+	return true
+
+
+func put_away(no: int) -> bool:
+	var i := item(no)
+	if not drafting or i.is_empty():
+		return false
+	_step({}, true)
+	items.erase(i)
+	_store(i["id"], 1)
+	bank.interior_changed.emit()
+	return true
+
+
+func _store(id: String, n: int):
+	store[id] = store.get(id, 0) + n
+	if store[id] <= 0:
+		store.erase(id)
+
+
+# ---------- kayıt ----------
+# Taslak açıkken bitmiş gibi yazılır (save_level ile birlikte): ödenen para kaybolmaz, yalnız geri alma hakkı düşer
+func to_save() -> Dictionary:
+	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
+		"items": items.map(func(i): return {"no": i["no"], "id": i["id"], "q": i["c"].x, "r": i["c"].y, "slot": i["slot"], "rot": i["rot"]})}
+
+
+func save_level() -> int:
+	return cells.size() if drafting else bank.tavern_level
+
+
+# d boşsa (yeni oyun ve 0.6 öncesi kayıt) ilk level hücre açık, iki masa hediye. Bozuk alan atlanır, sinyal çıkmaz.
+func from_save(d: Variant, level: int):
+	cells = []
+	items = []
+	store = {}
+	arranged = false
+	drafting = false
+	next = 1
+	_steps = []
+	_live = []
+	if not d is Dictionary or d.is_empty():
+		for c in GIFTS:
+			items.append({"no": next, "id": "masa_altigen", "c": c, "slot": "big", "rot": 0})
+			next += 1
+		_match_level(level)
+		return
+	arranged = d.get("arranged") is bool and d["arranged"]
+	for c in _list(d.get("cells")):
+		if c is Array and c.size() == 2:
+			var at := Vector2i(_int(c[0], -99), _int(c[1], -99))
+			if at in GROW and not at in cells:
+				cells.append(at)
+	var kept: Variant = d.get("store")
+	if kept is Dictionary:
+		for id in kept:
+			if _int(kept[id], 0) > 0:
+				store[str(id)] = _int(kept[id], 0)
+	next = maxi(1, _int(d.get("next"), 1))
+	var used := {}
+	for i in _list(d.get("items")):
+		if not i is Dictionary or not i.get("id") is String:
+			continue
+		var no := _int(i.get("no"), -1)
+		if no < 1 or used.has(no):
+			no = -1      # numarası aşağıda verilir
+		else:
+			used[no] = true
+			next = maxi(next, no + 1)
+		items.append({"no": no, "id": i["id"], "c": Vector2i(_int(i.get("q"), -99), _int(i.get("r"), -99)), "slot": str(i.get("slot", "big")), "rot": posmod(_int(i.get("rot"), 0), 6)})
+	for i in items:
+		if i["no"] < 0:
+			i["no"] = next
+			next += 1
+	_match_level(level)
+
+
+# Onarım: hücre sayısı seviyeye uyar; yeri kapalı, yasak veya dolu olan ya da tanınmayan eşya depoya gider
+func _match_level(level: int):
+	level = clampi(level, 0, GROW.size())
+	while cells.size() > level:
+		cells.pop_back()
+	for c in GROW:
+		if cells.size() < level and not c in cells:
+			cells.append(c)
+	var seen := {}
+	for i in items.duplicate():
+		if not i["id"] in TABLES or i["slot"] != "big" or not _can_hold(i["c"]) or seen.has(i["c"]):
+			items.erase(i)
+			_store(i["id"], 1)
+		else:
+			seen[i["c"]] = true
+
+
+static func _int(v: Variant, other: int) -> int:
+	return int(v) if v is float or v is int else other
+
+
+static func _list(v: Variant) -> Array:
+	return v if v is Array else []

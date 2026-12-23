@@ -183,17 +183,8 @@ func error(metin: String):
 	play_sfx("error")
 	tips.notify(metin, "hata")
 
-# Yalnız eksik kaynaklar: "Yetersiz kaynak: 20 altın ve 5 taş daha gerekli."
 func missing_text(cost: Dictionary) -> String:
-	var parts = []
-	for k in cost:
-		var d = cost[k] - GameManager.resources.get(k, 0)
-		if d > 0:
-			parts.append("%d %s" % [d, GameManager.RES_TR[k]])
-	var s = parts[-1] if parts.size() > 0 else ""
-	if parts.size() > 1:
-		s = ", ".join(parts.slice(0, -1)) + " ve " + s
-	return "Yetersiz kaynak: %s daha gerekli." % s
+	return GameManager.missing_text(cost)
 
 var placing_id = ""
 var placed_buildings = []   # kayit icin: {id, x, y}
@@ -288,6 +279,7 @@ func _ready():
 		save_now.call_deferred())
 	GameManager.quest_changed.connect(func(): save_now.call_deferred())
 	setup_view3d()
+	setup_interior()
 	
 	if build_menu:
 		build_menu_start_pos = build_menu.position
@@ -320,11 +312,16 @@ func _process(delta):
 
 # Farenin yanındaki ipucu satırı; arayüz üstündeyken gizli
 func update_hint():
+	if inside:
+		return
 	var over = get_viewport().gui_get_hovered_control()
 	hint_label.visible = over == null or not $CanvasLayer.is_ancestor_of(over)
 	if not hint_label.visible:
 		return
-	var t = hint_text(tile_map.local_to_map(tile_map.to_local(get_global_mouse_position())), hovered_resource())
+	var cell = tile_map.local_to_map(tile_map.to_local(get_global_mouse_position()))
+	var t = hint_text(cell, hovered_resource())
+	if current_ghost == null and GameManager.token_hand == 0 and fog_layer.get_cell_source_id(cell) == -1 and over_tavern(get_viewport().get_mouse_position()):
+		t = "İçeri gir"
 	if hint_label.text != t:
 		hint_label.text = t
 		hint_label.reset_size()
@@ -354,6 +351,8 @@ func hint_text(cell: Vector2i, res) -> String:
 	return s
 
 func _unhandled_input(event):
+	if inside:
+		return
 	if current_ghost != null:
 		if event.is_action_pressed("ui_cancel"):
 			cancel_building()
@@ -389,6 +388,9 @@ func _unhandled_input(event):
 				error("Önce elindekini yerleştir.")
 			else:
 				try_unlock(tc)
+			return
+		if over_tavern(event.position):      # kaynak aramasından önce: oduncu tavernaya yürümesin
+			interior_ui.enter()
 			return
 		var tiklanan_kaynak = null
 		var kaynaklar = get_tree().get_nodes_in_group("resources")
@@ -659,7 +661,7 @@ func info_text(id: String) -> String:
 		"lumbermill": return "Odun buraya gelir. Bitişik her ağaç, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"tavern":
 			var tav = $WorldMap/Tavern
-			var price = tav.beer_price + 3 * lv
+			var price = GameManager.beer_base_price()
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
 				return "Bira fiyatı %d altın, turda işlenen bira %d. Taverna en üst seviyede." % [price, tav.batch_size()]
 			return "Bira fiyatı %d yerine %d altın, turda işlenen bira %d yerine %d" % [price, price + 3, tav.batch_size(), tav.batch_size() + 1]
@@ -676,7 +678,9 @@ func setup_build_buttons():
 		build_buttons[id] = b
 	tavern_button = Button.new()
 	box.add_child(tavern_button)
-	tavern_button.pressed.connect(upgrade_tavern)
+	tavern_button.pressed.connect(func():
+		if interior_ui != null: interior_ui.enter(true)      # Döşe açık gelir
+		else: upgrade_tavern())
 	token_button = Button.new()
 	box.add_child(token_button)
 	token_button.pressed.connect(buy_token)
@@ -687,19 +691,74 @@ func setup_build_buttons():
 	setup_menu_info()
 	refresh_build_buttons()
 
+# İçeri girmeden sıradaki hücreyi açar (bot ve testler kullanır)
 func upgrade_tavern():
 	if GameManager.tavern_level >= GameManager.MAX_TAVERN_LEVEL:
 		error("Taverna en üst seviyede.")
 		return
 	var cost = GameManager.tavern_upgrade_cost()
 	if GameManager.can_afford(cost):
-		GameManager.spend(cost)
-		GameManager.tavern_level += 1
-		play_sfx("chime")
-		refresh_build_buttons()
-		save_now.call_deferred()
+		GameManager.interior.begin()
+		GameManager.interior.open_next()
+		GameManager.interior.commit()
 	else:
 		error(missing_text(cost))
+
+# ---------------- TAVERNANIN İÇİ ---------------- (studio/tasarim/v06_sozlesme.md; arayüz: interior_ui.gd, kural: interior.gd)
+var inside := false          # oyuncu içeride; interior_ui yazar
+var interior_ui: Node
+var holding := false         # içeride eşya elde, zaman duruyor
+var hold_before := false
+var hidden_outside := []
+
+func setup_interior():
+	GameManager.interior_changed.connect(func():
+		if not GameManager.interior.drafting: save_now.call_deferred())
+	GameManager.tavern_grew.connect(func(_level):
+		play_sfx("chime")
+		refresh_build_buttons())
+	if ResourceLoader.exists("res://Scripts/UI/interior_ui.gd"):
+		interior_ui = load("res://Scripts/UI/interior_ui.gd").new()
+		interior_ui.setup(self)
+		add_child(interior_ui)
+		refresh_build_buttons()
+
+func over_tavern(screen: Vector2) -> bool:
+	var view = get_node_or_null("View3D")
+	return interior_ui != null and view != null and view.has_method("over_tavern") and view.over_tavern(screen)
+
+# İçeride zamanı durduran tek yer: eşya eldeyken durur, bırakınca önceki hâline döner
+func hold_time(on: bool):
+	if on == holding:
+		return
+	holding = on
+	if on:
+		hold_before = get_tree().paused
+	get_tree().paused = on or hold_before
+
+# İçerideyken harita, kuşlar, bulutlar ve renk katmanı çizilmez; hepsi çalışmayı sürdürür
+func hide_outside(on: bool):
+	if on:
+		for r in get_tree().get_nodes_in_group("resources"):
+			r.fare_uzerimde_mi = false
+		for c in get_children():
+			if c != $CanvasLayer and c != interior_ui and c.get("visible") == true:
+				c.visible = false
+				hidden_outside.append(c)
+	else:
+		for c in hidden_outside:
+			if is_instance_valid(c): c.visible = true
+		hidden_outside = []
+
+# Boş metin: girilebilir
+func why_enter() -> String:
+	if current_ghost != null or GameManager.token_hand != 0:
+		return "Önce elindekini yerleştir."
+	if guests.quest_ui.is_open():
+		return "Önce görev kartını kapat."
+	if new_game_panel.visible or get_tree().paused:
+		return "Önce açık pencereyi kapat."
+	return ""
 
 const KIT_UI = "res://Assets/Art/UI/kit/"
 
@@ -747,7 +806,7 @@ func refresh_build_buttons():
 		return
 	refresh_token_button()
 	var maxed = GameManager.tavern_level >= GameManager.MAX_TAVERN_LEVEL
-	var title = "Taverna sv. %d" % GameManager.tavern_level
+	var title = "Döşe ve büyüt" if interior_ui != null else "Taverna sv. %d" % GameManager.tavern_level
 	if tavern_button.text != title:
 		tavern_button.text = title
 	var portrait = tavern_portrait()
@@ -755,6 +814,8 @@ func refresh_build_buttons():
 		tavern_button.set_meta("portrait", portrait)
 		tavern_button.get_meta("pic").texture = UIStyle.art(KIT_UI + "icon_%s.png" % portrait, CARD_PIC)
 	refresh_card(tavern_button, GameManager.tavern_upgrade_cost(), limit_text(GameManager.MAX_TAVERN_LEVEL) if maxed else "")
+	if interior_ui != null:
+		UIStyle.set_kind(tavern_button, "card", false)      # para yetmese de içeri girilir
 	for id in build_buttons:
 		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
 	var fee = GameManager.worker_cost()
@@ -847,8 +908,9 @@ func _on_resource_changed(type, amount):
 		elif type != "beer":
 			play_sfx("collect")
 	last_amounts[type] = amount
-	refresh_build_buttons()
-	update_goal_ui()
+	if not ui_stale:
+		ui_stale = true
+		refresh_after_resources.call_deferred()
 	if type == "gold":
 		if gold_label: gold_label.text = str(amount)
 	elif type == "wood":
@@ -859,6 +921,14 @@ func _on_resource_changed(type, amount):
 		if stone_label: stone_label.text = str(amount)
 	elif type == "beer":
 		if beer_label: beer_label.text = str(amount)
+
+# Taverna ve zar turunda kaynak bir karede onlarca kez değişir; kart, hedef ve kiriş kare başına bir kez yenilenir
+var ui_stale = false
+
+func refresh_after_resources():
+	ui_stale = false
+	refresh_build_buttons()
+	update_goal_ui()
 	fit_beam()
 
 func update_ui_all():

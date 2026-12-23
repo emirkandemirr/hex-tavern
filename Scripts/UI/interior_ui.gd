@@ -1,0 +1,727 @@
+extends Node
+# Tavernanın içi: giriş ve çıkış, içerideki düzen, el (tut, koy, döndür), Döşe rafı, hücre fiyatı, masa fişleri.
+# Kural interior.gd'de, çizim interior_view.gd'de. Sözleşme: studio/tasarim/v06_sozlesme.md
+
+const UIStyle = preload("res://Scripts/UI/ui_style.gd")
+const View = preload("res://Scripts/View3D/interior_view.gd")
+const Shell = preload("res://Scripts/View3D/interior_shell.gd")
+const Rules = preload("res://Scripts/Managers/interior.gd")
+const CLOSE := 0.28            # kapıya yaklaşma ve kararma (sn)
+const OPEN := 0.34             # açılma
+const EDGE := 24.0
+const GAP := 10.0
+const BTN := Vector2(220, 76)
+const NONE := View.NONE
+const OK_RING := Color("8ec355")      # haritadaki yerleştirme halkasıyla aynı
+const BAD_RING := Color("bc5b43")
+const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa_fici": "Fıçı masa"}
+const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister"}
+
+var main: Node
+var rules: Rules
+var view: View                 # ilk girişte veya açılışta kurulur
+var busy := false              # perde kapanıyor ya da açılıyor
+var hold := {}                 # eldeki: {id, no, turn}; boş = el boş
+var hover := NONE              # fare altındaki hücre
+var picked := NONE             # fiyatı gösterilen arsa
+var shelf_open := false
+var layer: CanvasLayer
+var box: Control               # içerideki bütün arayüz
+var veil: ColorRect
+var veil_mat: ShaderMaterial
+var out_btn: Button
+var seal: Control              # dışarıda görev teklifi bekliyor
+var fit_btn: Button            # Döşe / Bitti
+var side_btn: Button           # Geri al / Depoya kaldır
+var shelf: PanelContainer
+var cards := {}                # eşya -> {btn, cost, stored}
+var sign_box: PanelContainer   # eldekinin üstünde: masa türü ya da neden konamaz
+var sign_text: Label
+var help: PanelContainer       # el tuşları, çıkış düğmesinin üstünde
+var price: PanelContainer      # arsanın fiyatı
+var price_cost: UIStyle.Cost
+var price_note: Label
+var price_btn: Button
+var slips: Control             # masaların üstündeki sipariş fişleri
+var ring: MeshInstance3D       # fare altındaki hücre
+var spots: MultiMeshInstance3D # eldekinin konabileceği hücreler
+var week: Control              # hafta cetveli ve sahibi (week_ui.gd)
+var feast: Control             # şölen fişi
+var hidden: Array = []         # içerideyken gizlenen dış arayüz
+var stale := false             # kasa değişti: fiyatlar karede bir kez yenilenir
+var took := 0.0                # son geçişin süresi (sn)
+var worst := 0.0               # son geçişteki en uzun kare (sn)
+var last_tick := 0
+
+
+func setup(p_main: Node):
+	main = p_main
+
+
+func _ready():
+	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = 300      # dış arayüz kendi yerini yazdıktan sonra
+	rules = GameManager.interior
+	layer = main.get_node("CanvasLayer")
+	_build()
+	GameManager.interior_changed.connect(_on_changed)
+	GameManager.orders_changed.connect(_fill_slips)
+	GameManager.tavern_grew.connect(func(n): UIStyle.notify(box, "Taverna büyüdü: seviye %d" % n, "iyi"))
+	GameManager.resource_changed.connect(func(_t, _a): stale = true)
+	if DisplayServer.get_name() != "headless":
+		_warm()
+
+
+# ---------- açılış ----------
+# İki dünya perde ardında birer kez çizilir: ilk girişte ve ilk masa alışında takılma olmaz. Bu sırada zaman durur.
+func _warm():
+	busy = true
+	_curtain(0.0)
+	main.hold_time(true)
+	_ensure_view()
+	var extra: Array[Node3D] = []
+	for id in Rules.TABLES:
+		var m := view.model("ic_" + id)
+		view.add_child(m)
+		extra.append(m)
+	for on in [true, false]:
+		_swap(on)
+		for i in 3:
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+	for m in extra:
+		m.queue_free()
+	main.hold_time(false)
+	await _open_curtain()
+	busy = false
+
+
+func _ensure_view():
+	if view != null:
+		return
+	view = View.new()
+	view.setup(rules)
+	view.visible = false
+	add_child(view)
+	ring = MeshInstance3D.new()
+	ring.mesh = main.get_node("View3D").hex_ring(0.86, 0.97)
+	ring.material_override = _flat(UIStyle.CREAM)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.visible = false
+	view.add_child(ring)
+	spots = MultiMeshInstance3D.new()
+	spots.multimesh = MultiMesh.new()
+	spots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	spots.multimesh.mesh = main.get_node("View3D").hex_ring(0.86, 0.92)
+	spots.material_override = _flat(UIStyle.CREAM)
+	spots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.add_child(spots)
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	return m
+
+
+# ---------- kurulum ----------
+func _build():
+	box = Control.new()
+	box.name = "Interior"
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.visible = false
+	layer.add_child(box)
+	layer.move_child(box, main.goal_panel.get_index())      # hafta sonu ekranları ve kartlar üstte kalır
+	slips = Control.new()
+	slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(slips)
+	_build_shelf()
+	out_btn = _button(box, "Dışarı çık", "btn", leave)
+	seal = UIStyle.ornament("seal", 52)
+	out_btn.add_child(seal)
+	seal.position = Vector2(BTN.x - 34, -22)
+	seal.tooltip_text = "Dışarıda görev teklifi var"
+	seal.mouse_filter = Control.MOUSE_FILTER_PASS
+	fit_btn = _button(box, "Döşe", "btn_main", func():
+		if shelf_open: finish()
+		else: furnish())
+	side_btn = _button(box, "Geri al", "btn", _on_side)
+	_build_price()
+	sign_box = _paper()
+	sign_text = UIStyle.text("", 22, true, true)
+	sign_box.add_child(sign_text)
+	help = _paper()
+	help.add_child(UIStyle.text("R veya tekerlek döndürür\nSağ tık vazgeçer", 18, true))
+	var top := CanvasLayer.new()
+	top.layer = 90
+	add_child(top)
+	veil = ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.visible = false
+	veil_mat = ShaderMaterial.new()
+	veil_mat.shader = preload("res://Assets/Shaders/curtain.gdshader")
+	veil.material = veil_mat
+	top.add_child(veil)      # görünürken tıkları da tutar
+
+
+func _build_shelf():
+	shelf = PanelContainer.new()
+	UIStyle.panel(shelf, "shelf")
+	shelf.visible = false
+	box.add_child(shelf)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", roundi(GAP))
+	shelf.add_child(row)
+	for id in Rules.TABLES:
+		var b := _button(row, "", "card", _on_card.bind(id))
+		var name_ := UIStyle.text(NAMES[id], 19, true, true)
+		UIStyle.inside(b, Picture.new("ic_" + id, 92.0), Rect2(12, 4, 92, 92))
+		UIStyle.inside(b, name_, Rect2(110, 14, 150, 30))
+		var cost := UIStyle.Cost.new([["gold", "wood"]], 26, 18)
+		UIStyle.inside(b, cost, Rect2(110, 50, 150, 32))
+		var stored := UIStyle.text("", 18, true)
+		UIStyle.inside(b, stored, Rect2(110, 50, 150, 32))
+		cards[id] = {"btn": b, "cost": cost, "stored": stored}
+
+
+func _build_price():
+	price = _paper()
+	price.mouse_filter = Control.MOUSE_FILTER_STOP
+	var v := _column(price, 4)
+	v.add_child(UIStyle.text("Salonu büyüt", 20, true, true))
+	price_cost = UIStyle.Cost.new([["gold"], ["wood", "stone"]], 28, 20)
+	v.add_child(price_cost)
+	price_note = UIStyle.text("", 18, true)
+	v.add_child(price_note)
+	price_btn = _button(v, "Aç", "btn", _on_open_cell)
+	price_btn.custom_minimum_size = Vector2(150, 56)
+
+
+func _column(p: Control, gap: int) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", gap)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	return v
+
+
+func _paper() -> PanelContainer:
+	var p := PanelContainer.new()
+	UIStyle.panel(p, "slip")
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.visible = false
+	box.add_child(p)
+	return p
+
+
+func _button(parent: Node, t: String, kind: String, on: Callable) -> Button:
+	var b := Button.new()
+	UIStyle.button(b, 24, kind)
+	b.text = t
+	b.pressed.connect(func():
+		if not busy and not _locked(): on.call())
+	parent.add_child(b)
+	return b
+
+
+# Oyun başka nedenle duruyor (hafta özeti, yeni oyun paneli): içerisi girdi almaz
+func _locked() -> bool:
+	return main.new_game_panel.visible or (get_tree().paused and hold.is_empty())
+
+
+# ---------- geçiş ----------
+func _curtain(open: float):
+	var s := get_viewport().get_visible_rect().size
+	veil.visible = open < 1.0
+	veil_mat.set_shader_parameter("screen", s)
+	veil_mat.set_shader_parameter("center", s / 2.0)
+	veil_mat.set_shader_parameter("open", open)
+	veil_mat.set_shader_parameter("reach", s.length() * 1.1)
+
+
+func _open_curtain():
+	var tw := create_tween()
+	tw.tween_method(func(v: float): _curtain(v * v), 0.0, 1.0, OPEN)
+	await tw.finished
+
+
+# with_shelf: Taverna kartından gelindi, Döşe açık karşılar
+func enter(with_shelf := false):
+	if busy or main.inside:
+		return
+	var why: String = main.why_enter()
+	if why != "":
+		main.error(why)
+		return
+	if main.is_menu_open:
+		main.toggle_build_menu()
+	_ensure_view()
+	main.inside = true
+	await _pass(true)
+	if with_shelf and not _locked():
+		furnish()
+
+
+func leave():
+	if busy or not main.inside:
+		return
+	finish()
+	await _pass(false)
+
+
+# Kapıya yaklaş ve karar, dünyayı değiştir, aç. Çıkışta tersi: karar, kapının önünde aç, uzaklaş.
+func _pass(to_inside: bool):
+	busy = true
+	worst = 0.0
+	last_tick = Time.get_ticks_usec()
+	var start := last_tick
+	var out: Node3D = main.get_node("View3D")
+	UIStyle.sfx(self, "collect", -16.0)
+	var tw := create_tween()
+	tw.tween_method(func(v: float):
+		if to_inside:
+			out.approach = v * v
+		_curtain(pow(1.0 - v, 2.0)), 0.0, 1.0, CLOSE)
+	await tw.finished
+	_swap(to_inside)
+	main.inside = to_inside
+	if to_inside:
+		out.approach = 0.0
+		view.zoom = 1.0
+		_enter_layout()
+	else:
+		_leave_layout()
+		out.approach = 1.0
+		var back := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		back.tween_property(out, "approach", 0.0, OPEN)
+	await _open_curtain()
+	took = (Time.get_ticks_usec() - start) / 1e6
+	busy = false
+
+
+func _swap(to_inside: bool):
+	main.hide_outside(to_inside)
+	view.visible = to_inside
+	view.snap_cam = true
+	(view.cam if to_inside else main.get_node("View3D").cam).make_current()
+
+
+# ---------- düzen ----------
+# Solda bütün fişler tek sütun, üstte kiriş ve hafta cetveli, altta çıkış ve Döşe; kalan boşluk tavernanın
+func _outside_parts() -> Array:
+	var i: int = main.goal_panel.get_index()
+	return [main.goal_panel, layer.get_child(i + 1), layer.get_child(i + 2), main.build_button, main.farmer_button, main.miner_button,
+			main.btn_toggle_menu, main.build_menu, main.menu_shelf, main.hint_label]
+
+
+func _enter_layout():
+	box.visible = true
+	feast = layer.get_node("Feast")
+	for c in layer.get_children():
+		if "week_bar" in c:
+			week = c
+	_fill_slips()
+	_refresh()
+	_place()
+
+
+func _leave_layout():
+	box.visible = false
+	for c in hidden:
+		if c != main.hint_label:
+			c.visible = true
+	hidden.clear()
+	main.place_orders_panel()
+	feast.position = Vector2(1900 - feast.size.x, 92)
+	week.hud.tooltip_text = ""
+	week.refresh_hud()
+	var tips: Control = layer.get_node_or_null("Tips")
+	if tips != null:
+		tips.offset_bottom = 0.0
+
+
+func _place():
+	for c in _outside_parts():
+		if c != null and c.visible:
+			c.visible = false
+			if not c in hidden:
+				hidden.append(c)
+	var s := get_viewport().get_visible_rect().size
+	var orders: Control = main.orders_panel
+	orders.position = Vector2(EDGE, 16)
+	feast.position = Vector2(EDGE, 16 + orders.size.y + GAP)
+	var hud: Control = week.hud      # haftanın avantajı üstüne gelince okunur
+	var perk: Label = week.perk_name
+	perk.visible = false
+	week.perk_label.visible = false
+	hud.reset_size()
+	hud.tooltip_text = "%s: %s" % [perk.text, week.perk_label.text] if perk.text != "" else ""
+	var low := s.y - EDGE - BTN.y
+	out_btn.size = BTN
+	out_btn.position = Vector2(EDGE, low)
+	fit_btn.size = BTN
+	fit_btn.position = Vector2(s.x - EDGE - BTN.x, low)
+	side_btn.size = Vector2(BTN.x if not hold.is_empty() else 150.0, BTN.y)
+	side_btn.position = Vector2(fit_btn.position.x - GAP - side_btn.size.x, low)
+	help.reset_size()
+	help.position = Vector2(EDGE, low - help.size.y - 14)
+	var column := (feast if feast.visible else orders).get_global_rect().end.y
+	help.visible = not hold.is_empty() and column < help.position.y
+	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
+	for id in cards:
+		cards[id]["btn"].custom_minimum_size = card
+	shelf.reset_size()
+	# ortada dursun, sağdaki düğmelere değmesin
+	var right := fit_btn.position.x - GAP * 2 - BTN.x
+	shelf.position = Vector2(minf((s.x - shelf.size.x) / 2.0, right - GAP - shelf.size.x), s.y - EDGE - shelf.size.y).round()
+	var foot := EDGE + (shelf.size.y if shelf_open else BTN.y) + 12
+	view.margin = Vector4(EDGE + maxf(orders.size.x, feast.size.x if feast.visible else 0.0) + EDGE, hud.position.y + hud.size.y + 12, EDGE, foot)
+	var tips: Control = layer.get_node_or_null("Tips")
+	if tips != null:
+		tips.offset_bottom = -foot + 12
+
+
+func _process(dt: float):
+	var now := Time.get_ticks_usec()
+	if busy:      # dt vsync ile yumuşatılıyor, takılmayı gizler
+		worst = maxf(worst, (now - last_tick) / 1e6)
+	last_tick = now
+	if view == null or not view.visible or not box.visible:
+		return
+	if stale:
+		stale = false
+		_refresh()
+	_place()
+	view.set_night(clampf((GameManager.week_progress() - 0.5) / 0.3, 0.0, 1.0))
+	seal.visible = main.guests.quest_ui.guests.any(func(g): return is_instance_valid(g))
+	if view.held != null:
+		var n: Node3D = view.held.node
+		var to := Shell.at(view.held.cell)
+		var k := 1.0 - exp(-20.0 * dt)
+		n.position = Vector3(lerpf(n.position.x, to.x, k), n.position.y, lerpf(n.position.z, to.z, k))
+		_put_above(sign_box, view.above(view.held))
+	if price.visible:
+		_put_above(price, Shell.at(picked) + Vector3(0, 0.15, 0))
+	for p in slips.get_children():
+		var g: View.Group = view.group_of(p.get_meta("table"))
+		p.visible = g != null and hold.is_empty()      # eldeyken hücreler açık görünsün
+		if p.visible:
+			_put_above(p, view.above(g))
+
+
+# Kâğıdı dünyadaki noktanın üstüne ortalar, ekrandan ve üst kirişten taşırmaz
+func _put_above(p: Control, at: Vector3):
+	var s := get_viewport().get_visible_rect().size
+	var pos := view.cam.unproject_position(at) - Vector2(p.size.x / 2.0, p.size.y)
+	p.position = pos.clamp(Vector2(view.margin.x, view.margin.y), Vector2(s.x - EDGE - p.size.x, s.y - view.margin.w - p.size.y)).round()
+
+
+# ---------- sipariş fişleri ----------
+func _fill_slips():
+	if not box.visible:
+		return
+	for c in slips.get_children():
+		slips.remove_child(c)
+		c.queue_free()
+	for o in GameManager.orders:
+		if rules.item(o.get("table", -1)).is_empty():
+			continue
+		var p := PanelContainer.new()
+		UIStyle.panel(p, "slip")
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.set_meta("table", o["table"])
+		p.set_meta("order", o)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 4)
+		row.add_child(UIStyle.icon(o["item"], 30))
+		row.add_child(UIStyle.text(str(o["qty"]), 20, true, true))
+		p.add_child(row)
+		slips.add_child(p)
+
+
+# ---------- döşeme ----------
+func furnish():
+	if shelf_open or not main.inside:
+		return
+	rules.begin()
+	shelf_open = true
+	_refresh()
+
+
+# Bitti: taslak işler. Dışarı çıkmak da bunu çağırır.
+func finish():
+	put_back()
+	_pick(NONE)
+	if not shelf_open:
+		return
+	shelf_open = false
+	if rules.commit():
+		UIStyle.notify(box, "Siparişler artık masalardan geliyor", "iyi")
+	_refresh()
+
+
+func _on_side():
+	if not hold.is_empty() and hold["no"] >= 0:
+		var no: int = hold["no"]
+		_let_go()
+		rules.put_away(no)
+	elif hold.is_empty():
+		undo()
+
+
+func undo():
+	if not shelf_open or not hold.is_empty() or busy or _locked():
+		return
+	_pick(NONE)
+	if rules.undo():
+		UIStyle.sfx(self, "collect", -10.0)
+
+
+func _on_changed():
+	if view != null:
+		view.sync(view.visible)
+	_fill_slips()
+	_refresh()
+
+
+func _refresh():
+	if box == null or not box.visible:
+		return
+	shelf.visible = shelf_open
+	fit_btn.text = "Bitti" if shelf_open else "Döşe"
+	var moving: bool = not hold.is_empty() and hold["no"] >= 0
+	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
+	side_btn.text = "Depoya kaldır" if moving else "Geri al"
+	for id in cards:
+		var c: Dictionary = cards[id]
+		var n: int = rules.store.get(id, 0)
+		c["cost"].visible = n == 0
+		c["stored"].visible = n > 0
+		c["stored"].text = "Depoda %d tane" % n
+		c["cost"].show_cost(rules.item_cost(id), GameManager.resources)
+		UIStyle.set_kind(c["btn"], "card", n == 0 and not GameManager.can_afford(rules.item_cost(id)))
+	if picked != NONE:
+		var why := rules.why_open(picked)
+		price_cost.show_cost(rules.next_cost(), GameManager.resources)
+		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1)
+		UIStyle.set_kind(price_btn, "btn", why != "")
+		price.reset_size()
+
+
+# ---------- hücre ----------
+func _pick(c: Vector2i):
+	picked = c
+	price.visible = c != NONE
+	_refresh()
+
+
+func _on_open_cell():
+	var why := rules.why_open(picked)
+	if why != "":
+		main.error(why)
+		return
+	furnish()
+	var c := picked
+	_pick(NONE)
+	if rules.open_cell(c):
+		UIStyle.sfx(self, "build")
+		UIStyle.notify(box, "Bitti deyince taverna büyür")
+
+
+# ---------- el ----------
+func _on_card(id: String):
+	var same: bool = hold.get("id", "") == id and hold["no"] < 0
+	put_back()
+	if same:
+		return
+	if rules.store.get(id, 0) == 0 and not GameManager.can_afford(rules.item_cost(id)):
+		main.error(GameManager.missing_text(rules.item_cost(id)))
+		return
+	var at := NONE
+	for c in Rules.START + rules.cells:
+		if at == NONE and rules.why_place(id, c) == "":
+			at = c
+	if at == NONE:
+		main.error("Salonda boş yer yok. Masa kaldır veya salonu büyüt.")
+		return
+	_take(id, -1, 0, at)
+
+
+func _take(id: String, no: int, turn: int, at: Vector2i):
+	_pick(NONE)
+	furnish()
+	hold = {"id": id, "no": no, "turn": turn}
+	hover = at
+	main.hold_time(true)      # zaman yalnız eşya eldeyken durur
+	view.take(id, no, view.fit_turn(id, at, turn), at)
+	UIStyle.sfx(self, "collect", -10.0)
+	var ok := []
+	for c in Rules.START + rules.cells:
+		if rules.why_place(id, c, no) == "":
+			ok.append(c)
+	spots.multimesh.instance_count = ok.size()
+	for i in ok.size():
+		spots.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Shell.at(ok[i]) + Vector3(0, 0.03, 0)))
+	_show_hold()
+
+
+# Eldekinin altındaki hücre: halka, dönüş ve yazı
+func _show_hold():
+	var why := rules.why_place(hold["id"], hover, hold["no"])
+	view.hover_held(hover, view.fit_turn(hold["id"], hover, hold["turn"]))
+	_ring_at(hover, OK_RING if why == "" else BAD_RING)
+	sign_text.text = KINDS[rules.table_kind(hover)] if why == "" else why
+	sign_text.add_theme_color_override("font_color", UIStyle.INK if why == "" else UIStyle.RED)
+	sign_box.visible = true
+	sign_box.reset_size()
+	_refresh()
+
+
+func turn(step: int):
+	hold["turn"] = view.fit_turn(hold["id"], hover, posmod(hold["turn"] + step, 6), step)
+	_show_hold()
+
+
+func drop():
+	var h := hold
+	if rules.why_place(h["id"], hover, h["no"]) != "":
+		UIStyle.sfx(self, "error")
+		return
+	var t := view.fit_turn(h["id"], hover, h["turn"])
+	_let_go()
+	if h["no"] < 0:
+		rules.place(h["id"], hover, t)
+	else:
+		rules.move(h["no"], hover, t)
+	UIStyle.sfx(self, "build")
+
+
+func put_back():
+	if hold.is_empty():
+		return
+	_let_go()
+	view.sync(true)
+	_refresh()
+
+
+func _let_go():
+	hold = {}
+	view.release()
+	main.hold_time(false)
+	spots.multimesh.instance_count = 0
+	ring.visible = false
+	sign_box.visible = false
+	help.visible = false
+
+
+func _ring_at(c: Vector2i, color: Color):
+	ring.visible = true
+	ring.position = Shell.at(c) + Vector3(0, -0.24 if c in view.plots() else 0.035, 0)
+	ring.material_override.albedo_color = color
+
+
+# ---------- girdi ----------
+func _unhandled_input(e: InputEvent):
+	if not main.inside:
+		return
+	if e is InputEventMouse or e is InputEventKey:
+		get_viewport().set_input_as_handled()      # harita hiçbirini görmesin
+	if busy or _locked():
+		return
+	if e is InputEventMouse:
+		_point(view.cell_under(e.position))
+		if e is InputEventMouseButton and e.pressed:
+			match e.button_index:
+				MOUSE_BUTTON_LEFT: _click()
+				MOUSE_BUTTON_RIGHT:
+					put_back()
+					_pick(NONE)
+				MOUSE_BUTTON_WHEEL_UP: _wheel(1, e.position)
+				MOUSE_BUTTON_WHEEL_DOWN: _wheel(-1, e.position)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_R and not hold.is_empty():
+			turn(1)
+		elif e.keycode == KEY_Z and e.ctrl_pressed:
+			undo()
+		elif e.keycode == KEY_ESCAPE:      # sırayla: eldeki, fiyat, raf, çıkış
+			if not hold.is_empty(): put_back()
+			elif picked != NONE: _pick(NONE)
+			elif shelf_open: finish()
+			else: leave()
+
+
+func _wheel(d: int, at: Vector2):
+	if hold.is_empty():
+		view.zoom_at(at, 1.15 if d > 0 else 1.0 / 1.15)
+	else:
+		turn(d)
+
+
+func _point(c: Vector2i):
+	if not hold.is_empty():
+		if c != hover and rules.is_open(c):
+			hover = c
+			_show_hold()
+		return
+	hover = c
+	ring.visible = false
+	if c in view.plots() or c == Rules.entrance(rules.cells) or view.group_at(c) != null:
+		_ring_at(c, UIStyle.CREAM)
+
+
+func _click():
+	if not hold.is_empty():
+		drop()
+	elif view.group_at(hover) != null:
+		var g := view.group_at(hover)
+		_take(g.id, g.no, g.turn, hover)
+	elif hover in view.plots():
+		_pick(NONE if picked == hover else hover)
+	elif hover == Rules.entrance(rules.cells) and picked == NONE:
+		leave()
+	else:
+		_pick(NONE)
+
+
+# Eşyanın kendi modelinden resim; bir kez çizilir
+class Picture extends TextureRect:
+	func _init(model: String, px: float):
+		custom_minimum_size = Vector2(px, px)
+		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if DisplayServer.get_name() == "headless":
+			return
+		var port := SubViewport.new()
+		port.size = Vector2i.ONE * roundi(px * 2.0)
+		port.own_world_3d = true
+		port.transparent_bg = true
+		port.msaa_3d = Viewport.MSAA_4X
+		port.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(port)
+		var body: Node3D = load("res://Assets/Models/%s.glb" % model).instantiate()
+		body.rotation.y = 0.4
+		port.add_child(body)
+		var sun := DirectionalLight3D.new()
+		sun.rotation = Vector3(-0.9, 0.6, 0.0)
+		sun.light_energy = 0.8
+		port.add_child(sun)
+		var cam := Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 1.4
+		cam.rotation.x = -0.6
+		cam.position = Vector3(0, 0.17, 0) + Basis(Vector3.RIGHT, -0.6).z * 4.0
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0, 0, 0, 0)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.8, 0.78, 0.86)
+		env.ambient_light_energy = 0.75
+		cam.environment = env
+		port.add_child(cam)
+		texture = port.get_texture()

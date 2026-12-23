@@ -8,7 +8,7 @@ clean() { "$@"; local r=$?; return $r; }
 # Yalıtılmış kullanıcı klasöründe editör ayarı bulunmadığı için yolu burada yazıyoruz.
 editor_settings() {
   [ -x "$BLENDER" ] || { echo "ERROR: Blender bulunamadı ($BLENDER); BLENDER değişkeniyle yolunu ver"; return 1; }
-  local d="$LOGS/ud_import/Godot" v; v=$("$GODOT" --version | cut -d. -f1,2); mkdir -p "$d"
+  local d="$LOGS/ud_import/$CFG" v; v=$("$GODOT" --version | cut -d. -f1,2); mkdir -p "$d"
   printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nfilesystem/import/blender/blender_path = "%s"\n' "$(cygpath -m "$BLENDER")" >"$d/editor_settings-$v.tres"
 }
 imp1() {
@@ -30,7 +30,7 @@ imp() {
   imp1
   # yeni modellerde otomatik LOD kapalı olmalı (low-poly yüzeyleri bozuyor); düzelt ve yeniden içe aktar
   local L; L=$(grep -lE "generate_lods=true" Assets/Models/*.glb.import 2>/dev/null)
-  [ -z "$L" ] || { sed -i 's/generate_lods=true/generate_lods=false/;s/force_disable_compression=false/force_disable_compression=true/' $L; imp1; }
+  [ -z "$L" ] || { perl -pi -e 's/generate_lods=true/generate_lods=false/;s/force_disable_compression=false/force_disable_compression=true/' $L; imp1; }
   node tools/ci/check_import.mjs
 }
 scripts() { gd scripts --headless -s res://tools/ci/check_scripts.gd; }

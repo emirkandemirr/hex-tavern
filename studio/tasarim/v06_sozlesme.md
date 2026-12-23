@@ -20,7 +20,7 @@ Kullanıcı 0.6.0'ı oynamadan 0.6.1'e geçilmez. `taverna_ici.md` bölüm 8'e g
 | Sipariş | Ürün | Süre | Birim ödül (avantaj çarpanından önce) |
 |---|---|---|---|
 | Sıcak | bira | 100 sn | **`max(27, 2 × (10 + 3 × tavern_level))`** |
-| Kuytu | odun, taş, buğday (eşit) | 150 sn | bugünkü: `ORDER_UNIT × 1,5` |
+| Kuytu | odun, taş, buğday (eşit) | 150 sn | bugünkünün %75'i: `ORDER_UNIT × 1,5 × 0,75` (`QUIET_PAY`; odun ve buğday 7,875, taş 10,125; karar, lider, 23 Aralık) |
 | Masasız | bugünkü karışım | 100 sn | bugünkü (bira 27) |
 
 - Sıcak masa ödülü kesin kuraldır (kullanıcı onayı, `KARARLAR.md` 23 Aralık). sv.0 ve sv.1'de 27 kalır; sv.2'de 32, sv.6'da 56. "Kalabalık gece" satış fiyatına katılmaz, "Sabırlı müşteriler" ödülü ×1,25 yapar. Sipariş doğarken yazılır, sonra değişmez.
@@ -133,7 +133,7 @@ Sınır aşılırsa sırayla: içerideyken `world_view` eşitlemesi seyrekleşti
 | Bot | Geçme sınırı |
 |---|---|
 | Döşemeyen (hücre açar, masaya dokunmaz) | Aynı tohumda 0.5.x ile **aynı sonuç** |
-| Hepsi sıcak / hepsi kuytu | Son 6 haftanın geliri döşemeyenden **en çok %11 fazla** |
+| Hepsi sıcak / hepsi kuytu | 24 haftalık koşuda 19-24. haftanın geliri döşemeyenden **en çok %11 fazla** |
 | Hepsi sıcak, hepsi kuytu, karışık arasında | Haftalık gelir farkı en çok %15 |
 | Üçü de | Hedefler ve 15 yıldız döşemeyenden erken bitmez |
 

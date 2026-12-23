@@ -18,7 +18,13 @@ func reveal(top_y: float):
 		reveal_tween = create_tween()
 		reveal_tween.tween_property(self, "position:y", maxf(y, MIN_POS.y), 0.5).set_trans(Tween.TRANS_SINE)
 
+# Tavernanın içindeyken harita bıraktığı yerde kalır
+func _away() -> bool:
+	return get_parent().get("inside") == true
+
 func _process(delta):
+	if _away():
+		return
 	# 1. HAREKET (WASD veya Ok Tuşları)
 	var input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	position = (position + input_dir * move_speed * delta).clamp(MIN_POS, MAX_POS)
@@ -31,6 +37,8 @@ func _process(delta):
 
 # Input Event ile daha garanti Zoom (Tekerlek için)
 func _unhandled_input(event):
+	if _away():
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			zoom_yap(zoom_speed)

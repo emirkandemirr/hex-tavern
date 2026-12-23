@@ -48,7 +48,7 @@ Sıra 0.5 > 0.6 > 0.7 > 0.8; kaynaklar değirmen/kereste/demirciye; taverna içi
    - tasarim-ekonomi: bugünkü sabit +1 yerine mi, üstüne mi; tavan kaç komşu; üç bot profiliyle ölç. Tükenen kaynak komşu sayılsın mı, karar ver.
    - kod-gorunum: yapı yerleştirirken hayalet üstünde kazanılacak bonus ikon + sayı görünsün, bonus veren hücreler belli olsun. Bonus yerleştirmeden önce okunmuyorsa mekanik işe yaramaz.
    - seviye-harita: başta verilen üç yapı bonusu öğretecek yerde dursun, ama en iyi yerler oyuncuya kalsın. Eski kayıtta yapılar yerinde kalır, bonusu yeniden hesaplanır.
-7. Misafir görevleri A dilimi (ONAYLI): 0.5.0 çıktıktan sonra 0.5.1. Aynı dosyalara (main.gd, GameManager.gd) dokunduğu için 0.5.0 kaydedilmeden başlatma.
-8. 0.6.0 taverna içi (ONAYLI): önce yalnız gir-çık teknik denemesi (ışık ve fps ölçülür), sonra ilk dilim. Kullanıcı oynamadan ikinci dilime geçilmez. 0.5.1'den sonra oyuna bağlanır.
+7. Misafir görevleri A dilimi (ONAYLI): 0.5.0 çıktıktan sonra 0.5.1. Aynı dosyalara (main.gd, GameManager.gd) dokunduğu için 0.5.0 kaydedilmeden başlatma. **YAPILDI: v0.5.1, 23 Aralık.**
+8. 0.6.0 taverna içi (ONAYLI): önce yalnız gir-çık teknik denemesi (ışık ve fps ölçülür), sonra ilk dilim. Kullanıcı oynamadan ikinci dilime geçilmez. 0.5.1'den sonra oyuna bağlanır. **SÜRÜYOR: kod-sistem kural, kod-gorunum görünüm (`tasarim/v06_sozlesme.md`).**
 9. 0.7 şehir (ONAYLI): ilk iş performans ölçümü (75 işçi + şehir yoğunluğu, en az 90 fps), makine boşken. Modeller önden üretiliyor. Kod 0.6'dan sonra.
 10. 0.8 ordu (ONAYLI): dilim 0 = tek başına açılan deneme meydanı, kullanıcı oynar. Beğenilmezse durulur. Geri kalanı 0.7 sonrası.

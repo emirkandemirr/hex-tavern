@@ -11,6 +11,8 @@ signal week_ended
 signal feast_changed
 signal legend_reached
 signal quest_changed          # teklif, görev veya hatır değişti
+signal interior_changed       # taverna içinin hücresi, eşyası veya deposu değişti
+signal tavern_grew(level)     # yalnız taslak bitince
 signal quest_told(result)     # yeni hafta başladı; geçen haftanın görev sonucu ({} = görev yoktu)
 
 # -- Kasa (Dictionary) --
@@ -38,12 +40,19 @@ func harvest_time(kind: String) -> float:
 # Demirci sayisi kadar isciler seferde fazla tasir (en fazla 3)
 var tool_level: int = 0
 
-# Taverna yukseltme: her seviye bira fiyatini +5 artirir (en fazla 3)
+# Taverna seviyesi = açık salon hücresi (interior.gd): her biri bira fiyatını 3, turda işlenen birayı 1 artırır
 var tavern_level: int = 0
 const MAX_TAVERN_LEVEL = 6
+const Interior = preload("res://Scripts/Managers/interior.gd")
+var interior := Interior.new(self)
+
+func beer_base_price() -> int:      # avantajdan önce
+	return 10 + 3 * tavern_level
 
 func tavern_upgrade_cost() -> Dictionary:
-	var n = tavern_level + 1
+	return tavern_cost(tavern_level + 1)
+
+func tavern_cost(n: int) -> Dictionary:
 	return {"gold": 120 * n, "wood": 48 * n, "stone": 12 * n}
 
 # Kurulu yapı sayıları (main.gd yazar). Teslim bonusu yapının yerinden gelir: main.gd building_bonus.
@@ -462,6 +471,12 @@ func load_quests(data: Dictionary):
 const ORDER_UNIT = {"beer": 18, "wheat": 7, "wood": 7, "stone": 9}
 const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş"}
 const ORDER_TIME = 100.0
+const ORDER_PAY = 1.5
+# Masa kuralı (interior.arranged): sıcak masa bira ister ve satış fiyatının katını öder, kuytu masa mal ister ve daha uzun bekler
+const HOT_PAY = 2.0
+const QUIET_PAY = 0.75                # bugünkü ödülün katı: uzun süre, bol mal ve boş kalmayan bira zaten kazandırır
+const QUIET_TIME = 150.0
+const QUIET_ITEMS = ["wheat", "wood", "stone"]
 const ORDER_GAP = [14.0, 24.0]        # yeni siparişten sonra bekleme (sn)
 const ORDER_GAP_DONE = [10.0, 18.0]   # teslimden sonra
 var reputation: int = 0
@@ -481,15 +496,33 @@ func beer_reserve() -> int:
 		n += feast["beer_left"]
 	return n
 
+func hot_unit() -> float:           # sıcak masada bir biranın ödülü, sipariş avantajından önce
+	return maxf(ORDER_UNIT["beer"] * ORDER_PAY, HOT_PAY * beer_base_price())
+
+# Masa kuralı açıksa sipariş, açık siparişi olmayan bir masadan gelir; öyle masa yoksa masasızdır (table = -1)
 func new_order() -> Dictionary:
 	var items = ["beer", "beer", "wheat", "wood", "stone"]
+	var wait = ORDER_TIME
+	var pay = {}
+	var table = -1
+	var free = interior.order_tables().filter(func(t): return not orders.any(func(o): return o.get("table", -1) == t["no"]))
+	if not free.is_empty():
+		var t = free[randi() % free.size()]
+		table = t["no"]
+		if t["kind"] == "hot":
+			items = ["beer"]
+			pay["beer"] = hot_unit()
+		else:
+			items = QUIET_ITEMS
+			for id in items: pay[id] = ORDER_UNIT[id] * ORDER_PAY * QUIET_PAY
+			wait = QUIET_TIME
 	var item = items[randi() % items.size()]
 	var qty = randi_range(2, 3) + mini(reputation / 5, 3)
 	if item != "beer":
 		qty *= 3
-	var reward = int(qty * ORDER_UNIT[item] * 1.5 * perk_mult("order_reward"))
-	var time = ORDER_TIME * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
-	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time}
+	var reward = int(qty * pay.get(item, ORDER_UNIT[item] * ORDER_PAY) * perk_mult("order_reward"))
+	var time = wait * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
+	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": table}
 
 func tick_orders(delta: float):
 	var changed = false
@@ -575,7 +608,7 @@ var tips_seen := {}
 
 func save_game(extra: Dictionary):
 	var data = {
-		"resources": resources, "tool_level": tool_level, "tavern_level": tavern_level,
+		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders,
@@ -607,6 +640,13 @@ func read_save(path: String) -> Variant:
 func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(TMP_PATH)
 
+# 0.5.x, taverna içini tanımaz ve ilk kaydında siler: 0.6'nın açtığı ilk eski kaydın bir kopyası kalır
+const OLD_PATH = SAVE_PATH + ".v05"
+
+func keep_old_save(data: Dictionary):
+	if not data.has("interior") and FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(OLD_PATH):
+		DirAccess.copy_absolute(SAVE_PATH, OLD_PATH)
+
 # Kayit varsa durumu yukler ve tum veriyi dondurur (yoksa bos sozluk)
 func load_game() -> Dictionary:
 	save_was_corrupt = false
@@ -626,6 +666,7 @@ func load_game() -> Dictionary:
 		data = read_save(TMP_PATH)   # ad değişimi yarıda kaldıysa son kayıt burada
 		if data == null:
 			return {}
+	keep_old_save(data)
 	for k in data.get("resources", {}):
 		if k in resources:
 			resources[k] = int(data["resources"][k])
@@ -649,7 +690,11 @@ func load_game() -> Dictionary:
 			week_stats[k] = int(data["week_stats"][k])
 	orders.clear()
 	for o in data.get("orders", []):
-		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"]))))})
+		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"])))), "table": int(o.get("table", -1))})
+	interior.from_save(data.get("interior", {}), tavern_level)
+	for o in orders:
+		if interior.item(o["table"]).is_empty():
+			o["table"] = -1
 	stats["orders_done"] = int(data.get("stats", {}).get("orders_done", 0))
 	stats["beers_sold"] = int(data.get("stats", {}).get("beers_sold", 0))
 	stats["unlocked"] = int(data.get("stats", {}).get("unlocked", 0))
@@ -664,6 +709,7 @@ func reset_game():
 	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0}
 	tool_level = 0
 	tavern_level = 0
+	interior.from_save({}, 0)
 	building_count = {"blacksmith": 0, "windmill": 0, "lumbermill": 0}
 	goal_index = 0
 	token_hand = 0
@@ -693,6 +739,25 @@ func can_afford(cost: Dictionary) -> bool:
 func spend(cost: Dictionary):
 	for k in cost:
 		add_resource(k, -cost[k])
+
+# Geri alınan harcama: kasaya döner, haftanın gelirine yazılmaz
+func refund(cost: Dictionary):
+	for k in cost:
+		resources[k] += cost[k]
+		resource_changed.emit(k, resources[k])
+	check_goals()
+
+# Yalnız eksik kaynaklar: "Yetersiz kaynak: 20 altın ve 5 taş daha gerekli."
+func missing_text(cost: Dictionary) -> String:
+	var parts = []
+	for k in cost:
+		var d = cost[k] - resources.get(k, 0)
+		if d > 0:
+			parts.append("%d %s" % [d, RES_TR[k]])
+	var s = parts[-1] if parts.size() > 0 else ""
+	if parts.size() > 1:
+		s = ", ".join(parts.slice(0, -1)) + " ve " + s
+	return "Yetersiz kaynak: %s daha gerekli." % s
 
 # -- Fonksiyonlar --
 func add_resource(type: String, amount: int):

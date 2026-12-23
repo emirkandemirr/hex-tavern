@@ -105,6 +105,15 @@ func _notification(what):
 
 
 func _process(delta):
+	if main.get("inside") == true:      # içeride balon çizilmez; görev sözü dışarı çıkılana dek bekler
+		if talking and not urgent:
+			_close()
+		bubble.visible = false
+		tail.visible = false
+		return
+	if talking and not bubble.visible:
+		bubble.visible = true
+		tail.visible = true
 	if not talking:
 		_next()
 		if not talking:

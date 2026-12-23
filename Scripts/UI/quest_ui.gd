@@ -188,6 +188,7 @@ func _input(e):
 
 
 func _place_marks():
+	marks.visible = main.get("inside") != true      # içeride kapı görünmez; mühür "Dışarı çık"ta durur
 	# yapı yerleştirirken tıklama haritaya gitsin
 	var free: bool = main.get("current_ghost") == null
 	var zoom: float = main.get_canvas_transform().get_scale().x

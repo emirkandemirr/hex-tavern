@@ -1,0 +1,35 @@
+# Nerede kaldık (23 Aralık 2026)
+
+Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un belleği ve sohbet geçmişi bilgisayarda kalır, depoyla gelmez; gereken her şey burada ve `studio/` içindedir.
+
+## Durum
+- **Yayında: 0.5.1** (etiket `v0.5.1`). Misafir görevleri, hatır, konuşan müşteriler.
+- **Sürüyor: 0.6.0, tavernanın içi.** Kod oyuna bağlı: gir/çık, salonu büyüt, üç masa, sıcak/kuytu, geri al, kayıt. Sözleşme `tasarim/v06_sozlesme.md`.
+  - Kuytu masa ödülü ×0,75 yapıldı (`QUIET_PAY`). Tam ödülde usta bot hedefleri 793 yerine 281 sn'de bitiriyordu.
+  - Sıcak masa ×2 (kullanıcı onayı). 24 haftalık ölçüm sonucu: oturmuş gelir döşemeyenle aynı (19-24. hafta −%2 ±4), kabul edildi. Hepsi sıcak düzende buğday bitebilir; çare buğdaya işçi.
+  - Kalan: sürüm paketi, kullanıcının oynaması. **Kullanıcı 0.6.0'ı oynamadan 0.6.1'e geçilmez.**
+- **Sonra:** 0.6.1 odalar ve süsler, 0.6.2 sahne ve zar masası, 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
+- **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
+- **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
+
+## Kullanıcının tercihleri
+- Büyük kararlar dışında sormadan ilerle. Boş uzmana onaylı yol haritasından iş ver, iş uydurma.
+- Görselleri kendin render al, kendin incele; tek tek onaylatma. Low-poly ve detaylı.
+- Arayüz tavernadan eşya gibi dursun, hazır yapay zekâ görünümü olmasın (`tasarim/arayuz_yonu.md`).
+- Oyun denemeleri sessiz ve ikinci ekranda açılır. Mac tek ekranlıysa `EKRAN=0`; hangisini istediğini sor.
+- Godot dışa aktarma paketi istenmedi, yeniden sorma.
+- Yeni renk, dış varlık, indirme, silme, %25'i aşan denge değişikliği: önce sor.
+
+## Mac kurulumu
+1. Godot **4.8** → `/Applications/Godot.app`, Blender **5.2** → `/Applications/Blender.app`. Başka yerdeyse `GODOT` ve `BLENDER` değişkenleriyle göster. Projede `.blend` olduğu için Blender olmadan komut satırından içe aktarma çalışmaz.
+2. `brew install bash coreutils node` (Mac'in kendi bash'i bu betikler için eski).
+3. Depoyu klonla, Godot'da `project.godot`'u aç, ilk içe aktarmayı bekle. Oynamak: F5.
+4. `git config core.hooksPath tools/hooks` : her kayıttan önce testleri koşar.
+5. Sınama: `bash tools/ci/ci.sh`. **Betiklerin Mac kolu Mac'te hiç denenmedi**; ilk iş bunu çalıştır, takılırsa `tools/ci/env.sh`'ye bak.
+
+- `.mcp.json` içindeki Blender yolu Windows'undur; Mac'te Blender bağlantısı istenirse yerel yolla değiştir.
+- Oyun kaydı depoda değildir. Windows: `%APPDATA%/Godot/app_userdata/`, Mac: `~/Library/Application Support/Godot/app_userdata/`. Oradaki `economy_save_v1.json` taşınırsa oyun kaldığı yerden sürer.
+- Tanıtım videosu (25 MB) ve sürüm paketleri depoda yok; videonun betikleri `studio/tanitim/` içinde.
+
+## İki bilgisayar
+Başlarken `git pull`, bırakırken kaydet ve `git push`. İki yerde aynı anda çalışma. Windows'taki klasör OneDrive'dadır, git verisi `C:/Users/User/hextavern-repo.git` içindedir: klasörü OneDrive üzerinden Mac'te açma, klonla.

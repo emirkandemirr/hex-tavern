@@ -1,6 +1,6 @@
 # 0.6 Tavernanın içi (ONAYLANDI, 22 Aralık 2026)
 
-Yazan: tasarim-deneyim, 22 Aralık 2026. Kod yok, oyunda denenmedi. **Buradaki bütün bedeller ve süreler ilk denemedir, hiçbiri ölçülmedi.**
+Yazan: tasarim-deneyim, 22 Aralık 2026. Kod yok, oyunda denenmedi. **0.6.0 bedelleri `taverna_ici_bedel.md` ve `v06_sozlesme.md` içindedir; çelişirse onlar geçerlidir. Buradaki bütün bedeller ve süreler ilk denemedir, hiçbiri ölçülmedi.**
 Görüntüler: `art/interior/hal_1_baslangic.png`, `hal_2_orta.png`, `hal_3_ileri.png`.
 
 ## Kısa özet
@@ -78,7 +78,7 @@ Uzaklık hücre adımıyla sayılır. Oyuncu türü eşyayı koyarken görür; o
 | Hem sıcak hem şen | İkisi birden | Her siparişte ikisinden biri rastgele |
 
 - Yeni sipariş gelirken boş masalardan biri seçilir; siparişi o masa verir ve başında küçük fiş durur. Masa çoksa **çeşit** artar, sipariş **sayısı** artmaz.
-- **Neden gerçek karar:** bira siparişi birim başına 27 altın öder (18 × 1,5). Biranın normal satışı sv.0'da 10, sv.6'da 28 altındır (`tavern.gd:143`). Yani sıcak masa başta çok kazandırır, geç oyunda satıştan altın olarak iyi değildir (itibar yine gelir); birikmiş odun ve taş ise kuytuda değer bulur. Doğru düzen oyun ilerledikçe değişir.
+- **Neden gerçek karar:** bira siparişi birim başına 27 altın öder (18 × 1,5). Biranın normal satışı sv.0'da 10, sv.6'da 28 altındır (`tavern.gd:143`). Yani sıcak masa başta çok kazandırır, geç oyunda satıştan altın olarak iyi değildir (itibar yine gelir); birikmiş odun ve taş ise kuytuda değer bulur. Doğru düzen oyun ilerledikçe değişir. **Güncel (23 Aralık, kullanıcı onayı):** sıcak masa birimi `max(27, 2 × satış fiyatı)`, geç oyunda da iyi öder.
 - **Dışarıdaki bonusun kopyası değil:** orada komşu kaynak sayılır ve üretim artar, çoğu her zaman iyidir. Burada sayı ve toplam yoktur; yer, isteğin **türünü** seçer.
 - **Ceza yok:** hiç masa yoksa siparişler bugünkü kuralla gelir.
 

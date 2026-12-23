@@ -91,6 +91,7 @@ var unlocked_seen := 0    # açılan bölge sayısı; TileMapLayer.changed hücr
 var dt := 0.0
 var clock := 0.0          # görünüm saati (sn)
 var cos_e := sqrt(1.0 - SIN_E * SIN_E)
+var approach := 0.0        # 0..1: tavernaya girerken kamera kapıya yaklaşır (interior_ui)
 
 func setup(p_main: Node):
 	main = p_main
@@ -140,6 +141,7 @@ func _ready():
 	feasting = not GameManager.feast.is_empty()
 	feast_glow = float(feasting)
 	GameManager.feast_changed.connect(_on_feast)
+	world_map.child_entered_tree.connect(_on_new_node)
 	sync()
 
 # ---------- koordinat ----------
@@ -486,6 +488,25 @@ func sync_camera():
 	var h: float = get_viewport().get_visible_rect().size.y / cam2d.zoom.y
 	cam.size = h / PPU
 	cam.position = to3(cam2d.get_screen_center_position()) + cam.basis.z * 22.0
+	if approach > 0.0:
+		for v in views.values():
+			if v["kind"] == "building_tavern":
+				cam.position = cam.position.lerp(v["root"].position + Vector3(0, 0.25, 0.6) + cam.basis.z * 22.0, approach)
+		cam.size *= lerpf(1.0, 0.34, approach)
+
+# Ekrandaki nokta tavernada mı: kendi hücresi, ya da arkasındaki hücre boşsa oraya taşan çatısı
+func over_tavern(screen: Vector2) -> bool:
+	var at: Vector2 = main.get_canvas_transform().affine_inverse() * screen
+	var cell := tile_map.local_to_map(tile_map.to_local(at))
+	for n in views:
+		if views[n]["kind"] != "building_tavern":
+			continue
+		var foot: Vector2 = n.get_node("Sprite2D").global_position
+		if cell == tile_map.local_to_map(tile_map.to_local(foot)):
+			return true
+		var d := at - foot
+		return absf(d.x) < 0.6 * PPU and d.y < 0.0 and d.y > -1.35 * PPU * cos_e and main.is_tile_free(main.cell_to_world(cell))
+	return false
 
 func kind_of(n: Node) -> String:
 	if "resource_type" in n and n.is_in_group("resources"):
@@ -500,20 +521,39 @@ func kind_of(n: Node) -> String:
 
 func sync_nodes():
 	for i in world_map.get_child_count():
-		var n := world_map.get_child(i)
-		if views.has(n):
-			update_view(n, views[n])
-			if views[n]["kind"] == "building_tavern":
-				sync_guests(n)
-			continue
-		var k := kind_of(n)
-		if k == "worker":
-			sync_worker(n)
-		elif k != "":
-			views[n] = make_view(n, k)
-			n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
-			ground_dirty = true
-			update_view(n, views[n])
+		sync_node(world_map.get_child(i))
+
+func sync_node(n: Node):
+	if views.has(n):
+		update_view(n, views[n])
+		if views[n]["kind"] == "building_tavern":
+			sync_guests(n)
+		return
+	var k := kind_of(n)
+	if k == "worker":
+		sync_worker(n)
+	elif k != "":
+		views[n] = make_view(n, k)
+		n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
+		if k == "building_tavern":
+			n.child_entered_tree.connect(_on_new_node)
+		ground_dirty = true
+		update_view(n, views[n])
+
+# Zamanlayıcı ve tween geri çağrıları _process'ten sonra gelir: orada eklenen işçi, yapı veya misafir bir kare
+# 2D resmiyle görünürdü. Ertelenen çağrı aynı karede, çizimden önce koşar; yeri ve mesleği de yazılmış olur.
+func _on_new_node(n: Node):
+	_sync_new.call_deferred(n)
+
+func _sync_new(n):
+	if not is_instance_valid(n) or not n.is_inside_tree() or not is_inside_tree():
+		return
+	dt = 0.0
+	var up: Node = n.get_parent()
+	if up == world_map:
+		sync_node(n)
+	elif views.has(up):
+		sync_guests(up)
 
 # 2D düğüm silinince 3D karşılığı da gider
 func _forget(n: Node):

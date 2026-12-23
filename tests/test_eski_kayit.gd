@@ -35,6 +35,21 @@ func test_v0_1_0(t):
 	t.ok(g.week_pending and t.paused and g.week_stats["beers"] == 50, "yarım kalan hafta özeti yeniden açılmalı")
 	t.paused = false
 
+# 0.5.x'in kendi yazdığı kayıtlar (bot, 7. hafta): sipariş, şölen, görev ve hatır kaldığı yerden sürer
+func test_v0_5(t):
+	var m = await load_fixture(t, "save_v0_5_0.json")
+	var g = t.gm()
+	t.ok(g.tavern_level == 6 and g.interior.cells.size() == 6 and m.layout == 3 and g.week == 7 and g.workers_total == 45, "0.5.0: seviye, hafta, işçi %d" % g.workers_total)
+	t.ok(g.orders.map(func(o): return [o["item"], o["qty"], o["reward"], o["total"], o["table"]]) == [["stone", 18, 303, 150.0, -1], ["stone", 15, 253, 150.0, -1]], "0.5.0: siparişler %s" % [g.orders])
+	t.ok(g.feast["stars"] == 2 and g.feast["goods_total"] == 164 and g.quest.is_empty() and g.favors == 0 and g.week_stats["feast_beers"] == 0, "0.5.0: şölen var, görev alanları varsayılan")
+	m = await load_fixture(t, "save_v0_5_1.json")
+	t.ok(g.quest == {"id": "promise", "reward": 1, "need": 3, "orders": 49, "failed": 0, "beers": 0, "number": 10, "hits": 0}, "0.5.1: görev %s" % g.quest)
+	t.ok(g.favors == 2 and g.quests_done == {"promise": 3} and g.beers_last_week == 84 and g.week_stats["feast_beers"] == 37, "0.5.1: hatır ve sayaçlar")
+	t.ok(m.guests.quest_ui.tracker.visible and g.orders.size() == 2 and g.orders[0]["reward"] == 162 and g.feast["stars"] == 1, "0.5.1: takip fişi, sipariş, şölen")
+	m.save_now()
+	t.ok(g.load_game()["quest"]["need"] == 3 and g.quest["id"] == "promise" and g.favors == 2, "yeni biçimde yeniden")
+	g.reset_game()
+
 func write(path: String, text: String):
 	var f = FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(text)

@@ -7,6 +7,7 @@ extends SceneTree
 # yigan = gerçek oyuncu gibi (0.4.1 kaydı): parası oldukça işçi ve bölge alır, işçi sınırı yok. İzi buğday olan bölgeyi yeğler.
 # Misafir görevi: usta hedefi tutturacağını (görev bira ise şölensiz haftada) seçer, diğerleri rastgele. GOREV=0: hiç kabul etmez, GOREV=karisik: usta da rastgele seçer.
 # Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
+# DOSEME=sicak | kuytu | karisik: tavernanın içini de döşer; masaları o türe taşır, para ve yer oldukça yenisini alır. Boş: masalara dokunmaz.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
 	"usta": {"wait": [0.5, 0.5], "order_chance": 1.0, "workers": 12, "regions": 15, "perks": ["crowd", "bounty", "patient", "gift", "fame"]},
@@ -47,6 +48,13 @@ var first_beer := -1.0
 var feast_beer := 0       # şölene verilen bira
 var waiting := 0.0        # bekleyen sipariş x sn
 var no_quest := OS.get_environment("GOREV") == "0"
+# Hedef yerler, sırayla; açık sipariş en çok 3 olduğundan 4 masa yeter
+const TABLE_CELLS = {
+	"sicak": [Vector2i(1, 1), Vector2i(1, 0), Vector2i(3, 0), Vector2i(2, 1)],
+	"kuytu": [Vector2i(0, 2), Vector2i(0, 1), Vector2i(2, 2), Vector2i(3, 2)],
+	"karisik": [Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 0), Vector2i(0, 1)],
+}
+var furnish := OS.get_environment("DOSEME")
 var tried := {"promise": 0, "rival": 0, "dice": 0}
 var earned := 0           # kazanılan hatır
 var spent_favor := 0
@@ -74,6 +82,9 @@ func start():
 	for i in 3: await process_frame
 	m = current_scene
 	m.get_node("View3D").process_mode = Node.PROCESS_MODE_DISABLED   # yalnız çizim; mantığa etkisi yok
+	# yeni düğüm sinyali kapalı görünümü de çalıştırır, aynı tohumun zarlarını kaydırırdı
+	for c in m.get_node("View3D").get_incoming_connections():
+		if c["signal"].get_name() == "child_entered_tree": c["signal"].disconnect(c["callable"])
 	# zar kulesi açılışta randomize() çağırıyor: tohum sahneden sonra verilir
 	seed(sd); rng.seed = sd; m.map_seed = sd
 	m.guests.speech_ui.wait = 25.0      # ilk sözün zamanı tohumdan önce çekildi; aynı tohum aynı oyunu vermeli
@@ -183,6 +194,7 @@ func act():
 		if o["bot"] and g.fulfill_order(i): return
 	if g.token_hand != 0:
 		m.place_token_on(best_resource()); return
+	if furnish != "" and arrange(): return
 	# son hedef "altına ulaş": biriktir (yığan biriktirmez)
 	if not p.has("hoard") and not g.goals_done() and g.GOALS[g.goal_index]["id"] == "gold": return
 	if g.workers_total < 5: hire(); return
@@ -213,6 +225,21 @@ func hoard():
 		if g.resources["gold"] >= keep + m.unlock_cost(): unlock()
 		return
 	if g.workers_total < p["workers"] and g.resources["gold"] >= keep + g.worker_cost(): hire()
+
+# Bedava taşıma hemen; yeni masa 5 işçiden sonra. Döner: para harcadı mı
+func arrange() -> bool:
+	var i = g.interior
+	var want: Array = TABLE_CELLS[furnish].filter(func(c): return i.is_open(c))
+	var free: Array = want.filter(func(c): return i.item_at(c).is_empty())
+	if free.is_empty(): return false
+	var out: Array = i.items.filter(func(x): return not x["c"] in want)
+	if out.is_empty() and (g.workers_total < 5 or not g.can_afford(i.item_cost("masa_altigen"))): return false
+	i.begin()
+	var paid := false
+	if not out.is_empty(): i.move(out[0]["no"], free[0], 0)
+	else: paid = i.place("masa_altigen", free[0], 0)
+	i.commit()
+	return paid
 
 func hire():
 	if g.resources["gold"] < g.worker_cost(): return

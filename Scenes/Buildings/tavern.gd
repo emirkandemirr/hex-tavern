@@ -3,7 +3,6 @@ const FXLib = preload("res://Scripts/FX/fx.gd")
 
 # -- AYARLAR --
 var wheat_per_beer = 4   # 1 Bira için kaç buğday lazım?
-var beer_price = 10      # 1 Bira kaç altına satılır?
 var production_speed = GameManager.TAVERN_TURN # Kaç saniyede bir üretim/satış yapılsın?
 
 # -- YAŞAM: müşteriler ve pencere ışığı --
@@ -146,8 +145,7 @@ func satis_tek():
 		GameManager.stats["beers_sold"] += 1
 		
 		# Altın kazan
-		GameManager.add_resource("gold", int((beer_price + 3 * GameManager.tavern_level) * GameManager.perk_mult("beer_price")))
-		#print("💰 Bira satıldı! +" + str(beer_price + 5 * GameManager.tavern_level) + " Altın.")
+		GameManager.add_resource("gold", int(GameManager.beer_base_price() * GameManager.perk_mult("beer_price")))
 		
 		FXLib.burst(self, Vector2(83, 50), Color(1.0, 0.85, 0.3, 0.95), 6, 70.0, 0.2)
 		if randf() < 0.7:

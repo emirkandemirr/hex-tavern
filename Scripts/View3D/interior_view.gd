@@ -1,0 +1,587 @@
+extends Node3D
+# Taverna içinin 3D görünümü: kabuk, eşya, kişiler, ışık, kamera. Kural hesaplamaz: hücre ve eşyayı interior.gd'den okur,
+# sync() ile farkı bulup çizer. Fare ve arayüz interior_ui.gd'de.
+# Ölçüler art-src/kit/interior.py'deki gibi yazılır: x sağa, y arkaya, z yukarı; to3() Godot'a çevirir.
+# Rastgelelik kendi üretecinden gelir: genel randi() aynı tohumun aynı oyunu vermesini bozardı.
+
+const Shell = preload("res://Scripts/View3D/interior_shell.gd")
+const Rules = preload("res://Scripts/Managers/interior.gd")
+const KIT := "res://Assets/Models/"
+const PALETTE := "res://hextavern_test_set/hextavern_palette.png"
+const SIN_E := 110.0 * 1.7320508 / 262.0       # oyundaki kamera eğimi
+const W := Shell.W
+const LAMP := 1.0 / 32.0       # Blender ışık gücü (W) -> Godot enerjisi
+const FIRE := Color(1.0, 0.77, 0.53)
+const SHADE := Color("5b5166")                 # mor fon
+const NONE := Vector2i(99, 99)
+const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365}      # masa üstünün yüksekliği
+const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52}
+const BANKS: Array[Vector2] = [Vector2(-0.24, 0.38), Vector2(0.24, -0.38), Vector2(0.24, 0.38), Vector2(-0.24, -0.38)]
+const CROWD: Array[String] = ["patron_a", "patron_b", "patron_c", "villager_a", "villager_b", "villager_c"]
+
+# Bir hücreyi kaplayan eşya, tabureleri ve oturanlarıyla
+class Group:
+	var no := -1               # eşyanın numarası; -1 henüz konmamış
+	var id := ""
+	var cell := Vector2i.ZERO
+	var turn := 0
+	var node: Node3D
+	var look := ""             # çizilmiş hâlin özeti: aynıysa yeniden kurulmaz
+	var lift := 0.0            # elde tutulurken kalkar
+	var drop := 0.0            # yerine otururken 1 -> 0
+
+var rules: Rules
+var mat: StandardMaterial3D
+var glow: StandardMaterial3D
+var env: Environment
+var cam: Camera3D
+var scenes := {}
+var plan := {}                 # Shell çıktısı
+var shell_nodes := {}          # parça anahtarı -> düğüm
+var shell_root: Node3D
+var loose: Node3D              # yeri sabit eşya
+var door: Node3D               # paspas ve fenerler: giriş hücresiyle taşınır
+var wood: Node3D               # odun yığını: (2,1) açılınca ocağın köşesine çekilir
+var groups: Array[Group] = []
+var held: Group = null         # eldeki; sync dokunmaz
+var corners := {Vector2i(2, 2): [5]}      # saksının köşesi: oraya tabure gelmez
+var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duvar olur)
+var fires: Array = []          # [ışık, güç, faz]
+var people: Array = []         # [gövde, kollar, faz, oturuyor mu]
+var rng := RandomNumberGenerator.new()
+var clock := 0.0
+var zoom := 1.0
+var focus := Vector2.ZERO      # yakınken bakılan yer; x ve ekran dikeyi
+var view_size := 9.0
+var view_at := Vector2.ZERO
+var snap_cam := true
+var margin := Vector4(24, 24, 24, 24)      # arayüzün kapladığı kenarlar: sol, üst, sağ, alt (ekran birimi)
+var sun: DirectionalLight3D
+var lamp_gain := 1.0           # akşam mumlar ve ocak güçlenir
+
+
+func setup(p_rules: Rules):
+	rules = p_rules
+	rng.seed = 6
+
+
+func _ready():
+	var tex := load(PALETTE)
+	mat = StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	glow = mat.duplicate()
+	glow.emission_enabled = true
+	glow.emission_texture = tex
+	glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	glow.emission = Color(1.0, 0.80, 0.50)
+	glow.emission_energy_multiplier = 1.5
+	_light()
+	shell_root = _child(self)
+	loose = _child(self)
+	door = _child(self)
+	_furnish()
+	sync(false)
+
+
+static func to3(x: float, y: float, z := 0.0) -> Vector3:
+	return Vector3(x, z, -y)
+
+
+func _child(parent: Node) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	return n
+
+
+func _light():
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = SHADE
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.86, 0.80, 0.90)      # mor gölge, duvarlardan seken sıcaklıkla ısınmış
+	env.ambient_light_energy = 0.42
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ssao_enabled = true
+	env.ssao_radius = 0.45
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.4
+	env.ssao_light_affect = 0.25
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.1
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	sun = DirectionalLight3D.new()
+	sun.look_at_from_position(Vector3.ZERO, Vector3(0.354, -0.743, -0.567))
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.shadow_normal_bias = 1.5
+	sun.shadow_bias = 0.06
+	sun.shadow_opacity = 0.9
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 40.0
+	add_child(sun)
+	var floor_ := MeshInstance3D.new()       # fon: gölge düşsün
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(80, 60)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("5f5775")
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
+	pm.material = m
+	floor_.mesh = pm
+	floor_.position.y = -0.44
+	add_child(floor_)
+	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	cam.rotation.x = -asin(SIN_E)
+	cam.near = 1.0
+	cam.far = 40.0
+	cam.environment = env
+	add_child(cam)
+	set_night(0.0)
+
+
+# 0 gündüz, 1 akşam: haftanın sonuna doğru dışarının ışığı çekilir, mum ve ocak öne çıkar
+func set_night(n: float):
+	sun.light_color = Color(1.0, 0.93, 0.83).lerp(Color(1.0, 0.72, 0.55), n)
+	sun.light_energy = lerpf(0.68, 0.26, n)
+	env.ambient_light_color = Color(0.86, 0.80, 0.90).lerp(Color(0.66, 0.60, 0.88), n)
+	env.ambient_light_energy = lerpf(0.42, 0.34, n)
+	lamp_gain = lerpf(1.0, 1.35, n)
+
+
+func model(n: String) -> Node3D:
+	if not scenes.has(n):
+		scenes[n] = load(KIT + n + ".glb")
+	var inst: Node3D = scenes[n].instantiate()
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m = mi.mesh.surface_get_material(s)
+			mi.set_surface_override_material(s, glow if m != null and m.resource_name.begins_with("HT_Glow") else mat)
+	return inst
+
+
+# ---------- parçalar ----------
+func put(parent: Node3D, n: String, x: float, y: float, z := 0.0, rz := 0.0, s := 1.0) -> Node3D:
+	var m := model("ic_" + n)
+	m.transform = Transform3D(Basis(Vector3.UP, rz).scaled(Vector3.ONE * s), to3(x, y, z))
+	parent.add_child(m)
+	return m
+
+
+func lamp(parent: Node3D, x: float, y: float, z: float, watt: float, color := FIRE):
+	var l := OmniLight3D.new()
+	l.position = to3(x, y, z)
+	l.light_color = color
+	l.light_energy = watt * LAMP
+	l.omni_range = clampf(sqrt(watt) * 1.05, 1.3, 5.5)
+	l.omni_attenuation = 1.5
+	l.light_specular = 0.0
+	parent.add_child(l)
+	fires.append([l, l.light_energy, rng.randf() * TAU])
+
+
+func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0, sit := false, arm_r := INF, arm_l := INF):
+	var m := model("char_" + who)
+	m.position = to3(x, y, z)
+	m.rotation.y = rz
+	parent.add_child(m)
+	var arms := []
+	for d in [["leg_l", -PI / 2 if sit else 0.0], ["leg_r", -PI / 2 if sit else 0.0],
+			["arm_l", arm_l if arm_l != INF else (-0.75 if sit else 0.0)], ["arm_r", arm_r if arm_r != INF else (-0.75 if sit else 0.0)]]:
+		var n := m.find_child(d[0], true, false) as Node3D
+		if n != null:
+			n.rotation.x = d[1]
+			if d[0].begins_with("arm"):
+				arms.append([n, d[1]])
+	var tool := m.find_child("tool", true, false) as Node3D
+	if tool != null:
+		tool.visible = false   # içeride el boş
+	people.append([m, arms, rng.randf() * 20.0, sit])
+
+
+# ---------- sabit eşya ----------
+func _furnish():
+	var hx := 4 * W            # ocağın hücresi (2, 0)
+	put(loose, "tezgah", 0, 0)
+	put(loose, "tezgah", 0, 0, 0, PI)
+	person(loose, "guest_c", 0.42, 0.33)
+	for i in [-1, 0]:
+		put(loose, "raf", (i + 0.5) * W, 0.5)
+		hung[Vector2i(i, 0)] = true
+	put(loose, "tezgah_musluk", -0.42, 0.02, 0.37)
+	put(loose, "kupa", 0.1, -0.08, 0.37)
+	put(loose, "mum", 0.72, -0.04, 0.37)
+	lamp(loose, 0.72, -0.1, 0.75, 4)
+	for i in [3, 4]:
+		hung[Vector2i(i, 0)] = true
+	put(loose, "ocak_kucuk", hx, 0.5)
+	lamp(loose, hx, -0.14, 0.42, 26)
+	wood = put(loose, "odun_yigini", 0, 0)
+	put(loose, "fici", -W + 0.3, -1.25)
+	put(loose, "fici", -W + 0.3, -1.68)
+	put(loose, "aplik", 2 * W, 0.5)
+	lamp(loose, 2 * W, 0.3, 0.92, 5)
+	for c in corners:
+		for k in corners[c]:
+			var o := Shell.at(c)
+			var a: float = PI / 6 + k * PI / 3
+			put(loose, "saksi", o.x + cos(a) * 0.6, -o.z + sin(a) * 0.6)
+	put(door, "paspas", 0, 0)
+	for d in [[3, 0.0], [5, PI]]:
+		var a: float = PI / 6 + d[0] * PI / 3
+		put(door, "direk_fener", cos(a) * 0.72, sin(a) * 0.72, 0, d[1])
+		lamp(door, cos(a) * 0.72 + cos(d[1]) * 0.12, sin(a) * 0.72 - 0.15, 0.5, 3)
+
+
+# ---------- veriden çizim ----------
+# Veri değişince: yeni hücre yerden yükselir, taşınan ve yeni eşya yerine oturur
+func sync(animate := true):
+	rebuild_shell(animate)
+	door.position = Shell.at(Rules.entrance(rules.cells))
+	if Vector2i(2, 1) in rules.cells:
+		wood.transform = Transform3D(Basis.IDENTITY, to3(4 * W + 0.54, -0.31))
+	else:
+		wood.transform = Transform3D(Basis(Vector3.UP, PI / 2), to3(5 * W - 0.34, -1.45))
+	for g in groups.duplicate():
+		if g != held and rules.item(g.no).is_empty():
+			_drop_group(g)
+	for i in rules.items:
+		var g := group_of(i["no"])
+		if g == held and g != null:
+			continue
+		var fresh := g == null
+		if fresh:
+			g = _add_group(i["no"], i["id"])
+		var turn := fit_turn(i["id"], i["c"], i["rot"])
+		if fresh or g.cell != i["c"] or g.turn != turn:
+			g.drop = 1.0 if animate else 0.0
+		g.cell = i["c"]
+		g.turn = turn
+	layout_all()
+
+
+func layout_all():
+	var used := {}
+	for g in groups:
+		layout(g, used)
+
+
+func _add_group(no: int, id: String) -> Group:
+	var g := Group.new()
+	g.no = no
+	g.id = id
+	g.node = _child(self)
+	groups.append(g)
+	return g
+
+
+func _drop_group(g: Group):
+	_empty(g)
+	groups.erase(g)
+	g.node.queue_free()
+
+
+func group_of(no: int) -> Group:
+	for g in groups:
+		if g.no == no and no >= 0:
+			return g
+	return null
+
+
+func group_at(c: Vector2i) -> Group:
+	for g in groups:
+		if g.cell == c and g != held:
+			return g
+	return null
+
+
+# Eşyanın üstünde yazının duracağı yer
+func above(g: Group) -> Vector3:
+	return g.node.position + Vector3(0, 0.95, 0)
+
+
+# ---------- el ----------
+# no -1: rafta seçilen, henüz konmamış eşya
+func take(id: String, no: int, turn: int, at: Vector2i) -> Group:
+	held = group_of(no)
+	if held == null:
+		held = _add_group(-1, id)
+		held.cell = at
+		held.turn = turn
+		held.node.position = Shell.at(at)
+	held.lift = 0.22
+	layout_all()
+	return held
+
+
+# Eldeki bırakıldı ya da vazgeçildi; gerçek yerini sync verir
+func release():
+	if held == null:
+		return
+	var g := held
+	held = null
+	g.lift = 0.0
+	if g.no < 0:
+		_drop_group(g)
+
+
+func hover_held(c: Vector2i, turn: int):
+	if held.cell != c or held.turn != turn:
+		held.cell = c
+		held.turn = turn
+		layout_all()
+
+
+# Uzun masa arka duvarın önünde yalnız duvara koşut durur (ic_parcalar.md)
+func turns_at(id: String, c: Vector2i) -> Array:
+	return [0, 3] if id == "masa_uzun" and true in walls_of(c) else range(6)
+
+
+func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
+	var ok := turns_at(id, c)
+	for d in 6:
+		var t := posmod(turn + d * step, 6)
+		if t in ok:
+			return t
+	return turn
+
+
+# ---------- kabuk ----------
+# Yalnız değişen parçalar kurulur; yenileri yerden yükselir
+func rebuild_shell(animate := true):
+	plan = Shell.tavern(rules.cells, plots())
+	var want := {}
+	for p in plan["parts"]:
+		var q: Array = p.duplicate()
+		if q[0].begins_with("duvar_") and hung.has(Vector2i(floori(q[1] / 2.0), (q[2] + 2) / 6)):
+			q[0] = "duvar"
+		want["%s|%d|%d|%d" % [q[0], q[1], q[2], q[4]]] = q
+	for k in shell_nodes.keys():
+		if not want.has(k):
+			shell_nodes[k].queue_free()
+			shell_nodes.erase(k)
+	for k in want:
+		if shell_nodes.has(k):
+			continue
+		var m := model("ic_" + want[k][0])
+		m.transform = Shell.place(want[k])
+		shell_root.add_child(m)
+		shell_nodes[k] = m
+		if animate and want[k][0] != "arsa":
+			var home := m.position
+			var tw := m.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			if (want[k][0] as String).begins_with("zemin"):
+				m.position = home + Vector3(0, -0.5, 0)
+				tw.tween_property(m, "position", home, 0.28)
+			else:
+				m.scale.y = 0.01
+				tw.tween_interval(0.12)
+				tw.tween_property(m, "scale:y", 1.0, 0.32)
+
+
+# Satın alınabilir görünen hücreler
+func plots() -> Array:
+	return Rules.GROW.filter(func(c): return not c in rules.cells)
+
+
+# Üst eğik kenarı duvarlı mı: [sol, sağ]
+func walls_of(c: Vector2i) -> Array:
+	var k := Shell.j(c)
+	return [plan["backs"].has(Vector2i(k.x - 1, k.y)), plan["backs"].has(k)]
+
+
+# ---------- oturanlar ----------
+# Hücrede kapalı tabure açıları: duvara girenler ve dolu köşe yuvasına değenler
+func _closed(c: Vector2i) -> Array:
+	var out := [60, 120] if true in walls_of(c) else []
+	for k in corners.get(c, []):
+		out.append_array([posmod(60 * k, 360), posmod(60 * k + 60, 360)])
+	return out
+
+
+# O açıdaki komşu hücrede masa var mı (oturanın sırtı oraya bakar)
+func _behind(c: Vector2i, angle: int) -> bool:
+	var k: Vector2i = Shell.j(c) + {0: Vector2i(2, 0), 60: Vector2i(1, -1), 120: Vector2i(-1, -1), 180: Vector2i(-2, 0), 240: Vector2i(-1, 1), 300: Vector2i(1, 1)}[angle]
+	return group_at(Shell.cell(k)) != null
+
+
+# Kimin nereye oturacağı: masa numarasından türer, her açılışta aynı.
+# Sepetli patron_b'nin sırtı masaya bakmaz ve villager_b ile yan yana gelmez; patron_c öne oturmaz (yüzü görünmez).
+func _seats(g: Group, used: Dictionary) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = absi(g.no) * 7919 + 17
+	var places := []           # [açı, sırtın baktığı açılar, önde mi]; uzun masada açı yerine oturma sırası
+	if g.id == "masa_uzun":
+		for i in 3:
+			var out_ := 90 + g.turn * 60 + (0 if BANKS[i].y > 0.0 else 180)
+			places.append([i, [posmod(out_ - 30, 360), posmod(out_ + 30, 360)], sin(deg_to_rad(out_)) < -0.1])
+	else:
+		var closed := _closed(g.cell)
+		var first := r.randi_range(0, 5) * 60 + g.turn * 60
+		for d in [0, 180, 60, 240, 120, 300]:
+			var a := posmod(first + d, 360)
+			if not a in closed and places.size() < (2 if g.id == "masa_fici" else 3):
+				places.append([a, [a], a in [240, 300]])
+	var out := []
+	for n in places.size():
+		var p: Array = places[n]
+		var who := ""
+		if n < 2 or g.id == "masa_uzun":
+			var from := r.randi_range(0, CROWD.size() - 1)
+			var spare := ""
+			for i in CROWD.size():
+				var c: String = CROWD[(from + i) % CROWD.size()]
+				if c == "patron_b" and (p[1].any(func(a): return _behind(g.cell, a)) or out.any(func(o): return o[1] == "villager_b")):
+					continue
+				if c == "villager_b" and out.any(func(o): return o[1] == "patron_b"):
+					continue
+				if c == "patron_c" and p[2]:
+					continue
+				if out.any(func(o): return o[1] == c):
+					continue
+				if not used.has(c):
+					who = c
+					break
+				if spare == "":
+					spare = c
+			if who == "":
+				who = spare
+			used[who] = true
+		out.append([p[0], who])
+	return out
+
+
+func _empty(g: Group):
+	fires = fires.filter(func(f): return not g.node.is_ancestor_of(f[0]))
+	people = people.filter(func(p): return not g.node.is_ancestor_of(p[0]))
+	for c in g.node.get_children():
+		g.node.remove_child(c)
+		c.queue_free()
+
+
+func layout(g: Group, used := {}):
+	var seats := _seats(g, used)
+	if g != held:
+		var at := Shell.at(g.cell)
+		g.node.position = Vector3(at.x, g.node.position.y, at.z)
+	var look := "%s %d %s" % [g.id, g.turn, seats]
+	if look == g.look:
+		return
+	g.look = look
+	_empty(g)
+	var n := g.node
+	var rz := g.turn * PI / 3.0
+	var top: float = TOP[g.id]
+	put(n, g.id, 0, 0, 0, rz)
+	put(n, "mum", 0, 0, top)
+	lamp(n, 0, 0, top + 0.28, 2.6)
+	if g.id == "masa_uzun":
+		var r := _child(n)
+		r.rotation.y = rz
+		for s in [-1, 1]:
+			put(r, "bank", 0, s * 0.36)
+		for s in seats:
+			var b := BANKS[s[0]]
+			person(r, s[1], b.x, b.y, 0.0 if b.y > 0.0 else PI, 0.0, true)
+			put(r, "kupa", b.x + 0.06, b.y * 0.36, top, b.x * 9)
+		put(r, "tabak", -0.24, -0.08, top)
+		return
+	var barrel := g.id == "masa_fici"
+	for s in seats:
+		var t := deg_to_rad(s[0])
+		var p: Vector2 = Vector2(cos(t), sin(t)) * SEAT[g.id]
+		if not barrel:
+			put(n, "tabure", p.x, p.y, 0, t)
+		var inner := Vector2(cos(t - 0.3), sin(t - 0.3)) * (0.16 if barrel else 0.25)
+		if s[1] == "":
+			put(n, "tabak", inner.x, inner.y, top)
+			continue
+		person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel)
+		put(n, "kupa", inner.x, inner.y, top, t)
+
+
+# ---------- kamera ----------
+# Bütün hücreler (arsalar dahil) arayüzün arasında kalan boşluğa sığar: [ekran merkezi, yükseklik]
+func fit() -> Array:
+	var x0 := INF
+	var x1 := -INF
+	var y0 := INF
+	for c in Rules.START + Rules.GROW:
+		var p := Shell.at(c)
+		x0 = minf(x0, p.x - W)
+		x1 = maxf(x1, p.x + W)
+		y0 = minf(y0, -(p.z + 1.0) * SIN_E - 0.3)
+	var y1 := 0.5 * SIN_E + 1.9 * cos(asin(SIN_E))
+	var box := Rect2(x0 - 0.12, y0, x1 - x0 + 0.24, y1 + 0.12 - y0)
+	var rect := get_viewport().get_visible_rect().size
+	var free := Rect2(margin.x, margin.y, rect.x - margin.x - margin.z, rect.y - margin.y - margin.w)
+	var unit := maxf(box.size.x / free.size.x, box.size.y / free.size.y)      # bir ekran biriminin dünyadaki boyu
+	var off := free.get_center() - rect / 2.0
+	return [box.get_center() - Vector2(off.x, -off.y) * unit, unit * rect.y]
+
+
+func _aim(dt: float):
+	var rect := get_viewport().get_visible_rect().size
+	var f := fit()
+	var size: float = f[1] / zoom
+	var room := Vector2(f[1] * rect.x / rect.y - size * rect.x / rect.y, f[1] - size) / 2.0
+	var off := (focus - f[0] as Vector2).clamp(-room, room)
+	var k := 1.0 if snap_cam else 1.0 - exp(-9.0 * dt)
+	snap_cam = false
+	view_size = lerpf(view_size, size, k)
+	view_at = view_at.lerp(f[0] + off, k)
+	cam.size = view_size
+	cam.position = Vector3(view_at.x, 0, 0) + cam.basis.y * view_at.y + cam.basis.z * 20.0
+
+
+# Tekerlek: farenin altındaki yer ekranda aynı kalır
+func zoom_at(mouse: Vector2, factor: float):
+	var rect := get_viewport().get_visible_rect().size
+	var under := view_at + Vector2(mouse.x - rect.x / 2, rect.y / 2 - mouse.y) * view_size / rect.y
+	var was := zoom
+	zoom = clampf(zoom * factor, 1.0, 2.4)
+	focus = under + (view_at - under) * was / zoom
+
+
+# Fare altındaki hücre; masanın üstüne tıklamak da hücresini seçsin diye biraz yukarıdan
+func cell_under(mouse: Vector2) -> Vector2i:
+	var o := cam.project_ray_origin(mouse)
+	var d := cam.project_ray_normal(mouse)
+	var p := o + d * ((0.12 - o.y) / d.y)
+	var best := NONE
+	var near := 1.0
+	var r := roundi(p.z / 1.5)
+	for row in range(maxi(r - 1, 0), r + 2):
+		var q := roundi((p.x / W - (row & 1)) / 2.0)
+		var c := Vector2i(q, row)
+		var dist := Vector2(p.x, p.z).distance_to(Vector2(Shell.at(c).x, Shell.at(c).z))
+		if dist < near:
+			near = dist
+			best = c
+	return best
+
+
+# ---------- her kare ----------
+func _process(dt: float):
+	if not is_visible_in_tree():
+		return
+	clock += dt
+	_aim(dt)
+	for f in fires:
+		f[0].light_energy = f[1] * lamp_gain * (1.0 + 0.07 * sin(clock * 9.0 + f[2]) * sin(clock * 5.3 + f[2] * 2.0))
+	for g in groups:
+		g.drop = move_toward(g.drop, 0.0, dt * 5.0)
+		g.node.position.y = g.lift + 0.16 * g.drop * g.drop
+	for p in people:
+		var t: float = clock + p[2]
+		p[0].scale.y = 1.0 + 0.015 * sin(t * 2.2)
+		if p[3]:      # oturan ara sıra kupasını kaldırır
+			var sip := smoothstep(0.0, 0.12, fmod(t, 9.0) / 9.0) * (1.0 - smoothstep(0.16, 0.26, fmod(t, 9.0) / 9.0))
+			var arm: Array = p[1][-1]
+			arm[0].rotation.x = arm[1] - 1.0 * sip
