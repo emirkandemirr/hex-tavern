@@ -125,6 +125,21 @@ func test_toplama_suresi(t):
 	w.go_harvest(r); w.global_position = w.target_position; w._physics_process(0.01)
 	w.go_harvest(m.get_node("WorldMap/WheatFarm"))
 	t.ok(w.tasinan_miktar == 1 and w.tasinan_kaynak_turu == "wood" and w.current_state == w.State.RETURNING, "yarım iş")
+	# demircinin aleti süreyi kısaltır; eski kayıttaki yüksek seviye taşmaz
+	var once := INF
+	for lv in 4:
+		g.tool_level = lv
+		w.tasinan_miktar = 0; w.tasinan_kaynak_turu = ""; r.amount_left = 10
+		w.go_harvest(r); w.global_position = w.target_position; w._physics_process(0.01)
+		sure = 0.0
+		while w.current_state == w.State.HARVESTING and sure < 20.0:
+			w._physics_process(0.05); sure += 0.05
+		t.ok(absf(sure - g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[lv]) < 0.11 and sure < once and w.tasinan_miktar == 1 + lv, "alet %d: %.2f sn, %d yük" % [lv, sure, w.tasinan_miktar])
+		once = sure
+	g.tool_level = 7
+	t.ok(g.harvest_time("wood") == g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[-1], "alet üst sınırı")
+	g.tool_level = 0
+	t.ok("daha hızlı toplar" in m.info_text("blacksmith"), "demirci açıklaması")
 
 func test_isci_bedeli(t):
 	var m = await quiet(t)

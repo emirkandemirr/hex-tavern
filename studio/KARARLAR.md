@@ -29,3 +29,7 @@
 | 2026-12-22 | Taverna içi oynanışı onaylandı (`tasarim/taverna_ici.md`): masanın yeri sipariş türünü belirler; "Taverna yükselt" yerine içeride hücre açılır; yalnız eşya yerleştirirken zaman durur (genel duraklat düğmesi değildir) | kullanıcı |
 | 2026-12-22 | Bira siparişi birimi 18 → 22 denenecek (+%22); D ölçümü sınırları bozarsa 18 kalır | ekip lideri |
 | 2026-12-22 | Şehir (0.7) onaylandı (`seviye/sehir.md`, `art/sehir/`): evleri ve mahalleleri oyuncu yerleştirir; beş mahalleden üçü, kalıcı; önce yalnız kapı, surlar 0.8 | kullanıcı |
+| 2026-12-23 | 0.5 dengesi: bira siparişi 18'de kaldı (22 hedefleri erken bitiriyor). Demirci toplama süresini de kısaltır; acemi iki kat yavaşlamıştı. Sınır: yığan ortalama 9. hafta ve sonrası | ekip lideri, 10 tohumluk ölçümle |
+| 2026-12-23 | Misafir sıklığı değişmedi: sık misafir geliri artırmıyor, hedefleri çok erken bitiriyor. Sayılar kullanıcıya bu turda gösteriliyor | ölçüm |
+| 2026-12-23 | Ordu (0.8) onaylandı (`tasarim/ordu.md`): üç cephe, 3 tur, bira = moral = zar; kimse ölmez, yaralı dinlenir; savaşmadan da sona ulaşılır. Önce oyuna bağlı olmayan deneme meydanı; sıkıcıysa gerisi yapılmaz | kullanıcı |
+| 2026-12-23 | 0.5.0 son denge: toplama süresi demirciyle ×0,65 / ×0,4, işçi eğrisi 1,07. Bilinen sapma: acemi hedefleri eskiden %38 uzun, usta 15 yıldıza %15 erken; kullanıcının oynayışıyla yeniden bakılacak | ekip lideri, 10 tohum |

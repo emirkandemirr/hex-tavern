@@ -425,7 +425,7 @@ ITEMS = {
     "fici_istifi": ("hücre", 6, "-"), "ocak_kucuk": ("duvar-hücre", 1, "köken duvar yüzü"), "ocak_buyuk": ("duvar-hücre", 1, "köken duvar yüzü"),
     "raf": ("duvar", 1, "altına tezgâh veya köşe eşyası girer"), "kiler_rafi": ("duvar", 1, "yere basar"), "aski_et": ("duvar", 1, "-"), "aplik": ("duvar", 1, "modül ortası veya iki modülün direği"),
     "flama": ("duvar", 1, "-"), "nisan_yedi": ("duvar", 1, "Yedi Nişanı (`seven`)"), "nisan_ugurlu": ("duvar", 1, "Uğurlu El (`lucky`)"), "nisan_dost": ("duvar", 1, "Sadık Dostlar (`loyal`)"), "nisan_comert": ("duvar", 1, "Cömert Sofra (`safety`)"),
-    "altin_kupa": ("duvar", 1, "büyük ocağın davlumbazına da asılır: y -0.26, z +0.22"),
+    "altin_kupa": ("duvar", 1, "büyük ocağın davlumbazına da asılır: y -0.41, z +0.22"),
     "tabure": ("köşe", 6, "1 kişi, oturma z 0.145"), "bank": ("hücre", 6, "2 kişi: x ±0.24"), "fici": ("köşe", 6, "-"), "kasa": ("köşe", 6, "-"), "cuval": ("köşe", 6, "-"),
     "komodin": ("köşe", 6, "-"), "sandik": ("köşe", 6, "-"), "odun_yigini": ("köşe", 6, "-"), "kazan": ("köşe", 6, "-"), "davul": ("köşe", 6, "kürsü üstüne de konur"),
     "samdan": ("köşe", 6, "-"), "direk_fener": ("köşe", 6, "-"), "saksi": ("köşe", 6, "-"),
@@ -685,15 +685,17 @@ def entrance(rm, c):
 
 def build_state(n, gecit="gecit_kapi"):
     sc = scene(f"HT_Taverna_{n}"); rm = Room(sc); stage(sc); M = xy; right = LO + PX * (3 if n == 1 else 4)
-    place(rm, tavern_shell(GROW if n > 1 else [], GUEST + CELLAR if n == 3 else [], gecit, {1: GROW, 2: GUEST + CELLAR, 3: []}[n])[0])
+    out = tavern_shell(GROW if n > 1 else [], GUEST + CELLAR if n == 3 else [], gecit, {1: GROW, 2: GUEST + CELLAR, 3: []}[n])[0]
+    place(rm, [("duvar", *p[1:]) if n == 3 and p[0] == "duvar_payanda" and p[1] > 0 else p for p in out])      # nişan asılan modül düz duvar olur
     counter(rm, n > 1)
     if n > 1: rm.p("fici", *slot(1, 0, 5, .72))
     # --- ocak ve müzik ---
-    ox = PX * 2; rm.p("odun_yigini", right - .34, -1.45, rz=PI / 2)
+    ox = PX * 2
+    if n < 3: rm.p("odun_yigini", right - .34, -1.45, rz=PI / 2)
     if n == 1: rm.p("ocak_kucuk", ox, .5); rm.lamp(ox, -.14, .42, 26, .12); rm.p("fici", LO + .3, -1.25); rm.p("fici", LO + .3, -1.68)
     else:
         rm.p("ocak_buyuk", ox, .5); rm.p("kazan", *slot(2, 0, 5, .62)); rm.lamp(ox, -.32, .5, 46, .15)
-        for x, k in ((-.6, "kupa"), (.55, "mum"), (.68, "kupa")): rm.p(k, ox + x, .38, .87)
+        for x, k in ((-.6, "kupa"), (.55, "mum"), (.68, "kupa")): rm.p(k, ox + x, -.05, .87)
         sx = PX * 3; rm.p("sahne", sx, -.05); rm.p("davul", sx + .5, .18, .135)
         rm.person("guest_a", sx - .05, 0, .1, .135, arms=-.95, arm_l=-1.1); rm.p("lavta", sx - .1, -.2, .29, rot=(0, .95, .1))
         if n == 2: rm.p("fici", LO + .3, -1.62)
@@ -717,13 +719,13 @@ def build_state(n, gecit="gecit_kapi"):
         rm.table(*M(2, 3), "masa_fici", seats={180: "guest_b", 0: "miner" if n == 2 else "lumberjack"}, stuff=(("kupa", -.17, .05), ("kupa", .15, .08)))
         rm.person("guest_a" if n == 3 else "guest_b", ex, ey + .3, PI - .3); rm.p("saksi", *slot(0, 3, 3))
     if n == 3:
-        rm.p("altin_kupa", ox, .24, .22); [rm.lamp(x * W + .1, -1.2, 1.05, 5) for x in (-1, 7)]; rm.p("nisan_yedi", 6.5 * W, .5)
+        rm.p("altin_kupa", ox, .09, .22); [rm.lamp(x * W + .1, -1.2, 1.05, 5) for x in (-1, 7)]; rm.p("nisan_yedi", 6.5 * W, .5)
         # misafir odası
         for q in (-2, -1): rm.p("yatak", M(q, 0)[0], -.05)
         kx = -3 * W; rm.p("komodin", kx, .3); rm.p("mum", kx, .28, .275); rm.lamp(kx, .02, .62, 13)
         rm.p("hali", *M(-2, 1)); rm.p("sandik", -5 * W + .38, -1.5); x, y = slot(-2, 1, 0); rm.p("samdan", x, y); rm.lamp(x, y - .15, .8, 5); rm.person("guest_b", M(-2, 1)[0] - .1, -1.5, .5)
         # kiler
-        rm.p("fici_istifi", *M(4, 0)); rm.p("kiler_rafi", 9.5 * W, .5); rm.p("aski_et", 10.5 * W, .5); rm.p("fici", *slot(5, 0, 0, .55)); rm.p("cuval", *slot(5, 0, 5)); rm.p("fici", *slot(5, 0, 1, .3))
+        rm.p("fici_istifi", *M(4, 0)); rm.p("kiler_rafi", 9.5 * W, .5); rm.p("aski_et", 10.5 * W, .5); rm.p("fici", *slot(5, 0, 0, .55)); rm.p("cuval", *slot(5, 0, 5))
         rm.p("kasa", 11 * W - .62, -1.5); rm.p("cuval", 11 * W - .28, -1.35); rm.p("cuval", *slot(4, 1, 5)); rm.p("kasa", *slot(4, 1, 0), rz=PI / 3)
         rm.person("farmer", M(4, 1)[0] - .2, -1.5, -.5); rm.p("aplik", 9 * W, .5); rm.lamp(9 * W, .15, .9, 13)
     return sc

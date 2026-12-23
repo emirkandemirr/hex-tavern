@@ -649,7 +649,7 @@ func set_menu_info(id: String):
 func info_text(id: String) -> String:
 	var lv = GameManager.tavern_level
 	match id:
-		"blacksmith": return "Taş buraya gelir, bitişik her ocak +1. İşçiler seferde 1 fazla taşır. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
+		"blacksmith": return "Taş buraya gelir, bitişik her ocak +1. İşçiler daha hızlı toplar, 1 fazla taşır. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"windmill": return "Buğday buraya gelir. Bitişik her tarla, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"lumbermill": return "Odun buraya gelir. Bitişik her ağaç, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"tavern":

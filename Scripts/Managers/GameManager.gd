@@ -27,11 +27,11 @@ const DOOR = Vector2(3, 45)
 const DEPOT_DOOR = Vector2(-80, -51)
 # İşçi kaynağın başında bu kadar sn çalışır. Kısa yol ve komşu bonusu üretimi 3-4 kat artırıyordu; bu süre dengeler.
 const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7}
-const HARVEST_TOOL = [1.0, 1.0, 1.0, 1.0]     # demircinin aletleri süreyi kısaltır (tool_level 0-3)
+# Demircinin aletleri toplamayı da hızlandırır (tool_level 0-3). Yoksa süre eklenince demirci eski değerini yitiriyordu.
+const HARVEST_TOOL = [1.0, 0.65, 0.4, 0.3]
 
 func harvest_time(kind: String) -> float:
-	return HARVEST_TIME[kind] * HARVEST_TOOL[mini(tool_level, HARVEST_TOOL.size() - 1)]
-
+	return HARVEST_TIME[kind] * HARVEST_TOOL[clampi(tool_level, 0, HARVEST_TOOL.size() - 1)]
 
 # Demirci sayisi kadar isciler seferde fazla tasir (en fazla 3)
 var tool_level: int = 0
@@ -54,7 +54,7 @@ const GOALS = [
 	{"id": "workers", "text": "5 işçi çalıştır", "target": 5,
 		"how": "Sol alttaki düğmelerden işçi al. Çiftçi buğday, oduncu odun, madenci taş getirir."},
 	{"id": "blacksmith", "text": "İkinci demirciyi kur", "target": 2,
-		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Yeni demirciyle işçiler seferde 1 fazla yük taşır."},
+		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Yeni demirciyle işçiler daha hızlı toplar, 1 fazla taşır."},
 	{"id": "mills", "text": "İkinci değirmeni ve ikinci keresteyi kur", "target": 2,
 		"how": "Değirmeni tarlaya, keresteyi ağaca bitişik kur. Komşu her kaynak teslimatı 1 artırır."},
 	{"id": "tokens", "text": "3 zar jetonu yerleştir", "target": 3,
