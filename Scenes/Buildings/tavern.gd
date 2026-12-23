@@ -4,7 +4,7 @@ const FXLib = preload("res://Scripts/FX/fx.gd")
 # -- AYARLAR --
 var wheat_per_beer = 4   # 1 Bira için kaç buğday lazım?
 var beer_price = 10      # 1 Bira kaç altına satılır?
-var production_speed = 3.0 # Kaç saniyede bir üretim/satış yapılsın?
+var production_speed = GameManager.TAVERN_TURN # Kaç saniyede bir üretim/satış yapılsın?
 
 # -- YAŞAM: müşteriler ve pencere ışığı --
 const GUEST_TEX = ["res://Assets/Art/Hi/guest_a.png", "res://Assets/Art/Hi/guest_b.png", "res://Assets/Art/Hi/guest_c.png"]
@@ -64,11 +64,13 @@ func spawn_guest():
 	s.z_index = 2
 	var feet_to_center = Vector2(0, -18)
 	var far = DOOR + Vector2(randf_range(-190, -110), randf_range(70, 120))
+	var walk: Tween
 	if arrive_next:
 		s.position = far + feet_to_center
 		add_child(s)
 		var dur = far.distance_to(DOOR) / 55.0
 		var tw = create_tween()
+		walk = tw
 		tw.tween_property(s, "position", DOOR + feet_to_center, dur)
 		tw.tween_property(s, "modulate:a", 0.0, 0.35)
 		tw.tween_callback(_guest_done.bind(s))
@@ -79,6 +81,7 @@ func spawn_guest():
 		var far2 = DOOR + Vector2(randf_range(110, 190), randf_range(70, 120))
 		var dur2 = far2.distance_to(DOOR) / 55.0
 		var tw2 = create_tween()
+		walk = tw2
 		tw2.tween_property(s, "modulate:a", 1.0, 0.3)
 		tw2.tween_property(s, "position", far2 + feet_to_center, dur2)
 		tw2.tween_property(s, "modulate:a", 0.0, 0.4)
@@ -88,6 +91,9 @@ func spawn_guest():
 	var bob = s.create_tween().set_loops()
 	bob.tween_property(s, "offset:y", -3.0, 0.16)
 	bob.tween_property(s, "offset:y", 0.0, 0.16)
+	# konuşurken durur, sözü bitince yürür (Scripts/Managers/guests.gd)
+	s.add_to_group("guests")
+	s.set_meta("walk", [walk, bob])
 
 func _guest_done(s: Sprite2D):
 	guests_alive -= 1
@@ -102,7 +108,7 @@ func _on_timer_tick():
 
 # Tek turda islenen bira sayisi: 2 + taverna seviyesi (darbogazi acar)
 func batch_size() -> int:
-	return 2 + GameManager.tavern_level
+	return GameManager.beer_batch()
 
 func uretim_yap():
 	for i in batch_size():

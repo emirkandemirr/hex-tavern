@@ -5,6 +5,8 @@ extends SceneTree
 # Şölen: parası yeten en büyük davet alınır; bira ve mal eldeyse hemen verilir.
 # Profil: usta = her 0,5 sn'de bir karar, her sipariş. acemi = kararlar arası 4-8 sn, siparişlerin %70'ini fark eder.
 # yigan = gerçek oyuncu gibi (0.4.1 kaydı): parası oldukça işçi ve bölge alır, işçi sınırı yok. İzi buğday olan bölgeyi yeğler.
+# Misafir görevi: usta hedefi tutturacağını (görev bira ise şölensiz haftada) seçer, diğerleri rastgele. GOREV=0: hiç kabul etmez, GOREV=karisik: usta da rastgele seçer.
+# Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
 	"usta": {"wait": [0.5, 0.5], "order_chance": 1.0, "workers": 12, "regions": 15, "perks": ["crowd", "bounty", "patient", "gift", "fame"]},
@@ -44,6 +46,10 @@ var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
 var feast_beer := 0       # şölene verilen bira
 var waiting := 0.0        # bekleyen sipariş x sn
+var no_quest := OS.get_environment("GOREV") == "0"
+var tried := {"promise": 0, "rival": 0, "dice": 0}
+var earned := 0           # kazanılan hatır
+var spent_favor := 0
 var legend_week := 0      # 15 yıldıza ulaşılan hafta (0 = ulaşılmadı)
 var rows: Array = []
 var bad: Array = []
@@ -70,6 +76,7 @@ func start():
 	m.get_node("View3D").process_mode = Node.PROCESS_MODE_DISABLED   # yalnız çizim; mantığa etkisi yok
 	# zar kulesi açılışta randomize() çağırıyor: tohum sahneden sonra verilir
 	seed(sd); rng.seed = sd; m.map_seed = sd
+	m.guests.speech_ui.wait = 25.0      # ilk sözün zamanı tohumdan önce çekildi; aynı tohum aynı oyunu vermeli
 	var dice: Timer = m.get_node("WorldMap/DiceTower/Timer")
 	dice.wait_time = 3.0; dice.start()
 	for c in m.get_node("CanvasLayer").get_children():
@@ -110,6 +117,7 @@ func _process(delta: float) -> bool:
 	return false
 
 func end_week():
+	if not g.quest_last.is_empty(): tried[g.quest_last["id"]] += 1; earned += g.quest_last["reward"]
 	var s: Dictionary = g.week_stats
 	rows.append({"income": income, "spent": spent, "gold": g.resources["gold"], "goal": g.goal_index, "orders": s["orders"]})
 	if g.legend_shown and legend_week == 0: legend_week = g.week
@@ -124,7 +132,8 @@ func end_week():
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s" % [f, j, bos, g.resources, g.perk])
-	if income <= 0: fail("hafta %d: hiç gelir yok" % g.week)
+	# şölen haftasında bütün bira sofraya gidebilir; o hafta gelirsiz geçmesi arıza değildir
+	if income <= 0 and g.week_stats["feast_beers"] == 0: fail("hafta %d: hiç gelir yok" % g.week)
 	if s["beers"] <= 0 and g.feast_last.is_empty(): fail("hafta %d: hiç bira satılmadı" % g.week)
 	var rate := " %5.1f %5.2f" % [produced / worker_time, waiting / g.WEEK_LENGTH] + " %6d %6d %6d" % [g.resources["wood"], g.resources["stone"], s["beers"] + feast_beer]
 	income = 0; spent = 0; produced = 0; worker_time = 0.0; waiting = 0.0; feast_beer = 0
@@ -133,9 +142,11 @@ func end_week():
 		finish(); return
 	for id in MEDAL_ORDER:
 		if id in g.medal_offer: g.pick_medal(id); break
+	while g.favors > 0 and not p["perks"][0] in g.pick_perks(): g.reroll(); spent_favor += 1
 	var offer: Array = g.pick_perks()
 	for id in p["perks"]:
 		if id in offer: g.start_next_week(id); break
+	if g.favors == g.FAVOR_MAX and not g.feast_offers.is_empty() and g.feast_offers[-1]["goods"] == "stone": g.reroll(); spent_favor += 1
 	for i in range(g.feast_offers.size() - 1, -1, -1):
 		if g.week <= no_feast: break
 		if g.accept_feast(i): break
@@ -153,13 +164,18 @@ func finish():
 	if l["goals_by"] > 0.0 and goals_at > l["goals_by"]: fail("hedefler çok geç bitti: %d sn" % goals_at)
 	if last["income"] < l["income"][0] or last["income"] > l["income"][1]: fail("son hafta geliri aralık dışı: %d" % last["income"])
 	for t in bad: print("FAIL ", who, ": ", t)
-	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
-		("hafta %d" % legend_week) if legend_week > 0 else "yok", g.feast_stars, g.feasts_done, g.feasts_done + g.feasts_failed, first_beer])
+	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
+	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
+		("hafta %d" % legend_week) if legend_week > 0 else "yok", g.feast_stars, g.feasts_done, g.feasts_done + g.feasts_failed, first_beer, quests, earned, spent_favor])
 	paused = false
 	quit(1 if bad.size() > 0 else 0)
 
 # ---------- kararlar: her çağrıda en fazla bir harcama ----------
 func act():
+	if not g.quest_offers.is_empty() and not no_quest:
+		var pick := rng.randi() % 3
+		if who == "usta" and OS.get_environment("GOREV") != "karisik": pick = 1 if g.feast.is_empty() else 0
+		g.accept_quest(pick, g.DICE_CHOICES[rng.randi() % 3]["value"])
 	g.give_feast("goods"); feast_beer += g.give_feast("beer")
 	for i in g.orders.size():
 		var o: Dictionary = g.orders[i]

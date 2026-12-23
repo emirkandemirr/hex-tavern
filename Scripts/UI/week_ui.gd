@@ -6,6 +6,7 @@ extends Control
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const Art = preload("res://Scripts/UI/feast_art.gd")
+const QuestUI = preload("res://Scripts/UI/quest_ui.gd")
 
 var hud: PanelContainer
 var week_label: Label
@@ -224,6 +225,8 @@ func show_summary():
 			if "safety" in GameManager.medals:
 				sum_box.add_child(_lbl("Cömert Sofra: altının yarısı geri geldi.", 20))
 		sum_box.add_child(_lbl(fame_text(), 22))
+	if not GameManager.quest_last.is_empty():
+		sum_box.add_child(QuestUI.result_line(GameManager.quest_last))
 	sum_box.add_child(_btn("Devam", Vector2(260, 64), func():
 		summary_seen = true
 		next_step(), "btn_main"))
@@ -263,6 +266,13 @@ func show_perks():
 			GameManager.start_next_week(id)
 			next_step()))
 
+	if GameManager.quests_open():
+		sum_box.add_child(QuestUI.reroll_row(GameManager.favors, _reroll))
+
+func _reroll():
+	GameManager.reroll()
+	next_step()
+
 # ---------- şölen davetleri ----------
 const FEAST_NAMES := {1: "Küçük şölen", 2: "Büyük şölen", 3: "Görkemli şölen"}
 
@@ -278,9 +288,10 @@ func show_offers():
 		row.add_child(offer_card(i, i == best))
 	var back = "altının yarısı geri gelir" if "safety" in GameManager.medals else "verdiklerin geri gelmez"
 	sum_box.add_child(_lbl("Sofra hafta sonuna yetişmezse 1 itibar kaybedersin, %s." % back, 18))
-	sum_box.add_child(_btn("Bu hafta şölen yok", Vector2(300, 52), func():
+	var none = _btn("Bu hafta şölen yok", Vector2(300, 52), func():
 		GameManager.skip_feast()
-		next_step()))
+		next_step())
+	sum_box.add_child(QuestUI.reroll_row(GameManager.favors, _reroll, none) if GameManager.quests_open() else none)
 
 func offer_card(i: int, main_choice: bool) -> Control:
 	var f = GameManager.feast_offers[i]

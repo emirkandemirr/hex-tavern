@@ -1,0 +1,131 @@
+extends RefCounted
+# Misafirlerin sözleri: studio/tasarim/misafir_metinleri.md'den aynen. Kart 140, balon 60 karakter.
+# Dizi olan söz [metin, koşul]: koşulu tutmuyorsa söylenmez. missed: sipariş kaçtı, clean: hiç kaçmadı; öbürleri guests.gd conditions.
+
+const GUESTS := {
+	"promise": {"guest": "a", "name": "Nazmi", "title": "Söz Ağızdan Çıkar",
+		"offer": [
+			"Geçen handa siparişimi unuttular. Üç saat bekledim. Meğer sipariş vermemişim. Yine de kırıldım.",
+			"Servis yavaş, masa sallanıyor, çorba yok. Bu akşam yine geldim. Bir hafta kimseyi bekletmeyin, belki yarın da gelirim.",
+			"Başkentte bir han var, siz sipariş vermeden getiriyorlar. Ne getirdikleri belli değil ama çok hızlılar.",
+		],
+		"accept": [
+			"Not aldım. Kalemim yok ama aldım.",
+			"Güzel. Acele etmeyin. Yani edin.",
+			"Tamam. Beklentimi düşük tuttum, rahat olun.",
+		],
+		"win": [
+			["Kimse beklemedi. Şikâyet edecek bir şey arıyorum.", "clean"],
+			["Kusursuzdu. Çok rahatsız oldum.", "clean"],
+			"Bunu başkentteki handa anlatacağım. Üzülsünler.",
+		],
+		"fail": [
+			"Unutuldum. Artık kendimi evimde hissediyorum.",
+			"Üzülmedim. Bunu herkese tek tek anlatacağım.",
+			["Sipariş kaçtı. Arkasından baktım, hızlıydı.", "missed"],
+		],
+		"wait": [
+			"Kapı güzel. Başkentte iki tane var.",
+			"Beklemiyorum. Duruyorum.",
+			"Şapkayı gören yol veriyor. Yol zaten boş.",
+		],
+		"refuse": [
+			"Anlıyorum. Anlamadım ama anlıyorum.",
+			"Peki. Yarın aynı saatte yine kırılırım.",
+			"Başkentte de reddettiler. Ama daha hızlı.",
+		],
+	},
+	"rival": {"guest": "b", "name": "Kadir", "title": "Karşı Hancı",
+		"offer": [
+			"Karşı hancıyı tanımam. Çok sevilen biriymiş. Bu hafta senden fazla bira satacakmış, öyle duydum.",
+			"Buraya gizli geldim. Şu pencereden bizim han görünüyor, el sallıyorlar. Bira yarışına var mısın?",
+			"Casus değilim. Casus olsam fıçıları sayardım. On dört. Bu hafta kim daha çok bira satacak, bakalım.",
+		],
+		"accept": [
+			"Anlaştık. Beni görmedin. Görürsen selam ver.",
+			"Güzel. Ben karşıya, yani uzaklara gidiyorum.",
+			"El sıkışmayalım, önlüğüm görünür.",
+		],
+		"win": [
+			"Yenildik. Yenildiler. Onlar yenildi.",
+			"Bizim müşteriler sendeymiş. Ben de sendeyim.",
+			"Kazandın. Karşı hancı çok üzüldü, içimden biliyorum.",
+		],
+		"fail": [
+			"Karşı han kazandı. Nereden mi biliyorum? Sevindim.",
+			"Üzülme, bir müşterini aldım. Ona iyi bakarım.",
+			"Kutlama karşı handa. Yerini bilmemem lazım.",
+		],
+		"wait": [
+			"Beni kimse tanımadı. Üç kişi adımla selam verdi.",
+			"Gölgede duruyorum. Güneş dönünce taşınırım.",
+			"Tabelan güzelmiş. Kaça yaptırdın? Merak değil.",
+		],
+		"refuse": [
+			"İyi. Zaten gelmedim.",
+			"Korktun demem. Karşı hancı der, ben demem.",
+			"Peki. Çıkışı biliyorum, planını çizmiştim.",
+		],
+	},
+	"dice": {"guest": "c", "name": "Rıza", "title": "Zarın Sözü",
+		"offer": [
+			"Eskiden zarı elimizle atardık. Şimdi kule atıyor. Biz de boş durmadık, kuleye bakıyoruz.",
+			"Kuleye bir soru sordum, sekiz dedi. Soruyu hatırlamıyorum ama cevap iyi. Sen de bir sayı seç.",
+			"Bir sayı söyle. Kule bu hafta üç kere derse sen haklısın. Demezse kule haksız.",
+		],
+		"accept": [
+			"Şimdi bekliyoruz. Bu kısmında çok iyiyim.",
+			"Kule duydu. Duymazdan geliyor, hep öyle yapar.",
+			"Güzel sayı. Ben olsam başka derdim, sormadın.",
+		],
+		"win": [
+			"Tuttu. Kuleye teşekkür ettim, yedi dedi.",
+			"Üç kere dedi. Biri benim hatırım içindi.",
+			"Haklı çıktın. Alışma, kule sevmez.",
+		],
+		"fail": [
+			"Olmadı. Sayı iyiydi, zar yanlıştı.",
+			"Kuleyle konuştum. Özür dilemiyor.",
+			"Kule bütün hafta konuştu, bizim sayıya gelemedi.",
+		],
+		"wait": [
+			"Kule demin ne dedi? Ben de ona katılıyorum.",
+			"Ayakta duruyorum. Oturursam iş veriyorlar.",
+			"Kupam var, gölgem var. Acelen varsa sen geç.",
+		],
+		"refuse": [
+			"Peki. Sayımı kendime saklarım. Dokuzdu.",
+			"Dert değil. Bugün iki iş yaptım, biri buydu.",
+			"Olsun. Kule yine atar, bize sormuyor.",
+		],
+	},
+}
+
+# Sıradan misafirler: [metin, koşul], koşul boşsa her zaman
+const CHATTER := [
+	["Bir biraya dört buğday gidiyormuş. Ziyan olmamış.", ""],
+	["Bira güzel. Söylemeyin, fiyatı artar.", ""],
+	["Taverna büyüdü, bira pahalandı, kupa aynı kupa.", "tavern"],
+	["Bir biralık geldim. Bitmesin diye bakıyorum.", ""],
+	["Siparişim gecikirse küseceğim. Saatini de söyledim.", "order"],
+	["Kule yedi dedi. Yine. Başka sayı bilmiyor.", "seven"],
+	["Jetona on iki yazmışlar. Torunlar görür.", "token12"],
+	["Kule durmadan zar atıyor. Kim oynuyor, bilen yok.", ""],
+	["Kule konuştu, ormandan odun geldi. Sormadım.", "tree_token"],
+	["Sabah geldim, akşam oldu, bir hafta geçmiş.", "week70"],
+	["Ateş böcekleri çıktı. Hancı mumdan kısar artık.", "week80"],
+	["Hancıya selam verdim, gitti üç işçi aldı.", "workers8"],
+	["Hancı sise para verdi. Altından çim çıktı.", "empty"],
+	["Hancı hiç oturmuyor. Sandalye mi yok, sorsak mı?", ""],
+	["Hancı beni görünce sevindi. Keseyi de görmüştü.", ""],
+	["Komşu köy bizi kıskanıyor. Gittim, haberleri yok.", ""],
+	["Komşu köyde bira ucuzmuş. Yolda susuyorsun.", ""],
+	["Demirciye sessiz çalış dedim. Duymadı.", "smith"],
+	["Demirci bir sustu, herkes ne oldu diye baktı.", "smith"],
+	["Demirci sabahtan beri dövüyor. Örs şikâyetçi değil.", "smith"],
+	["Oduncu iki dal getirdi. Yürüyüşü bütün orman.", ""],
+	["Çiftçi tarlayı biçti, arkasını döndü, yine çıkmış.", ""],
+	["Değirmen bütün gün döndü, bir yere varamadı.", "mill"],
+	["Pencereye çiçek koymuşlar. Çiçeğin yeri benden iyi.", ""],
+	["Şölen varmış. Davetli değilim, erken geldim.", "feast"],
+]

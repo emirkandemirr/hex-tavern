@@ -9,8 +9,8 @@ class Fake extends RefCounted:
 
 func offers() -> Array:
 	return [
-		{"id": "promise", "guest": "a", "name": "Nazmi", "title": "Söz Ağızdan Çıkar", "quote": "Servis yavaş, masa sallanıyor, çorba yok. Bu akşam yine geldim. Bir hafta kimseyi bekletmeyin, belki yarın da gelirim.", "condition": "Hafta sonuna kadar en az 4 sipariş teslim et, hiç sipariş kaçırma.", "reward": 1},
-		{"id": "rival", "guest": "b", "name": "Kadir", "title": "Karşı Hancı", "quote": "Karşı hancıyı tanımam. Çok sevilen biriymiş. Bu hafta senden fazla bira satacakmış, öyle duydum.", "condition": "Bu hafta en az 138 bira sat. (Geçen hafta: 120)", "reward": 2, "penalty": "gelecek hafta 1 sipariş yuvası eksik (en az 1 kalır)"},
+		{"id": "promise", "guest": "a", "name": "Nazmi", "title": "Söz Ağızdan Çıkar", "quote": "Servis yavaş, masa sallanıyor, çorba yok. Bu akşam yine geldim. Bir hafta kimseyi bekletmeyin, belki yarın da gelirim.", "condition": "Hafta sonuna kadar en az 3 sipariş teslim et, en çok 1 sipariş kaçabilir.", "reward": 1},
+		{"id": "rival", "guest": "b", "name": "Kadir", "title": "Karşı Hancı", "quote": "Karşı hancıyı tanımam. Çok sevilen biriymiş. Bu hafta senden fazla bira satacakmış, öyle duydum.", "condition": "Bu hafta en az 138 bira sat, şölene verdiğin de sayılır. (Geçen hafta: 120)", "reward": 2, "penalty": "gelecek hafta 1 sipariş yuvası eksik (en az 1 kalır)"},
 		{"id": "dice", "guest": "c", "name": "Rıza", "title": "Zarın Sözü", "quote": "Kuleye bir soru sordum, sekiz dedi. Soruyu hatırlamıyorum ama cevap iyi. Sen de bir sayı seç.", "condition": "Zar kulesi hafta sonuna kadar seçtiğin sayıyı 3 kez atmalı.", "choices": [{"value": 8, "reward": 1, "odds": "çok olası"}, {"value": 10, "reward": 2, "odds": "belirsiz"}, {"value": 12, "reward": 3, "odds": "zor"}]}]
 
 func state(more := {}) -> Dictionary:
@@ -151,6 +151,10 @@ func test_balon_izler(t):
 	g.global_position.x += 40.0
 	await t.frames(2)
 	t.ok(s.bubble.position.x > x + 20.0, "balon karakteri izlemeli")
+	t.paused = true       # hafta sonu ekranı açılınca balon arkadan taşmamalı
+	var hidden: bool = not s.bubble.visible and not s.tail.visible
+	t.paused = false
+	t.ok(hidden and s.bubble.visible and s.is_talking(), "duraklayınca balon gizlenmeli, sonra sürmeli")
 	g.free()
 	await t.frames(2)
 	t.ok(not s.is_talking() and not s.bubble.visible, "karakter gidince balon kapanmalı")

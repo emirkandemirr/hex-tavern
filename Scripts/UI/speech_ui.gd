@@ -97,6 +97,13 @@ func stop():
 
 
 # ---------- akış ----------
+# Oyun durunca (hafta sonu ekranları) balon panelin arkasından taşmasın; söz devam edince kaldığı yerden sürer
+func _notification(what):
+	if bubble != null and what in [NOTIFICATION_PAUSED, NOTIFICATION_UNPAUSED]:
+		bubble.visible = talking and what == NOTIFICATION_UNPAUSED
+		tail.visible = bubble.visible
+
+
 func _process(delta):
 	if not talking:
 		_next()
@@ -129,7 +136,7 @@ func _chatter(delta: float):
 	if wait > 0.0:
 		return
 	wait = randf_range(GAP.x, GAP.y)
-	var guests: Array = source.speech_guests().filter(func(g): return is_instance_valid(g) and g.modulate.a > 0.5)
+	var guests: Array = source.speech_guests().filter(func(g): return is_instance_valid(g) and g.modulate.a > 0.99)   # kapıda belirip kaybolan konuşmaz
 	var lines: Array = source.speech_lines().filter(func(l): return l not in recent)
 	if guests.is_empty() or lines.is_empty():
 		return

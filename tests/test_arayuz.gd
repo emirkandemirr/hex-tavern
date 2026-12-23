@@ -319,3 +319,26 @@ func test_kucuk_pencere(t):
 	t.root.size = Vector2i(1920, 1080)
 	await t.frames(2)
 	t.ok(m.goal_how.get_theme_font_size("font_size") == 20 and m.menu_shelf.offset_top == shelf_top, "tam boy geri gelmeli")
+
+# Çok işçide bedel 4-5 haneye çıkar: düğmeden taşmaz, ada ve sayaca değmez
+func test_uzun_isci_bedeli(t):
+	var m = await t.open_game()
+	var g = t.root.get_node("GameManager")
+	for size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		t.root.size = size
+		m.fit_ui()
+		for workers in [5, 75, 90]:
+			g.workers_total = workers
+			for b in m.worker_info: m.worker_info[b]["n"] = 30
+			m.refresh_build_buttons()
+			await t.frames(2)
+			for b in m.worker_info:
+				var info = m.worker_info[b]
+				var price: Rect2 = info["cost"].get_global_rect()
+				var edge: float = b.get_global_rect().position.x
+				var above: bool = price.get_center().y < info["count"].get_global_rect().position.y
+				var l = b if above else info["count"]
+				var end: float = edge + 84.0 + l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+				t.ok(price.end.x <= edge + 270.0 and price.position.x >= end + 4.0, "%s, %d işçi: %s bedel %.0f-%.0f, yazı sonu %.0f" % [size, workers, b.text, price.position.x - edge, price.end.x - edge, end - edge])
+	t.root.size = Vector2i(1920, 1080)
+	m.fit_ui()

@@ -214,6 +214,7 @@ var goal_step: Label         # "Hedef 3/8"
 var goal_count: Label        # "0/2"
 var goal_panel: PanelContainer
 var orders_panel: Control
+var guests: Node             # Scripts/Managers/guests.gd: görev misafirleri ve sözler
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
 var new_game_panel: PanelContainer
 
@@ -269,6 +270,9 @@ func _ready():
 	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())
 	$CanvasLayer.add_child(tips)
+	guests = preload("res://Scripts/Managers/guests.gd").new()
+	guests.setup(self)
+	add_child(guests)
 	if save.is_empty():
 		get_tree().create_timer(1.0, false).timeout.connect(tips.tip.bind("hosgeldin"))
 	if GameManager.save_was_corrupt:
@@ -282,6 +286,7 @@ func _ready():
 	GameManager.feast_changed.connect(func():
 		update_goal_ui()
 		save_now.call_deferred())
+	GameManager.quest_changed.connect(func(): save_now.call_deferred())
 	setup_view3d()
 	
 	if build_menu:
@@ -756,6 +761,7 @@ func refresh_build_buttons():
 	for b in worker_info:
 		worker_info[b]["cost"].show_cost({"gold": fee}, GameManager.resources)
 		UIStyle.set_kind(b, "btn", GameManager.resources["gold"] < fee)
+	fit_worker_costs()
 	set_menu_info(info_id)
 
 func start_placing_building(building_scene):
@@ -882,7 +888,7 @@ func update_worker_counts():
 
 	for d in [[build_button, wood_count], [farmer_button, wheat_count], [miner_button, stone_count]]:
 		if worker_info.has(d[0]):
-			worker_info[d[0]]["count"].text = "%d çalışıyor" % d[1]
+			worker_info[d[0]]["n"] = d[1]
 	refresh_build_buttons()      # sıradaki işçinin bedeli
 
 
@@ -980,7 +986,7 @@ func setup_ui_theme():
 		UIStyle.inside(b, cost, Rect2(204, 9, 70, 30))
 		var count = UIStyle.text("", 18, true)
 		UIStyle.inside(b, count, Rect2(84, 36, 180, 26))
-		worker_info[b] = {"cost": cost, "count": count}
+		worker_info[b] = {"cost": cost, "count": count, "n": 0}
 	update_worker_counts()
 	var mp = Panel.new()
 	menu_shelf = mp
@@ -1027,9 +1033,21 @@ func fit_ui():
 		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
 		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
 		UIStyle.place_inside(b.get_meta("status"), Rect2(102, 44 + 2 * t, 142, 30))
+	fit_worker_costs()
+
+# Bedel sağa yaslı: hane arttıkça sola büyür, düğmeden taşmaz. Küçük pencerede alt satıra iner,
+# ad ile çivi arasına sıkışmasın; oraya da sığmayacak kadar uzunsa sayaç yazısı kısalır.
+func fit_worker_costs():
 	for b in worker_info:
-		# küçük pencerede bedel alt satıra iner, ad ile çivi arasına sıkışmasın
-		UIStyle.place_inside(worker_info[b]["cost"], Rect2(204, 9 + 24 * t, 70, 30))
+		var cost = worker_info[b]["cost"]
+		var w: float = cost.get_combined_minimum_size().x
+		var wide = w > 74.0      # 1080'de 5, küçük pencerede 4 hane
+		var words = ("%d işçi" if wide else "%d çalışıyor") % worker_info[b]["n"]
+		if worker_info[b]["count"].text != words:
+			worker_info[b]["count"].text = words
+		var at = Rect2(minf(204.0, 268.0 - w), 9 + 24 * (1.0 if wide else UIStyle.small), w, 30)
+		if cost.get_meta("at") != at:
+			UIStyle.place_inside(cost, at)
 
 # Kaynak kirişi: tavana zincirle asılı, içindeki sayılar kadar geniş
 func setup_beam():

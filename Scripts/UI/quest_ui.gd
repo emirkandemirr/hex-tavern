@@ -126,12 +126,19 @@ static func result_line(r: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	var text := "%s: görev tutmadı" % r["title"]
 	if r["ok"]:
-		text = "%s: görev tamam, +%d hatır" % [r["title"], r["reward"]]
+		text = "%s: görev tamam, +%d hatır" % [r["title"], r["reward"]] if r["reward"] > 0 else "%s: görev tamam. Hatır zaten dolu" % r["title"]
 		row.add_child(UIStyle.ornament("seal", 36))
 	elif r.get("penalty", "") != "":
 		text += ", " + r["penalty"]
 	row.add_child(UIStyle.text(text, 22, false, true))
 	return row
+
+
+# Sonuç balonunun alt satırı
+static func done_text(r: Dictionary) -> String:
+	if not r["ok"]:
+		return "Görev tutmadı"
+	return "Görev tamam: +%d hatır" % r["reward"] if r["reward"] > 0 else "Görev tamam. Hatır zaten dolu"
 
 
 # Avantaj ve davet ekranının altına: düğme ve eldeki hatır. beside: aynı satıra alınacak düğme

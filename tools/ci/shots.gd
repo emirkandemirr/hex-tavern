@@ -1,5 +1,6 @@
 extends SceneTree
 # Görsel kontrol: sabit bir sahne kurar, gün içi 3 an ve yakın plan, açık menü + 3 sipariş ve hafta sonu ekranlarını çeker, fps ölçer.
+# Sonra misafir görevlerini 1080 ve 720 pencerede çeker: gorev_*_1080.png, gorev_*_720.png.
 # Kullanım: bash tools/ci/shots.sh <çıktı_klasörü>
 var out: String
 func _initialize():
@@ -68,4 +69,46 @@ func run():
 	var t0 = Time.get_ticks_usec(); await wait(400)
 	var fps = 400e6 / (Time.get_ticks_usec() - t0)
 	print("PERF fps %.0f ucgen %d cizim %d" % [fps, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+	for size in [Vector2i(1920, 1080), Vector2i(1280, 720)]: await quests(gm, size)
 	quit(0 if fps >= 90 else 1)
+
+func quests(gm, size: Vector2i):
+	root.size = size
+	gm.reset_game()
+	gm.tips_seen = {"*": true}
+	change_scene_to_file("res://Scenes/UI/main.tscn")
+	await wait(20)
+	var m = current_scene
+	m.win_seen = true      # tebrik paneli açılmasın
+	var say = m.guests.speech_ui
+	var tag := "_%d" % size.y
+	gm.goal_index = gm.GOALS.size(); gm.goal_changed.emit()
+	gm.week = 5; gm.beers_last_week = 120; gm.tavern_level = 3; gm.favors = 2; gm.reputation = 22; gm.feast_stars = 4
+	gm.resources.merge({"gold": 6200, "wood": 310, "stone": 240, "wheat": 60, "beer": 40}, true)
+	for o in [["beer", 5, 202], ["wood", 15, 157], ["stone", 12, 162]]:
+		gm.orders.append({"item": o[0], "qty": o[1], "reward": o[2], "left": 45.0 + 20.0 * gm.orders.size(), "total": 100.0})
+	gm.orders_changed.emit()
+	m.update_ui_all()
+	gm.quest_due = true; gm.week_time = gm.QUEST_ARRIVE
+	await create_timer(5.0).timeout
+	say.stop(); say.wait = 99.0
+	await wait(3); await shot("gorev_kapida" + tag)
+	m.guests.quest_ui.open()
+	await wait(10); await shot("gorev_kart" + tag)
+	m.guests.quest_ui.close(); m.guests.quest_ui.accepted.emit(1, 0)
+	await create_timer(0.6).timeout; await shot("gorev_kabul_balon" + tag)
+	await create_timer(8.0).timeout
+	m.get_node("WorldMap/Tavern").spawn_guest()
+	await create_timer(1.0).timeout
+	say.wait = 0.0
+	await create_timer(0.6).timeout; await shot("gorev_musteri_balon" + tag)
+	gm.quest = {"id": "promise", "reward": 1, "need": gm.PROMISE_ORDERS, "orders": gm.stats["orders_done"] - gm.PROMISE_ORDERS + 1, "failed": gm.week_stats["failed"] - 1, "beers": 0, "number": 0, "hits": 0}
+	await wait(30); await shot("gorev_fis" + tag)
+	if size.y == 720: gm.quest["orders"] -= 1; gm.favors = gm.FAVOR_MAX      # 1080: tutmadı, 720: tuttu ve hatır dolu
+	gm.week_time = gm.WEEK_LENGTH
+	await wait(20); await shot("gorev_ozet" + tag)
+	press(m, ["Devam"]); await wait(5); await shot("gorev_avantaj" + tag)
+	press(m, gm.PERKS.values().map(func(k): return k["name"])); await wait(5); await shot("gorev_davetler" + tag)
+	press(m, ["Bu hafta şölen yok"])
+	await create_timer(0.6).timeout; await shot("gorev_sonuc_balon" + tag)
+	if paused: print("FAIL görev sahnesinde oyun duraklı kaldı")
