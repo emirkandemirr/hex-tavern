@@ -1,6 +1,6 @@
 # 0.7 Köyden şehre (ONAYLANDI, 22 Aralık 2026)
 
-Yazan: seviye-genisleme, 22 Aralık 2026. Sürüm numarası 0.8 oldu. **Köy aşaması 0.8.0'da yapıldı** (24 Aralık); geçerli sayılar ve sapmalar `KARARLAR.md` içinde. **Kasaba 0.8.1'de yapıldı.** Şehir daha kodlanmadı.
+Yazan: seviye-genisleme, 22 Aralık 2026. Sürüm numarası 0.8 oldu. **Köy aşaması 0.8.0'da yapıldı** (24 Aralık); geçerli sayılar ve sapmalar `KARARLAR.md` içinde. **Kasaba 0.8.1'de yapıldı.** **Şehir 0.8.2'de yapıldı;** surlar ordu sürümünde.
 **Görüntüler:** `art/sehir/asama_1.png` ... `asama_4.png`, surlu hali `asama_4_surlu.png`. Kaba taslak: mahalleler, iki katlı evler, kapı, sur ve taş zemin yalnız kütledir; ev, pazar ve yol gerçek modeldir.
 
 ## Kısa özet

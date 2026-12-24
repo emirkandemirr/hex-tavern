@@ -318,6 +318,12 @@ func village() -> bool:
 			if id == "yok": continue
 			g.resources.merge(rich, true); g.district_offer = [id]; g.district_week = 0
 			put_village(id, g.district_cost())
+		if OS.get_environment("KASABA") == "sehir":      # bedava şehir
+			while g.houses < 14:
+				g.resources.merge(rich, true)
+				if not put_village("house", g.house_cost()): break
+			g.stage = 3
+			m.refresh_fog()
 		g.resources = had
 		g.district_offer = []
 		v.refresh()
@@ -339,7 +345,7 @@ func village() -> bool:
 			var list := want.split(",")
 			g.district_offer = [] if want == "yok" or list.size() <= g.districts.size() else [list[g.districts.size()]]
 		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
-		if g.stage == 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
+		if g.stage >= 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
 	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())

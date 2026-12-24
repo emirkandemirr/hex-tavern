@@ -9,6 +9,7 @@ const MIN_POS := Vector2(12, 330)      # harita hücre merkezleri + üstte aray�
 const MAX_POS := Vector2(1650, 1096)
 const TOP_UI := 190.0                  # kaynak kirişi + hafta çubuğu (ekran)
 var reveal_tween: Tween
+var room := Vector2.ZERO               # şehirde harita büyüyünce eklenen pay (main.refresh_fog)
 
 # Çatısı (dünya y'si) üst arayüzün arkasında kalan yapı için yalnız gerektiği kadar yukarı kayar
 func reveal(top_y: float):
@@ -16,7 +17,7 @@ func reveal(top_y: float):
 	if y < position.y:
 		if reveal_tween: reveal_tween.kill()
 		reveal_tween = create_tween()
-		reveal_tween.tween_property(self, "position:y", maxf(y, MIN_POS.y), 0.5).set_trans(Tween.TRANS_SINE)
+		reveal_tween.tween_property(self, "position:y", maxf(y, MIN_POS.y - room.y), 0.5).set_trans(Tween.TRANS_SINE)
 
 # Tavernanın içindeyken harita bıraktığı yerde kalır
 func _away() -> bool:
@@ -27,7 +28,7 @@ func _process(delta):
 		return
 	# 1. HAREKET (WASD veya Ok Tuşları)
 	var input_dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	position = (position + input_dir * move_speed * delta).clamp(MIN_POS, MAX_POS)
+	position = (position + input_dir * move_speed * delta).clamp(MIN_POS - room, MAX_POS + room)
 
 	# 2. ZOOM (Mouse Tekerleği) - Godot'nun Input Map'ine girmeden hızlı yol:
 	if Input.is_action_just_released("ui_text_scroll_up"): # Tekerlek Yukarı (Bazen tuş atamak gerekir)

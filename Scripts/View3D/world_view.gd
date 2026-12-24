@@ -115,7 +115,7 @@ func _ready():
 		has_model(n)
 	var dirt_fallback: Mesh = null
 	var kinds: Array = ["grass", "fog"] + DIRT_MODELS.keys()
-	for n in MEADOW_MODELS.values() + ["tile_plain", "tile_plaza"]:
+	for n in MEADOW_MODELS.values() + ["tile_plain", "tile_plaza", "tile_cobble_a", "tile_cobble_b"]:
 		if has_model(n):
 			kinds.append(n)
 	for k in kinds:
@@ -437,12 +437,13 @@ func rebuild_roads():
 	for p in roads:
 		lists[p] = []
 	var square := plaza()
+	var gate_cell = main.village.gate().get("cell")
 	for c in main.village.roads:
 		if square.has(c):      # döşeli meydanda ayrıca yol çizilmez
 			continue
 		var bits := 0
 		for n in tile_map.get_surrounding_cells(c):
-			if main.village.roads.has(n) or n in doors.get(c, []) or square.has(n):
+			if main.village.roads.has(n) or n in doors.get(c, []) or square.has(n) or (c == gate_cell and n == main.village.gate_side(c)):
 				var d := cell_pos(n) - cell_pos(c)
 				bits |= 1 << posmod(roundi(atan2(-d.z, d.x) / (PI / 3.0)), 6)
 		var pick: Array = road_pick[bits]
@@ -464,10 +465,25 @@ func plaza() -> Dictionary:
 	for p in main.village.places:
 		if p["id"] == "market" and p != main.village.moving:
 			out[p["cell"]] = true
+	if GameManager.stage >= 3:      # taverna taşların ortasında yeşil ada kalmasın
+		out[main.village.home()] = true
 	if GameManager.stage >= 2:
 		for c in main.village.front():
 			if fog_layer.get_cell_source_id(c) == -1:
 				out[c] = true
+	return out
+
+# Şehirde evlerin, mahallelerin ve sur içinde kalan yolun altı taş döşenir
+func streets() -> Dictionary:
+	var out := {}
+	if GameManager.stage < 3 or not grounds.has("tile_cobble_a") or not grounds.has("tile_cobble_b"):
+		return out
+	for p in main.village.houses + main.village.places:
+		if p != main.village.moving:
+			out[p["cell"]] = true
+	for c in main.village.linked:
+		if main.village.ring(c) <= main.village.GATE_RING:
+			out[c] = true
 	return out
 
 func rebuild_town():
@@ -871,6 +887,12 @@ func update_view(n: Node2D, v: Dictionary):
 	var sp: Sprite2D = n.get_node("Sprite2D")
 	var root: Node3D = v["root"]
 	var pos := to3(sp.global_position)
+	if v["kind"] == "building_gate":      # hücrenin ortasında değil, dış kenarında durur
+		var c := tile_map.local_to_map(tile_map.to_local(sp.global_position))
+		var out: Vector3 = cell_pos(main.village.gate_side(c)) - cell_pos(c)
+		if out != Vector3.ZERO:
+			pos += out * 0.5
+			root.rotation.y = atan2(out.x, out.z)
 	if not pos.is_equal_approx(root.position):
 		root.position = pos
 		if main.current_ghost != n:
@@ -1009,6 +1031,7 @@ func rebuild_ground():
 		if grounds.has("tile_plain"):
 			plain[c] = true
 	var square := plaza()
+	var paved := streets()
 	var lists := {}
 	for k in grounds:
 		lists[k] = []
@@ -1018,6 +1041,9 @@ func rebuild_ground():
 		var src := tile_map.get_cell_source_id(c)
 		if square.has(c):
 			lists["tile_plaza"].append(c)
+			continue
+		if paved.has(c):
+			lists["tile_cobble_a" if absi(c.x + c.y * 2) % 3 != 0 else "tile_cobble_b"].append(c)
 			continue
 		if plain.has(c):
 			lists[8 if src != 1 and grounds.has(8) else "tile_plain"].append(c)

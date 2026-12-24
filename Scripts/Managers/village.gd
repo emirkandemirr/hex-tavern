@@ -7,7 +7,8 @@ const FloatText = preload("res://Scripts/WorkerScr/float_text.gd")
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const HOUSE := "res://Scenes/Buildings/House.tscn"
 const KINDS := ["building_house_a", "building_house_b", "building_house_c"]
-const PLACES := {"market": "building_market", "bakers": "building_guild_bakers", "coopers": "building_guild_coopers",
+const GATE_RING := 4            # kapı, tavernadan bu kadar uzaktaki yol hücresinin dış kenarında: ilerideki sur çizgisi
+const PLACES := {"gate": "building_gate", "market": "building_market", "bakers": "building_guild_bakers", "coopers": "building_guild_coopers",
 	"carpenters": "building_guild_carpenters", "dicers": "building_guild_dicers", "minstrels": "building_guild_minstrels"}
 
 signal changed                 # yol ya da ev değişti: görünüm yeniden kurulur
@@ -56,6 +57,45 @@ func front() -> Array:
 	return near(home()).filter(func(c): return main.cell_to_world(c).y > y + 1.0)
 
 
+# Tavernaya uzaklık (hücre); GATE_RING + 1'den ötesi yazılmaz
+var _rings := {}
+
+func ring(c: Vector2i) -> int:
+	if _rings.is_empty():
+		_rings[home()] = 0
+		var edge := [home()]
+		for d in range(1, GATE_RING + 2):
+			var next := []
+			for e in edge:
+				for n in near(e):
+					if not _rings.has(n):
+						_rings[n] = d
+						next.append(n)
+			edge = next
+	return _rings.get(c, 99)
+
+
+func gate() -> Dictionary:
+	for p in places:
+		if p["id"] == "gate":
+			return p
+	return {}
+
+
+# Kapının baktığı dış komşu: yol dışarı sürüyorsa oraya, yoksa gelen yolun tam karşısına
+func gate_side(c: Vector2i) -> Vector2i:
+	var here: Vector2 = main.cell_to_world(c)
+	var from: Vector2 = here - main.cell_to_world(home())
+	for n in near(c):
+		if linked.get(n, 99) < linked.get(c, 99):
+			from = here - main.cell_to_world(n)
+	var out: Array = near(c).filter(func(n): return ring(n) > GATE_RING)
+	if out.is_empty():
+		return c
+	var score := func(n): return (main.cell_to_world(n) - here).normalized().dot(from.normalized()) + (2.0 if roads.has(n) else 0.0)
+	return out.reduce(func(a, b): return b if score.call(b) > score.call(a) else a)
+
+
 func describe(c: Vector2i) -> String:
 	var p := thing_at(c)
 	if p.is_empty():
@@ -63,6 +103,8 @@ func describe(c: Vector2i) -> String:
 	var s: String = "Ev: %d kişi" % GameManager.HOUSE_FOLK
 	if p["id"] == "market":
 		s = "Pazar. Öne çıkan: %s" % GameManager.dish_name(GameManager.featured) if GameManager.featured != "" else "Pazar"
+	elif p["id"] == "gate":
+		s = "Şehir kapısı"
 	elif p["id"] != "house":
 		s = GameManager.DISTRICTS[p["id"]]["name"]
 	return s + "\nTıkla: bedava taşı"
@@ -75,6 +117,8 @@ func why(id: String, c: Vector2i) -> String:
 	if id == "house":
 		var ok := near(c).any(func(n): return roads.has(n) or not (house_at(n).is_empty() or house_at(n) == moving))
 		return "" if ok else "Ev bir yolun ya da başka bir evin yanına kurulur."
+	if id == "gate":      # yolun üstünde durur, hücre kaplamaz
+		return "" if linked.has(c) and ring(c) == GATE_RING else "Kapı, tavernadan %d hücre uzaktaki bağlı yola kurulur." % GATE_RING
 	if id == "market":
 		if c in front():
 			return "Tavernanın önü meydan kalsın. Pazarı onun yanına kur."
@@ -91,6 +135,7 @@ func cost(id: String) -> Dictionary:
 		"road": return GameManager.ROAD_COST
 		"house": return GameManager.house_cost()
 		"market": return GameManager.MARKET_COST
+		"gate": return GameManager.GATE_COST
 	return GameManager.district_cost()
 
 
@@ -102,6 +147,11 @@ func start(id: String):
 		main.error("Önce kuruluş şölenini ver, sonra yeni aileler gelir." if GameManager.stage == 0 else "Burası şimdilik bu kadar ev alır.")
 		return
 	if id == "market" and GameManager.market:
+		return
+	if id == "gate" and (GameManager.stage < 3 or GameManager.gate):
+		return
+	if id == "gate" and not linked.keys().any(func(c): return ring(c) == GATE_RING):
+		main.error("Önce yolu uzat: tavernadan %d hücre uzağa varsın." % GATE_RING)
 		return
 	if GameManager.DISTRICTS.has(id) and GameManager.why_district(id) != "":
 		main.error(GameManager.why_district(id))
@@ -127,7 +177,7 @@ func _ghost(id: String):
 func place():
 	var id: String = main.placing_id
 	var c: Vector2i = main.world_to_cell(main.current_ghost.position)
-	var bad := why(id, c) if main.is_tile_free(main.current_ghost.position) else "Burası dolu. Boş bir hex seç."
+	var bad := why(id, c) if id == "gate" or main.is_tile_free(main.current_ghost.position) else "Burası dolu. Boş bir hex seç."
 	if bad != "":
 		main.error(bad)
 		return
@@ -156,6 +206,8 @@ func place():
 				GameManager.market_hold = false
 				GameManager.featured = GameManager.menu[0]
 				main.tips.notify("Pazar açıldı. Soldaki Köy düğmesinden bir yemeği öne çıkar, daha çok istenir.", "iyi")
+			elif id == "gate":
+				main.tips.notify("Şehir kapısı dikildi. Misafirler artık buradan girer.", "iyi")
 			else:
 				GameManager.build_district(id)
 				main.tips.notify("%s mahallesi kuruldu. %s" % [GameManager.DISTRICTS[id]["name"], GameManager.DISTRICTS[id]["text"]], "iyi")
@@ -184,6 +236,9 @@ func cancel():
 
 # Yol elindeyken döşeli hücreye tık: taş geri gelir
 func lift_road(c: Vector2i):
+	if gate().get("cell", home()) == c:
+		main.error("Bu yolun üstünde kapı var. Önce kapıyı taşı.")
+		return
 	roads.erase(c)
 	for k in GameManager.ROAD_COST:
 		GameManager.add_resource(k, GameManager.ROAD_COST[k])
@@ -221,8 +276,9 @@ func refresh():
 				queue.append(n)
 	GameManager.houses = houses.size()
 	GameManager.market = places.any(func(p): return p["id"] == "market")
-	for i in houses.size():      # kasabada üç evden ikisi iki kata çıkar
-		houses[i]["node"].set_meta("tall", GameManager.stage >= 2 and i % 3 != 2)
+	GameManager.gate = not gate().is_empty()
+	for i in houses.size():      # kasabada üç evden ikisi, şehirde hepsi iki kata çıkar
+		houses[i]["node"].set_meta("tall", GameManager.stage >= 3 or GameManager.stage == 2 and i % 3 != 2)
 	GameManager.road_ready = linked.size() >= GameManager.ROAD_NEED and _reaches_work()
 	GameManager.village_changed.emit()
 	changed.emit()
@@ -240,7 +296,11 @@ func walk() -> Array:
 	if linked.is_empty():
 		return []
 	var c: Vector2i = linked.keys().reduce(func(a, b): return b if linked[b] > linked[a] else a)
-	var out := [main.cell_to_world(c)]
+	var out := []
+	if linked.has(gate().get("cell")):      # şehirde kapının dışından girilir
+		c = gate()["cell"]
+		out.append(main.cell_to_world(gate_side(c)))
+	out.append(main.cell_to_world(c))
 	while linked[c] > 1:
 		for n in near(c):
 			if linked.get(n, 99) == linked[c] - 1:
@@ -259,13 +319,17 @@ func found():
 		FXLib.confetti(t, t.get_node("Sprite2D").position + Vector2(dx, -70.0))
 	for h in houses + places:
 		FXLib.confetti(h["node"], Vector2(0, -40))
-	main.tips.notify("Kuruluş şöleni verildi. Tavernanın çevresi artık bir köy!" if GameManager.stage == 1 else "Köy kasaba oldu! Meydan döşendi. Soldaki Kasaba düğmesinden ilk mahalleni seç.", "iyi")
+	main.refresh_fog()      # şehirde harita bir halka büyür
+	main.tips.notify(["", "Kuruluş şöleni verildi. Tavernanın çevresi artık bir köy!",
+		"Köy kasaba oldu! Meydan döşendi. Soldaki Kasaba düğmesinden ilk mahalleni seç.",
+		"Kasaba şehir oldu! Sokaklar döşendi, haritanın kenarında yeni bölgeler var. Şehir düğmesinden kapını dik."][GameManager.stage], "iyi")
 	var cam: Camera2D = main.get_node("Camera2D")
-	if main.inside or cam.zoom.x <= 1.0:
+	var wide := 0.9 if GameManager.stage >= 3 else 1.0
+	if main.inside or cam.zoom.x <= wide:
 		return
 	var z := cam.zoom
 	var tw := cam.create_tween()      # köyün tamamı bir an görünsün
-	tw.tween_property(cam, "zoom", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(cam, "zoom", Vector2.ONE * wide, 0.9).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(1.6)
 	tw.tween_property(cam, "zoom", z, 0.9).set_trans(Tween.TRANS_SINE)
 

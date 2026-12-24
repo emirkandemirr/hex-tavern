@@ -119,11 +119,18 @@ const ROOF = 92.0            # hücre merkezinden çatıya, dünya pikseli
 func reveal_cell(cell: Vector2i):
 	$Camera2D.reveal(world_map.to_global(cell_to_world(cell)).y - ROOF)
 
+# Şehir olunca harita her yönde bir hücre büyür: yalnız sisin sınırı değişir, açılmış hiçbir hücre oynamaz
+func map_grow() -> int:
+	return 1 if GameManager.stage >= 3 else 0
+
 func refresh_fog():
 	fog_layer.clear()
+	var low = MAP_MIN - Vector2i.ONE * map_grow()
+	var high = MAP_MAX + Vector2i.ONE * map_grow()
+	$Camera2D.room = Vector2(131.0, 82.5) * map_grow()
 	for c in tile_map.get_used_cells():
 		for n in tile_map.get_surrounding_cells(c):
-			if tile_map.get_cell_source_id(n) == -1 and n.x >= MAP_MIN.x and n.y >= MAP_MIN.y and n.x <= MAP_MAX.x and n.y <= MAP_MAX.y:
+			if tile_map.get_cell_source_id(n) == -1 and n.x >= low.x and n.y >= low.y and n.x <= high.x and n.y <= high.y:
 				fog_layer.set_cell(n, 1, Vector2i(0, 0))
 
 # Bölge içeriği oyun tohumundan gelir, açma sırasından bağımsızdır (studio/seviye/genisleme.md C1)
@@ -459,7 +466,7 @@ func _unhandled_input(event):
 				var gc = world_to_cell(current_ghost.position)
 				if placing_id == "road" and village.roads.has(gc):
 					village.lift_road(gc)
-				elif is_tile_free(current_ghost.position):
+				elif is_tile_free(current_ghost.position) or placing_id == "gate":
 					place_building()
 				elif fog_layer.get_cell_source_id(gc) != -1:
 					error("Önce elindekini yerleştir.")
@@ -682,7 +689,7 @@ func is_tile_free(target_pos: Vector2) -> bool:
 
 # Boş ve elindeki yapının kuralına uygun
 func can_place(pos: Vector2) -> bool:
-	return is_tile_free(pos) and (village == null or village.why(placing_id, world_to_cell(pos)) == "")
+	return (is_tile_free(pos) or placing_id == "gate") and (village == null or village.why(placing_id, world_to_cell(pos)) == "")
 
 const MENU_RISE = 330.0      # menünün ekrana çıktığı yol: iki sıra kart
 

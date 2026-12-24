@@ -40,7 +40,9 @@ func _ready():
 	village_btn.visible = false
 	UIStyle.button(village_btn, 19, "btn_main", Vector4(14, 4, 14, 6))
 	head.add_child(village_btn)
-	GameManager.founded.connect(update_rep)
+	GameManager.founded.connect(func():
+		update_rep()
+		name_village())
 	add_child(plate)
 	list = VBoxContainer.new()
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -180,7 +182,7 @@ func _process(delta):
 	if more != null:
 		refresh_buttons()
 	var show_village: bool = GameManager.village_open() and not inside
-	village_btn.text = "Kasaba" if GameManager.stage >= 2 else "Köy"
+	name_village()
 	if village_btn.visible != show_village:
 		village_btn.visible = show_village
 		if show_village and GameManager.stage == 0:
@@ -196,3 +198,6 @@ func _deliver(o: Dictionary):
 		main.save_now.call_deferred()
 	elif o in GameManager.orders:
 		main.error(GameManager.missing_text(GameManager.order_needs(o)))
+
+func name_village():
+	village_btn.text = GameManager.STAGE_NAMES[maxi(1, GameManager.stage)]

@@ -614,7 +614,13 @@ func reserved(res: String) -> int:
 		n += MARKET_COST.get(res, 0)
 	return n
 
+# Şölene bira ayrılıyor ve daha yetmiyor: buğday ekmeğe değil biraya gider
+func saving_beer() -> bool:
+	return (feast.get("hold", false) and feast["beer_left"] > 0 or founding_held() > 0) and resources["beer"] < reserved("beer")
+
 func portions(id: String) -> int:             # ayrılmamış malzemeyle kaç porsiyon çıkar
+	if id == "bread" and saving_beer():
+		return 0
 	var n = 1000000
 	for k in RECIPES[id]["needs"]:
 		n = mini(n, maxi(0, resources[k] - reserved(k)) / RECIPES[id]["needs"][k])
@@ -626,7 +632,7 @@ func beer_goal() -> int:
 			+ (0 if feast.get("hold", true) else feast["beer_left"])
 
 func can_brew(wheat: int) -> bool:
-	return resources["wheat"] - reserved("wheat") - (BREAD_WHEAT if "bread" in menu else 0) >= wheat and resources["beer"] < beer_goal()
+	return resources["wheat"] - reserved("wheat") - (BREAD_WHEAT if "bread" in menu and not saving_beer() else 0) >= wheat and resources["beer"] < beer_goal()
 
 func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türünden önce
 	return RECIPES[id]["price"] * (1.0 + PRICE_LEVEL * tavern_level)
@@ -640,7 +646,7 @@ func free_seats() -> Array:
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
 
 func crowd() -> float:
-	return (CROWD[0] + CROWD[1] * reputation + (TOWN_CROWD if stage >= 2 else 0.0)) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
+	return (CROWD[0] + CROWD[1] * reputation + TOWN_CROWD[stage]) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
 
 func crowd_gap() -> float:                    # iki müşteri arası, sn
 	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
@@ -811,11 +817,12 @@ const HOUSE_FLAT = 3                    # ilk evler aynı fiyat
 const HOUSE_GROWTH = 1.12
 const HOUSE_FOLK = 3                    # bir evdeki kişi
 const HOUSE_HELP = 10                   # işçi bedelini en çok bu kadar ev düşürür
-const HOUSE_LIMIT = [3, 10, 14]         # aşamaya göre
-const FOUND_BEER = [60, 150]            # sıradaki aşamanın şöleni
-const FOUND_HOUSES = [3, 7]             # ve istediği ev
-const STAGE_NAMES = ["", "Köy", "Kasaba"]
-var stage: int = 0                      # 0 = han, 1 = köy, 2 = kasaba
+const HOUSE_LIMIT = [3, 10, 14, 18]         # aşamaya göre
+const FOUND_BEER = [60, 150, 300]            # sıradaki aşamanın şöleni
+const FOUND_HOUSES = [3, 7, 14]             # ve istediği ev
+const FOUND_DISTRICTS = 2               # şehrin istediği mahalle
+const STAGE_NAMES = ["", "Köy", "Kasaba", "Şehir"]
+var stage: int = 0                      # 0 = han, 1 = köy, 2 = kasaba, 3 = şehir
 var houses: int = 0                     # village.gd yazar
 var road_ready := false                 # village.gd yazar
 var founding: int = 0                   # şölene verilen bira
@@ -843,7 +850,9 @@ func founding_room() -> int:           # şimdi verilebilecek bira
 	return resources["beer"] - reserved("beer") + founding_held()
 
 func can_found() -> bool:
-	return stage < FOUND_BEER.size() and houses >= FOUND_HOUSES[stage] and (road_ready if stage == 0 else market)
+	if stage >= FOUND_BEER.size() or houses < FOUND_HOUSES[stage]:
+		return false
+	return [road_ready, market, districts.size() >= FOUND_DISTRICTS][stage]
 
 # Kuruluş şöleni için masalardan saklanan bira
 func founding_held() -> int:
@@ -867,11 +876,11 @@ func give_founding() -> int:
 		village_changed.emit()
 	return n
 
-# -- KASABA -- pazar bir yemeği öne çıkarır; beş mahalleden ikisi kurulur, haftada en çok biri, dönüşü yok (sehir.md).
+# -- KASABA VE ŞEHİR -- pazar bir yemeği öne çıkarır; beş mahalleden ikisi, şehirde üçü kurulur, haftada en çok biri, dönüşü yok (sehir.md).
 const MARKET_COST = {"beer": 20, "wheat": 60, "wood": 120, "stone": 80}
 const MARKET_PULL = 0.4                 # masaların bu kadarı öne çıkan yemeği ister
 const BREAD_WHEAT = 10                  # ekmek asılıyken bira bu kadar buğdaya dokunmaz
-const TOWN_CROWD = 5.0                  # kasabada haftada gelen fazladan masa
+const TOWN_CROWD = [0.0, 0.0, 5.0, 10.0]      # aşamaya göre haftada gelen fazladan masa
 const DISTRICTS = {
 	"bakers": {"name": "Fırıncılar", "text": "Tahtada bir yer daha açılır, menüye ekmek gelir: buğdaydan, beklemeden."},
 	"coopers": {"name": "Fıçıcılar", "text": "Haftada bir 30 bira ayır. Gelecek hafta %60 pahalı satılır."},
@@ -879,13 +888,15 @@ const DISTRICTS = {
 	"dicers": {"name": "Zarcılar", "text": "Haftada bir jetonun sayısını 6 ya da 8 yap: kulede en sık gelenler."},
 	"minstrels": {"name": "Çalgıcılar", "text": "Her hafta sonu avantajı ya da daveti bir kez bedava yeniden çek."},
 }
-const DISTRICT_COST = [{"gold": 2500, "wood": 400, "stone": 200}, {"gold": 3750, "wood": 600, "stone": 300}]
-const DISTRICT_MAX = [0, 0, 2]          # aşamaya göre
+const DISTRICT_COST = [{"gold": 2500, "wood": 400, "stone": 200}, {"gold": 3750, "wood": 600, "stone": 300}, {"gold": 5000, "wood": 800, "stone": 400}]
+const GATE_COST = {"wood": 200, "stone": 300}
+const DISTRICT_MAX = [0, 0, 2, 3]          # aşamaya göre
 const CARVED = 0.75                     # marangozların altın ve odun bedeli
 const AGED_BEER = 30
 const AGED_PRICE = 1.6
 var market := false                     # village.gd yazar
 var market_hold := false                # pazar için buğday ve bira ayrılıyor
+var gate := false                       # şehir kapısı duruyor; village.gd yazar
 var featured := ""                      # pazarın öne çıkardığı yemek
 var districts: Array = []               # kurulan mahalleler, sırayla
 var district_offer: Array = []          # kalanlardan önerilen ikisi; kapat-aç yenisini çektirmez
@@ -956,6 +967,7 @@ func town_state() -> Dictionary:
 
 func load_town(d: Dictionary):
 	market = false
+	gate = false
 	founding_hold = bool(d.get("founding_hold", false))
 	market_hold = bool(d.get("market_hold", false))
 	featured = str(d.get("featured", ""))
