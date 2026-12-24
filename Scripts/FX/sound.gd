@@ -1,5 +1,5 @@
 extends Node
-# Ortam sesi. İçeride ocak ve uğultu döner, ara sıra kadeh ve gülme gelir; dışarıda alet vuruşları duyulur.
+# Ortam sesi. İçeride ocak ve uğultu döner, kadehler görüntüyle birlikte tokuşur, ara sıra gülme gelir; dışarıda alet vuruşları duyulur.
 # Tek seferlik arayüz sesleri main.gd play_sfx'tedir. Sesler: node art-src/make_sfx.js
 
 const DIR := "res://Assets/Audio/SFX/"
@@ -22,7 +22,6 @@ var shots: Array[AudioStreamPlayer] = []      # kısa sesler; arayüz seslerinin
 var shot := 0
 var open := 0.0                               # 0 dışarıda, 1 içeride
 var gap := 0.0
-var clink_in := 5.0
 var laugh_in := 14.0
 var rng := RandomNumberGenerator.new()        # genel rastgeleliğe dokunma: aynı tohum aynı oyunu versin
 
@@ -51,14 +50,16 @@ func _process(dt: float):
 	_loop(murmur, lerpf(MURMUR_DB[0], MURMUR_DB[1], night))
 	if not main.inside:
 		return
-	clink_in -= dt
 	laugh_in -= dt
-	if clink_in <= 0.0:
-		clink_in = rng.randf_range(7.0, 16.0) * lerpf(1.6, 1.0, night)
-		_shot(CLINK, -19.0, rng.randf_range(0.92, 1.1))
 	if laugh_in <= 0.0:
 		laugh_in = rng.randf_range(16.0, 34.0) * lerpf(1.6, 1.0, night)
 		_shot(LAUGHS[rng.randi() % LAUGHS.size()], -21.0, rng.randf_range(0.93, 1.07))
+
+
+# Masadakiler kadeh kaldırdı (interior_life.gd)
+func clink():
+	if main.inside:
+		_shot(CLINK, -19.0, rng.randf_range(0.92, 1.1))
 
 
 func _loop(p: AudioStreamPlayer, db: float):

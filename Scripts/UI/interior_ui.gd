@@ -66,6 +66,7 @@ func _ready():
 	_build()
 	GameManager.interior_changed.connect(_on_changed)
 	GameManager.orders_changed.connect(_fill_slips)
+	GameManager.order_event.connect(_on_order)
 	GameManager.tavern_grew.connect(func(n): UIStyle.notify(box, "Taverna büyüdü: seviye %d" % n, "iyi"))
 	GameManager.resource_changed.connect(func(_t, _a): stale = true)
 	if DisplayServer.get_name() != "headless":
@@ -104,6 +105,7 @@ func _ensure_view():
 	view.setup(rules)
 	view.visible = false
 	add_child(view)
+	view.life.clinked.connect(main.sound.clink)
 	ring = MeshInstance3D.new()
 	ring.mesh = main.get_node("View3D").hex_ring(0.86, 0.97)
 	ring.material_override = _flat(UIStyle.CREAM)
@@ -421,6 +423,27 @@ func _put_above(p: Control, at: Vector3):
 
 
 # ---------- sipariş fişleri ----------
+# Teslimde masa sevinir, kaçınca üzülür; yalnız içerideyken görülür
+func _on_order(kind: String, order: Dictionary):
+	if kind == "new" or view == null or not main.inside or busy:
+		return
+	var g := view.react(int(order.get("table", -1)), kind == "done")
+	if g == null or kind != "done":
+		return
+	var l := UIStyle.text("+%d" % order["reward"], 34, true)
+	l.add_theme_color_override("font_color", Color("fff1cf"))
+	l.add_theme_color_override("font_outline_color", Color("1b0f08"))
+	l.add_theme_constant_override("outline_size", 8)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(l)
+	l.size = l.get_minimum_size()
+	_put_above(l, view.above(g))
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 60.0, 1.2).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.7)
+	tw.tween_callback(l.queue_free)
+
+
 func _fill_slips():
 	if not box.visible:
 		return

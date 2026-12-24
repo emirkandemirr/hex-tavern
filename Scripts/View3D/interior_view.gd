@@ -6,6 +6,7 @@ extends Node3D
 
 const Shell = preload("res://Scripts/View3D/interior_shell.gd")
 const Rules = preload("res://Scripts/Managers/interior.gd")
+const Life = preload("res://Scripts/View3D/interior_life.gd")
 const KIT := "res://Assets/Models/"
 const PALETTE := "res://hextavern_test_set/hextavern_palette.png"
 const SIN_E := 110.0 * 1.7320508 / 262.0       # oyundaki kamera eğimi
@@ -47,7 +48,8 @@ var held: Group = null         # eldeki; sync dokunmaz
 var corners := {Vector2i(2, 2): [5]}      # saksının köşesi: oraya tabure gelmez
 var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duvar olur)
 var fires: Array = []          # [ışık, güç, faz]
-var people: Array = []         # [gövde, kollar, faz, oturuyor mu]
+var life := Life.new()          # oturanların hareketi
+var night := 0.0
 var rng := RandomNumberGenerator.new()
 var clock := 0.0
 var zoom := 1.0
@@ -78,6 +80,8 @@ func _ready():
 	glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	glow.emission = Color(1.0, 0.80, 0.50)
 	glow.emission_energy_multiplier = 1.5
+	add_child(life)
+	life.rng.seed = 8
 	_light()
 	shell_root = _child(self)
 	loose = _child(self)
@@ -148,6 +152,7 @@ func _light():
 
 # 0 gündüz, 1 akşam: haftanın sonuna doğru dışarının ışığı çekilir, mum ve ocak öne çıkar
 func set_night(n: float):
+	night = n
 	sun.light_color = Color(1.0, 0.93, 0.83).lerp(Color(1.0, 0.72, 0.55), n)
 	sun.light_energy = lerpf(0.68, 0.26, n)
 	env.ambient_light_color = Color(0.86, 0.80, 0.90).lerp(Color(0.66, 0.60, 0.88), n)
@@ -186,7 +191,7 @@ func lamp(parent: Node3D, x: float, y: float, z: float, watt: float, color := FI
 	fires.append([l, l.light_energy, rng.randf() * TAU])
 
 
-func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0, sit := false, arm_r := INF, arm_l := INF):
+func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0, sit := false, arm_r := INF, arm_l := INF) -> Life.Sitter:
 	var m := model("char_" + who)
 	m.position = to3(x, y, z)
 	m.rotation.y = rz
@@ -202,7 +207,7 @@ func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0
 	var tool := m.find_child("tool", true, false) as Node3D
 	if tool != null:
 		tool.visible = false   # içeride el boş
-	people.append([m, arms, rng.randf() * 20.0, sit])
+	return life.add(m, arms, rng.randf() * 20.0, sit, parent)
 
 
 # ---------- sabit eşya ----------
@@ -459,7 +464,7 @@ func _seats(g: Group, used: Dictionary) -> Array:
 
 func _empty(g: Group):
 	fires = fires.filter(func(f): return not g.node.is_ancestor_of(f[0]))
-	people = people.filter(func(p): return not g.node.is_ancestor_of(p[0]))
+	life.forget(g.node)
 	for c in g.node.get_children():
 		g.node.remove_child(c)
 		c.queue_free()
@@ -488,8 +493,9 @@ func layout(g: Group, used := {}):
 			put(r, "bank", 0, s * 0.36)
 		for s in seats:
 			var b := BANKS[s[0]]
-			person(r, s[1], b.x, b.y, 0.0 if b.y > 0.0 else PI, 0.0, true)
-			put(r, "kupa", b.x + 0.06, b.y * 0.36, top, b.x * 9)
+			var who := person(r, s[1], b.x, b.y, 0.0 if b.y > 0.0 else PI, 0.0, true)
+			who.table = n
+			life.give_mug(who, put(r, "kupa", b.x + 0.06, b.y * 0.36, top, b.x * 9))
 		put(r, "tabak", -0.24, -0.08, top)
 		return
 	var barrel := g.id == "masa_fici"
@@ -502,8 +508,7 @@ func layout(g: Group, used := {}):
 		if s[1] == "":
 			put(n, "tabak", inner.x, inner.y, top)
 			continue
-		person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel)
-		put(n, "kupa", inner.x, inner.y, top, t)
+		life.give_mug(person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel), put(n, "kupa", inner.x, inner.y, top, t))
 
 
 # ---------- kamera ----------
@@ -578,10 +583,18 @@ func _process(dt: float):
 	for g in groups:
 		g.drop = move_toward(g.drop, 0.0, dt * 5.0)
 		g.node.position.y = g.lift + 0.16 * g.drop * g.drop
-	for p in people:
-		var t: float = clock + p[2]
-		p[0].scale.y = 1.0 + 0.015 * sin(t * 2.2)
-		if p[3]:      # oturan ara sıra kupasını kaldırır
-			var sip := smoothstep(0.0, 0.12, fmod(t, 9.0) / 9.0) * (1.0 - smoothstep(0.16, 0.26, fmod(t, 9.0) / 9.0))
-			var arm: Array = p[1][-1]
-			arm[0].rotation.x = arm[1] - 1.0 * sip
+	life.tick(dt, night, held.node if held != null else null)
+
+
+# Sipariş sonucu: masa sevinir ve altın tezgâha uçar, ya da üzülür. Masasız siparişte rastgele bir masa. Dönen: o masa
+func react(no: int, happy: bool) -> Group:
+	var g := group_of(no)
+	if g == null:
+		var some := groups.filter(func(x): return x != held and life.drinkers(x.node) > 0)
+		if some.is_empty():
+			return null
+		g = some[life.rng.randi() % some.size()]
+	life.feel(g.node, happy)
+	if happy:
+		life.pay(g.node.position + Vector3(0, TOP[g.id] + 0.1, 0), to3(0.25, -0.05, 0.42))
+	return g

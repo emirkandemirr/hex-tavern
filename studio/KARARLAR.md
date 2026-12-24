@@ -39,3 +39,5 @@
 | 2026-12-23 | 0.6.0 sözleşmesi kabul (`tasarim/v06_sozlesme.md`): masa kuralı oyuncu ilk kez masaya dokununca başlar; para hemen kesilir, etki "Bitti"de; büyük ocak ve süsler 0.6.1, sahne ve zar masası 0.6.2 | ekip lideri |
 | 2026-12-23 | 0.6.0: kuytu masanın birim ödülü ×0,75. Tam ödülde hepsi-kuytu usta hedefleri 793 yerine 281 sn'de bitiriyordu; ×0,75 ile 741 sn, 16 hafta geliri +%8. Sıcak masa katsayısı 2 kalır, 24 haftalık ölçümle doğrulanıyor | ekip lideri, 10 tohum |
 | 2026-12-23 | 0.6.0 bot ölçümü kabul: 24 haftada oturmuş gelir sıcak −%2, kuytu +%7, karışık −%1. Acemi hedefleri medyanda 3-4 dk erken bitebiliyor, gürültüden ayrılmadı; kullanıcının oynayışıyla bakılacak | ekip lideri, 10 tohum |
+| 2026-12-24 | Trailer eleştirisinden: ses paketi (kodla üretildi, `art-src/make_sfx.js`) yapıldı; gülme sesi şimdilik kalıyor | kullanıcı |
+| 2026-12-24 | Taverna canlılığı 0.6.2'den öne alındı: yudum, kadeh tokuşturma, sevinç, üzüntü, uçan altın, akşam sallanan müşteri (`interior_life.gd`). Yalnız görünüş, bot sonucu birebir aynı. Kavga eklenmedi: sakin kimliğe ters | kullanıcı "maddelerden devam", kapsam ekip lideri |

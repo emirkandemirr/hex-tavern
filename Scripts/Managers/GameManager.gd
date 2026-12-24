@@ -6,7 +6,7 @@ signal resource_changed(type, amount)
 signal zar_atildi(gelen_sayi)
 signal goal_changed
 signal orders_changed
-signal order_event(kind, order)   # "new" | "failed"; failed'da order["rep_lost"] = kaybedilen itibar (0/1)
+signal order_event(kind, order)   # "new" | "done" | "failed"; failed'da order["rep_lost"] = kaybedilen itibar (0/1)
 signal week_ended
 signal feast_changed
 signal legend_reached
@@ -560,6 +560,7 @@ func fulfill_order(i: int) -> bool:
 	reputation += 1
 	stats["orders_done"] += 1
 	order_cooldown = randf_range(ORDER_GAP_DONE[0], ORDER_GAP_DONE[1])
+	order_event.emit("done", o)
 	orders_changed.emit()
 	check_goals()
 	return true
