@@ -344,21 +344,25 @@ func test_uzun_isci_bedeli(t):
 	m.fit_ui()
 
 
-# Hedef açıklamasında son satıra tek kelime düşmez
+# Hedef açıklamasında son satıra tek kelime düşmez: her genişlikte satırlar etiketin kendi kırmasıyla okunur
 func test_hedef_metni_tek_kelime_dusurmez(t):
 	var m = await t.open_game()
-	for g in t.gm().GOALS:
-		for w in [390, 330, 300]:
-			m.set_goal_text(g["text"], g["how"], "", "", 0.0)
-			m.goal_how.custom_minimum_size.x = w
-			m.goal_panel.reset_size()
-			await t.frames(2)
-			var l: Label = m.goal_how
-			if l.get_line_count() < 2: continue
+	var texts: Array = t.gm().GOALS.map(func(g): return g["how"])
+	texts.append("Hafta sonunda bir şölen daveti seç. İstenen birayı ve malı hafta bitmeden ver.")
+	var l: Label = m.goal_how
+	var wrapped := 0
+	var bad := []
+	for how in texts:
+		m.set_goal_text("Hedef", how, "", "", 0.0)
+		for w in range(260, 400, 10):
 			var p := TextParagraph.new()
-			p.width = l.size.x
+			p.width = w
 			p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 			p.add_string(l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+			if p.get_line_count() < 2: continue
+			wrapped += 1
 			var r := p.get_line_range(p.get_line_count() - 1)
 			var last := l.text.substr(r.x, r.y - r.x).strip_edges()
-			t.ok("\u00a0" in last or " " in last, "son satırda tek kelime yok: '%s' (%d)" % [last, w])
+			if not "\u00a0" in last and not " " in last: bad.append("%s (%d)" % [last, w])
+	t.ok(wrapped > 50, "metinler gerçekten satıra bölündü: %d" % wrapped)
+	t.ok(bad.is_empty(), "son satırda tek kelime: %s" % [bad])
