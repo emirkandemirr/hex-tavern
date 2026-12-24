@@ -282,6 +282,7 @@ func _ready():
 		update_goal_ui()
 		save_now.call_deferred())
 	GameManager.quest_changed.connect(func(): save_now.call_deferred())
+	GameManager.beds_paid.connect(func(n, gold): tips.notify("Misafir odası: gece kalan %d kişi %d altın bıraktı." % [n, gold], "iyi"))
 	setup_view3d()
 	setup_interior()
 	
@@ -556,6 +557,8 @@ func is_tile_free(target_pos: Vector2) -> bool:
 const MENU_RISE = 210.0      # menünün ekrana çıktığı yol
 
 func toggle_build_menu():
+	if not is_menu_open and is_worker_open:      # iki raf üst üste binmesin
+		toggle_worker_menu()
 	var tween = create_tween()
 	is_menu_open = !is_menu_open
 	if menu_info:
@@ -826,9 +829,17 @@ func refresh_build_buttons():
 		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
 	var fee = GameManager.worker_cost()
 	for b in worker_info:
-		worker_info[b]["cost"].show_cost({"gold": fee}, GameManager.resources)
-		UIStyle.set_kind(b, "btn", GameManager.resources["gold"] < fee)
-	fit_worker_costs()
+		var info = worker_info[b]
+		info["cost"].show_cost({"gold": fee}, GameManager.resources)
+		info["cost"].visible = workers_idle == 0
+		info["free"].visible = workers_idle > 0
+		info["count"].text = "%d kişi" % info["n"]
+		UIStyle.set_kind(info["less"], "btn", info["n"] == 0)
+		UIStyle.set_kind(b, "card", workers_idle == 0 and GameManager.resources["gold"] < fee)
+	if worker_total != null:
+		worker_total.text = str(GameManager.workers_total) if workers_idle == 0 else "%d boşta" % workers_idle
+	if worker_hint_job == "":
+		set_worker_hint("")
 	set_menu_info(info_id)
 
 func start_placing_building(building_scene):
@@ -874,6 +885,119 @@ func cancel_building():
 		current_ghost = null
 	placing_id = ""
 
+# ---- İŞÇİ MENÜSÜ ---- yapı rafının eşi: kart işçi alır (boşta varsa o geçer), eksi işten çıkarıp boşa alır
+const JOBS = {
+	"wheat": ["Çiftçi", "Buğday toplar, değirmene taşır. 4 buğday 1 bira eder."],
+	"stone": ["Madenci", "Taş toplar, demirciye taşır. Yapıya, odalara ve büyük ocağa gider."],
+	"wood": ["Oduncu", "Odun toplar, keresteye taşır. Yapıya, masalara ve süslere gider."],
+}
+const WORKER_BTN = Vector2(166, 190)
+var worker_btn: TextureButton
+var worker_total: Label
+var worker_menu: Control
+var worker_shelf: Panel
+var worker_hint: Label
+var worker_hint_job = ""
+var is_worker_open = false
+var workers_idle = 0
+
+func setup_worker_menu():
+	var layer = $CanvasLayer
+	worker_menu = Control.new()
+	worker_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	worker_menu.visible = false
+	worker_menu.position.y = MENU_RISE + 30
+	layer.add_child(worker_menu)
+	layer.move_child(worker_menu, build_menu.get_index() + 1)
+	worker_shelf = Panel.new()
+	UIStyle.panel(worker_shelf, "shelf")
+	worker_menu.add_child(worker_shelf)
+	worker_hint = Label.new()
+	UIStyle.label(worker_hint, 19)
+	worker_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	worker_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	worker_menu.add_child(worker_hint)
+	for d in [["wheat", farmer_button], ["stone", miner_button], ["wood", build_button]]:
+		var b: Button = d[1]
+		b.reparent(worker_menu, false)
+		UIStyle.button(b, 19, "card", Vector4(102, 10, 8, 68))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = JOBS[d[0]][0]
+		UIStyle.inside(b, UIStyle.picture(UIStyle.art(KIT_UI + "worker_%s.png" % d[0], 84), 84), Rect2(14, 8, 84, 84))
+		var cost = UIStyle.Cost.new([["gold"]], 24, 18)
+		UIStyle.inside(b, cost, Rect2(102, 38, 100, 28))
+		var free = UIStyle.text("Boştan geçer", 18, true)
+		UIStyle.inside(b, free, Rect2(102, 38, 150, 28))
+		var count = UIStyle.text("", 18, true)
+		UIStyle.inside(b, count, Rect2(102, 66, 110, 28))
+		var less = Button.new()
+		UIStyle.button(less, 26, "btn", Vector4(4, 0, 4, 4))
+		less.text = "−"
+		less.tooltip_text = "Birini boşa al"
+		less.pressed.connect(isten_al.bind(d[0]))
+		b.add_child(less)
+		for x in [b, less]:
+			x.mouse_entered.connect(set_worker_hint.bind(d[0]))
+			x.mouse_exited.connect(set_worker_hint.bind(""))
+		worker_info[b] = {"cost": cost, "free": free, "count": count, "less": less, "n": 0, "job": d[0]}
+	worker_btn = TextureButton.new()
+	worker_btn.ignore_texture_size = true
+	worker_btn.tooltip_text = "İşçi menüsü"
+	worker_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	worker_btn.position = Vector2(24, 1080 - 210)
+	worker_btn.size = WORKER_BTN
+	worker_btn.pressed.connect(toggle_worker_menu)
+	layer.add_child(worker_btn)
+	layer.move_child(worker_btn, worker_menu.get_index() + 1)
+	var hex = UIStyle.Hex.new("hex_btn")
+	worker_btn.add_child(hex)
+	hex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UIStyle.inside(worker_btn, UIStyle.picture(UIStyle.art(KIT_UI + "worker_wheat.png", 104), 104), Rect2(31, 22, 104, 104))
+	worker_total = UIStyle.text("", 19, true, true)
+	worker_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIStyle.inside(worker_btn, worker_total, Rect2(23, 118, 120, 30))
+	set_worker_hint("")
+
+func toggle_worker_menu():
+	if not is_worker_open and is_menu_open:
+		toggle_build_menu()
+	is_worker_open = not is_worker_open
+	var tween = create_tween()
+	if is_worker_open:
+		worker_menu.visible = true
+	tween.tween_property(worker_menu, "position:y", 0.0 if is_worker_open else MENU_RISE + 30, 0.3).set_trans(Tween.TRANS_CUBIC)
+	if not is_worker_open:
+		tween.tween_callback(func(): worker_menu.visible = is_worker_open)
+
+func set_worker_hint(job: String):
+	worker_hint_job = job
+	if worker_hint == null:
+		return
+	if job != "":
+		worker_hint.text = JOBS[job][1]
+	elif workers_idle > 0:
+		worker_hint.text = "%d işçi boşta, tavernada bekliyor. Bir karta bas, bedavaya işe başlasın." % workers_idle
+	else:
+		worker_hint.text = "Karta basınca işçi alırsın. Eksi, işçiyi boşa alır; sonra başka işe geçer."
+
+func workers_of(job: String) -> Array:
+	return world_map.get_children().filter(func(n): return "assigned_job" in n and n.assigned_job == job and not n.is_queued_for_deletion())
+
+# Birini boşa alır; haritadan yönetilen işçi en sona kalır
+func isten_al(job: String):
+	var from = workers_of(job)
+	if from.is_empty():
+		error("Bu işte kimse yok.")
+		return
+	var w = from[-1]
+	if w == manual_worker and from.size() > 1:
+		w = from[-2]
+	w.is_ver(w.BOSTA)
+	update_worker_counts()
+	set_worker_hint(worker_hint_job)
+	play_sfx("collect")
+	save_now.call_deferred()
+
 func _on_build_button_pressed():
 	worker_al("wood")
 
@@ -884,6 +1008,13 @@ func _on_miner_button_pressed():
 	worker_al("stone")
 
 func worker_al(meslek: String):
+	var idle = workers_of("bos")
+	if not idle.is_empty():
+		idle[0].is_ver(meslek)
+		update_worker_counts()
+		play_sfx("build", -8.0)
+		save_now.call_deferred()
+		return
 	var fiyat = GameManager.worker_cost()
 	var current_gold = GameManager.resources["gold"]
 	
@@ -958,7 +1089,8 @@ func update_worker_counts():
 			elif child.assigned_job == "stone":
 				stone_count += 1
 	
-	GameManager.workers_total = wood_count + wheat_count + stone_count
+	workers_idle = workers_of("bos").size()
+	GameManager.workers_total = wood_count + wheat_count + stone_count + workers_idle
 	GameManager.check_goals()
 	update_goal_ui()
 
@@ -1047,22 +1179,7 @@ const BEAM_ICON = 58.0
 func setup_ui_theme():
 	var layer = $CanvasLayer
 	setup_beam()
-	var y = 822
-	for d in [[farmer_button, "Çiftçi al", "worker_wheat"], [miner_button, "Madenci al", "worker_stone"], [build_button, "Oduncu al", "worker_wood"]]:
-		var b: Button = d[0]
-		UIStyle.button(b, 20, "btn", Vector4(84, 8, 8, 40))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text = d[1]
-		b.position = Vector2(14, y)   # sağ kenar 300: yapı menüsü 304'te başlar
-		b.size = Vector2(286, 78)
-		y += 82
-		UIStyle.inside(b, UIStyle.Hex.new("hex_plate"), Rect2(18, 3, 58, 65))
-		UIStyle.inside(b, UIStyle.picture(UIStyle.art(KIT_UI + d[2] + ".png", 74), 74), Rect2(10, -9, 74, 74))
-		var cost = UIStyle.Cost.new([["gold"]], 28, 20)
-		UIStyle.inside(b, cost, Rect2(204, 9, 70, 30))
-		var count = UIStyle.text("", 18, true)
-		UIStyle.inside(b, count, Rect2(84, 36, 180, 26))
-		worker_info[b] = {"cost": cost, "count": count, "n": 0}
+	setup_worker_menu()
 	update_worker_counts()
 	var mp = Panel.new()
 	menu_shelf = mp
@@ -1109,21 +1226,20 @@ func fit_ui():
 		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
 		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
 		UIStyle.place_inside(b.get_meta("status"), Rect2(102, 44 + 2 * t, 142, 30))
-	fit_worker_costs()
-
-# Bedel sağa yaslı: hane arttıkça sola büyür, düğmeden taşmaz. Küçük pencerede alt satıra iner,
-# ad ile çivi arasına sıkışmasın; oraya da sığmayacak kadar uzunsa sayaç yazısı kısalır.
-func fit_worker_costs():
+	worker_shelf.position = Vector2(212, 854 - 14 * t)
+	worker_shelf.size = Vector2(864, 178 + 14 * t)
+	worker_hint.position = Vector2(230, 986)
+	worker_hint.size = Vector2(828, 34)
+	var x = 237
 	for b in worker_info:
-		var cost = worker_info[b]["cost"]
-		var w: float = cost.get_combined_minimum_size().x
-		var wide = w > 74.0      # 1080'de 5, küçük pencerede 4 hane
-		var words = ("%d işçi" if wide else "%d çalışıyor") % worker_info[b]["n"]
-		if worker_info[b]["count"].text != words:
-			worker_info[b]["count"].text = words
-		var at = Rect2(minf(204.0, 268.0 - w), 9 + 24 * (1.0 if wide else UIStyle.small), w, 30)
-		if cost.get_meta("at") != at:
-			UIStyle.place_inside(cost, at)
+		b.position = Vector2(x, 876 - 14 * t)
+		b.size = Vector2(264, 108 + 14 * t)
+		x += 275
+		UIStyle.place_inside(worker_info[b]["cost"], Rect2(102, 38 + 3 * t, 100, 28))
+		UIStyle.place_inside(worker_info[b]["free"], Rect2(102, 38 + 3 * t, 150, 28))
+		UIStyle.place_inside(worker_info[b]["count"], Rect2(102, 65 + 10 * t, 110, 28))
+		worker_info[b]["less"].position = Vector2(206, 54 + 10 * t)
+		worker_info[b]["less"].size = Vector2(44, 42)
 
 # Kaynak kirişi: tavana zincirle asılı, içindeki sayılar kadar geniş
 func setup_beam():
@@ -1447,11 +1563,21 @@ func restore_from_save(save: Dictionary):
 	for child in world_map.get_children():
 		if "assigned_job" in child and child.assigned_job != "none":
 			mevcut.get_or_add(child.assigned_job, []).append(child)
+	var eksik = {}      # sahnedeki işçi başka işe geçmişse kayıtta mesleği yoktur: yenisi doğmaz, o iş değiştirir
+	for j in save.get("workers", []):
+		eksik[j] = eksik.get(j, 0) + 1
+	var artan = []
+	for j in mevcut:
+		while not save.is_empty() and mevcut[j].size() > eksik.get(j, 0):
+			artan.append(mevcut[j].pop_back())
 	var jobs = save.get("workers", [])
 	var loads = save.get("worker_loads", [])
 	for i in jobs.size():
 		var w = mevcut.get(jobs[i], []).pop_front()
-		if w == null:
+		if w == null and not artan.is_empty():
+			w = artan.pop_back()
+			w.is_ver(jobs[i])
+		elif w == null:
 			w = worker_scene.instantiate()
 			w.assigned_job = jobs[i]
 			w.position = $WorldMap/Tavern.position + GameManager.DOOR

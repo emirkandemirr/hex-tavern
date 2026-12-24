@@ -40,9 +40,10 @@ const PRIZES := {"nisan_yedi": "seven", "nisan_ugurlu": "lucky", "nisan_dost": "
 # Avize masayla aynı hücrede, "top" yuvasında durur. Direğinin geldiği köşe ve duvar yarısı dönüşe bağlıdır.
 const POLE := {0: ["s0", "w1"], 2: ["s2", "w0"], 3: ["s3"], 5: ["s5"]}
 const FLOOR_SHELF := "kiler_rafi"        # yere basar: masayla ve o yandaki köşe süsüyle aynı yere sığmaz
-# Oda eşyası: yalnız kendi odasına, en çok FURNITURE_MAX tane. Yatağın görevdeki işi yeni misafirlerle gelecek; bugün süstür.
+# Oda eşyası: yalnız kendi odasına, en çok FURNITURE_MAX tane. Yatakta akşam bir misafir kalır, sabah oda parası bırakır (GameManager.start_next_week).
 const FURNITURE := {"yatak": {"gold": 200, "wood": 250}, "fici_istifi": {"gold": 200, "wood": 250, "stone": 100}}
 const FURNITURE_MAX := 2
+const BED_PAY := [40, 20]                # bir gecelik oda parası: taban, taverna seviyesi başına
 const STACK_BEER := 40                   # bir fıçı istifinin satıştan sakladığı bira
 const TIGHT := {"yatak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"], "sahne": ["s0", "s1", "s2", "s3", "s4", "s5", "top"]}      # eşyanın gövdesinin değdiği köşeler
 const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
@@ -264,6 +265,15 @@ func beer_kept() -> int:
 
 func stacks() -> int:
 	return (_live if drafting else items).filter(func(i): return i["id"] == "fici_istifi").size()
+
+
+# Bu gece dolu yataklar ve birinin bıraktığı para. Taslakta eski düzen geçer.
+func beds() -> int:
+	return (_live if drafting else items).filter(func(i): return i["id"] == "yatak").size()
+
+
+func bed_pay() -> int:
+	return BED_PAY[0] + BED_PAY[1] * bank.tavern_level
 
 
 func set_keep_beer(on: bool):

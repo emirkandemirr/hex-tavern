@@ -1,6 +1,6 @@
 # Menü, garson ve işe yarayan taverna (taslak, 24 Aralık 2026)
 
-Durum: kullanıcı yönü verdi (aşağıda aynen); ayrıntı ve sayılar **onay bekliyor**, ölçülmedi.
+Durum: **onaylandı** (24 Aralık 2026, "Başla"). Dilim 1 (0.6.3) yapıldı. Sayılar ölçülmedi.
 
 ## Kullanıcının istediği
 - Müşterinin buğday istemesi birayı aksatıyor, tersi de oluyor. Denge ya da **bizim kuracağımız menü** (bira, şarap, yahni).

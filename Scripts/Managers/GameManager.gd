@@ -63,7 +63,7 @@ const MAX_PLACE_BONUS = 3    # komşu kaynaktan en çok
 # -- HEDEFLER --
 const GOALS = [
 	{"id": "workers", "text": "5 işçi çalıştır", "target": 5,
-		"how": "Sol alttaki düğmelerden işçi al. Çiftçi buğday, oduncu odun, madenci taş getirir."},
+		"how": "Sol alttaki işçi düğmesine bas, işçi al. Çiftçi buğday, oduncu odun, madenci taş getirir."},
 	{"id": "blacksmith", "text": "İkinci demirciyi kur", "target": 2,
 		"how": "Sağ alttaki çekiçten yapı menüsünü aç. Yeni demirciyle işçiler daha hızlı toplar, 1 fazla taşır."},
 	{"id": "mills", "text": "İkinci değirmeni ve ikinci keresteyi kur", "target": 2,
@@ -159,6 +159,8 @@ func pick_perks() -> Array:
 		perk_offer = ids.slice(0, 3)
 	return perk_offer
 
+signal beds_paid(beds: int, gold: int)
+
 func start_next_week(chosen: String):
 	var told = quest_last
 	quest_last = {}
@@ -180,6 +182,10 @@ func start_next_week(chosen: String):
 		add_resource("gold", 200)
 	elif chosen == "fame":
 		reputation += 2
+	var beds = interior.beds()      # gece kalanlar sabah öder
+	if beds > 0:
+		add_resource("gold", beds * interior.bed_pay())
+		beds_paid.emit(beds, beds * interior.bed_pay())
 	feast_changed.emit()
 	quest_changed.emit()
 	quest_told.emit(told)

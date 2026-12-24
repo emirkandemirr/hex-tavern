@@ -20,6 +20,8 @@ const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365, "za
 const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52, "zar_masasi": 0.66}
 const BARD := "merchant"        # etekli model oturamaz, ama ayakta çalar; adı olan misafirlerden değil
 const BANKS: Array[Vector2] = [Vector2(-0.24, 0.38), Vector2(0.24, -0.38), Vector2(0.24, 0.38), Vector2(-0.24, -0.38)]
+const SLEEPERS: Array[String] = ["villager_a", "villager_c", "villager_b"]
+const BEDTIME := 0.76          # haftanın bu anında yataklar dolmaya başlar
 const CROWD: Array[String] = ["patron_a", "patron_b", "patron_c", "villager_a", "villager_b", "villager_c"]
 
 # Bir hücreyi kaplayan eşya, tabureleri ve oturanlarıyla
@@ -613,6 +615,28 @@ func _stage(n: Node3D, rz: float):
 	put(who.body, "lavta", -0.05, -0.2, 0.155).basis = Basis(Vector3.BACK, -0.95)
 
 
+# Gece misafiri: başı yastıkta, gövdesi yorganın altında
+func _sleeper(n: Node3D, no: int, rz: float):
+	var r := _child(n)
+	r.rotation.y = rz
+	var who := person(r, SLEEPERS[no % SLEEPERS.size()], 0, 0)
+	who.table = n
+	who.bed = true
+	who.place = Transform3D(Basis(Vector3.RIGHT, -PI / 2), to3(0, -0.28, 0.24))
+	who.body.transform = who.place
+	who.quilt = MeshInstance3D.new()      # modeldeki yorgan düz: yatanın üstüne kabarığı serilir
+	var m := BoxMesh.new()
+	m.size = Vector3(0.58, 0.16, 0.72)
+	var c := StandardMaterial3D.new()
+	c.albedo_color = Color("bc5b43")
+	c.roughness = 1.0
+	c.metallic_specular = 0.0
+	m.material = c
+	who.quilt.mesh = m
+	who.quilt.position = to3(0, -0.42, 0.27)
+	r.add_child(who.quilt)
+
+
 func layout(g: Group, used := {}):
 	if not g.id in Rules.SEATED:
 		if g != held:
@@ -628,6 +652,8 @@ func layout(g: Group, used := {}):
 			put(g.node, g.id, 0, -0.07 if g.id == "yatak" else 0.0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
 			if g.id == "sahne":
 				_stage(g.node, g.turn * PI / 3.0)
+			elif g.id == "yatak":
+				_sleeper(g.node, g.no, g.turn * PI / 3.0)
 			elif g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
 			elif g.id == "aplik":
@@ -687,6 +713,8 @@ func wanted(s: Life.Sitter) -> bool:
 		return s.guest in visiting
 	if s.bard:
 		return GameManager.is_evening()
+	if s.bed:      # biraz oturulduktan sonra odasına çıkar
+		return GameManager.week_progress() >= BEDTIME
 	var tables := groups.filter(func(g): return g.id in Rules.SEATED)
 	for i in tables.size():
 		if tables[i].node == s.table:
@@ -697,6 +725,16 @@ func wanted(s: Life.Sitter) -> bool:
 
 # Kapıdan tabureye: hücrelerin kenarından dolaşır, masanın ve tezgâhın içinden geçmez
 func route(to: Vector3) -> PackedVector3Array:
+	for c in rules.rooms:      # odanın içi: misafir kapısına kadar salondan, sonra hücreden hücreye
+		if c in Rules.GUEST and Vector2(to.x - Shell.at(c).x, to.z - Shell.at(c).z).length() < 1.0:
+			var gate_at := Shell.at(Rules.GUEST_GATE)
+			var way := route(gate_at + Vector3(W, 0, 0))
+			way.append(gate_at)
+			if not Rules.touching(c, Rules.GUEST_GATE):
+				way.append(Shell.at(Rules.GUEST[0] if Rules.GUEST[0] in rules.rooms else Rules.GUEST[1]) + Vector3(0, 0, 0.75))
+			way.append(Vector3(to.x + 0.5, 0, to.z + 0.1))      # yatağın yanından
+			way.append(Vector3(to.x, 0, to.z))
+			return way
 	var star := AStar3D.new()
 	var ids := {}
 	var spots := {}            # köşe ve kenar ortası -> [toplam merkez, kaç hücre]

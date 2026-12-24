@@ -29,7 +29,13 @@ const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_e
 const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister",
 	"merry": "Şen: az bekler, çok öder", "both": "Sıcak ve şen: bira ister ya da çok öder"}
 
+const GAP_TIP := 8.0
+
 var main: Node
+var tip: PanelContainer        # üstüne gelinen kartın ya da eşyanın işi
+var tip_title: Label
+var tip_text: Label
+var tip_card: Control = null   # farenin üstünde durduğu kart
 var rules: Rules
 var view: View                 # ilk girişte veya açılışta kurulur
 var busy := false              # perde kapanıyor ya da açılıyor
@@ -196,6 +202,18 @@ func _build():
 	sign_box = _paper()
 	sign_text = UIStyle.text("", 22, true, true)
 	sign_box.add_child(sign_text)
+	tip = _paper()
+	var lines := _column(tip, 0)
+	tip_title = UIStyle.text("", 19, true, true)
+	tip_text = UIStyle.text("", 18, true)
+	lines.add_child(tip_title)
+	lines.add_child(tip_text)
+	for id in cards:
+		_tip_on(cards[id]["btn"], id)
+	_tip_on(grow_card, "salon")
+	_tip_on(room_cards[0][0], "misafir")
+	_tip_on(room_cards[1][0], "kiler")
+	_tip_on(hearth_card, "ocak_buyuk")
 	help = _paper()
 	help_text = UIStyle.text("", 18, true)
 	help.add_child(help_text)
@@ -436,6 +454,8 @@ func enter(with_shelf := false):
 		return
 	if main.is_menu_open:
 		main.toggle_build_menu()
+	if main.is_worker_open:
+		main.toggle_worker_menu()
 	_ensure_view()
 	main.inside = true
 	await _pass(true)
@@ -494,7 +514,7 @@ func _swap(to_inside: bool):
 # Solda bütün fişler tek sütun, üstte kiriş ve hafta cetveli, altta çıkış ve Döşe; kalan boşluk tavernanın
 func _outside_parts() -> Array:
 	var i: int = main.goal_panel.get_index()
-	return [main.goal_panel, layer.get_child(i + 1), layer.get_child(i + 2), main.build_button, main.farmer_button, main.miner_button,
+	return [main.goal_panel, layer.get_child(i + 1), layer.get_child(i + 2), main.worker_btn, main.worker_menu,
 			main.btn_toggle_menu, main.build_menu, main.menu_shelf, main.hint_label]
 
 
@@ -614,6 +634,7 @@ func _process(dt: float):
 		p.visible = g != null and hold.is_empty()      # eldeyken hücreler açık görünsün
 		if p.visible:
 			_put_above(p, view.above(g))
+	_place_tip()
 
 
 # Kâğıdı dünyadaki noktanın üstüne ortalar, ekrandan ve üst kirişten taşırmaz
@@ -621,6 +642,82 @@ func _put_above(p: Control, at: Vector3):
 	var s := get_viewport().get_visible_rect().size
 	var pos := view.cam.unproject_position(at) - Vector2(p.size.x / 2.0, p.size.y)
 	p.position = pos.clamp(Vector2(view.margin.x, view.margin.y), Vector2(s.x - EDGE - p.size.x, s.y - view.margin.w - p.size.y)).round()
+
+
+# ---------- ne işe yarar ----------
+func _tip_on(b: Button, id: String):
+	b.set_meta("tip", id)
+	b.mouse_entered.connect(func(): tip_card = b)
+	b.mouse_exited.connect(func(): if tip_card == b: tip_card = null)
+
+
+# [ad, etki]. Etki yalnız oyunun bugün gerçekten yaptığını söyler; sayılar kuraldan okunur.
+func effect(id: String, no := -1) -> Array:
+	var n: String = NAMES.get(id, "")
+	if id in Rules.TABLES:
+		var kind: String = rules.table_kind(rules.item(no)["c"]) if no > 0 else ""
+		return [n, {"": "Her masadan sipariş gelir.\nNe isteyeceği yerine bağlı: ocağın yanı, sahnenin yanı, kuytu.",
+			"hot": "Sıcak masa: bira ister.\nSatış fiyatının %s katını öder." % _num(GameManager.HOT_PAY),
+			"quiet": "Kuytu masa: odun, taş veya buğday ister.\n%d saniye bekler." % GameManager.QUIET_TIME,
+			"merry": "Şen masa: her şeyi isteyebilir.\n%d saniye bekler, %%%d fazla öder." % [GameManager.MERRY_TIME, roundi((GameManager.MERRY_PAY - 1.0) * 100)],
+			"both": "Sıcak ve şen masa: ya bira ister\nya da az bekleyip çok öder."}[kind]]
+	var bed := "Akşam bir misafir burada yatar.\nSabah %d altın bırakır." % rules.bed_pay()
+	match id:
+		"salon": return ["Salonu büyüt", "Bir hücre açar. Bira %d altın pahalanır,\ntaverna turda 1 bira fazla işler." % 3]
+		"misafir": return ["Misafir odası", "Yatak yalnız buraya konur.\nYatakta kalan her gece para bırakır."]
+		"kiler": return ["Kiler", "Fıçı istifi yalnız buraya konur."]
+		"yatak": return [n, bed]
+		"fici_istifi": return [n, "%d birayı satıştan saklar:\nsipariş ve şölen için hazır durur." % Rules.STACK_BEER]
+		"ocak_kucuk": return [n, "Bitişik masalar sıcak olur:\nbira ister, çok öder."]
+		"ocak_buyuk": return [n, "2 hücre öteye kadar masalar sıcak olur:\nbira ister, çok öder."]
+		"sahne": return [n, "Bitişik masalar şen olur: az bekler, %%%d fazla öder.\nAkşam ozan çalar." % roundi((GameManager.MERRY_PAY - 1.0) * 100)]
+		"zar_masasi": return [n, "Bitişik masalar şen olur: az bekler, %%%d fazla öder.\nHaftada bir zar atar, mal kazanırsın." % roundi((GameManager.MERRY_PAY - 1.0) * 100)]
+		"altin_kupa": return [n, "Efsane tavernanın ödülü.\nYalnız görünüş."]
+	if id in Rules.PRIZES:
+		return [n, "%s.\nAsmasan da geçerli." % GameManager.MEDALS[Rules.PRIZES[id]]["desc"]]
+	if id in Rules.DECOR:
+		return [n, "Süs. Yalnız görünüş."]
+	return []
+
+
+static func _num(v: float) -> String:
+	return str(int(v)) if v == int(v) else str(v).replace(".", ",")
+
+
+func _place_tip():
+	var over := get_viewport().gui_get_hovered_control()
+	var g: View.Group = null
+	if tip_card != null and not tip_card.is_visible_in_tree():
+		tip_card = null
+	var say := []
+	if hold.is_empty() and not busy and not _locked() and not price.visible and not hand_box.visible and not main.guests.quest_ui.is_open():
+		if tip_card != null:
+			say = effect(tip_card.get_meta("tip"))
+		elif over == null and hover != NONE:
+			g = _under()
+			if g != null:
+				say = effect(g.id, g.no)
+			elif hover == rules.hearth:
+				g = view.group_of(Rules.HEARTH_NO)
+				say = effect(g.id)
+	tip.visible = not say.is_empty()
+	if say.is_empty():
+		return
+	if tip_title.text != say[0] or tip_text.text != say[1]:
+		tip_title.text = say[0]
+		tip_text.text = say[1]
+		tip.reset_size()
+	if g == null:
+		var c := tip_card.get_global_rect()
+		tip.position = Vector2(clampf(c.get_center().x - tip.size.x / 2.0, EDGE, get_viewport().get_visible_rect().size.x - EDGE - tip.size.x), tabs.position.y - GAP_TIP - tip.size.y).round()
+		var note: Control = layer.get_node_or_null("Tips")      # bildirim de rafın üstünde durur: onun da üstüne çık
+		if note != null and note.panel.visible:
+			tip.position.y = minf(tip.position.y, note.panel.global_position.y - GAP_TIP - tip.size.y)
+		return
+	_put_above(tip, view.above(g))
+	for p in slips.get_children() + [hand_tag]:      # masanın fişini örtmesin
+		if p.visible and p.get_global_rect().intersects(tip.get_global_rect()):
+			tip.position.y = maxf(view.margin.y, p.position.y - GAP_TIP - tip.size.y)
 
 
 # ---------- görev misafirleri ----------

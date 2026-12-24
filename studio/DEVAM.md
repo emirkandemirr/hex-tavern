@@ -12,8 +12,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **Trailer eleştirisinden kalan:** yeni trailer (30-40 sn; buğday, bira, altın, büyüyen salon zinciri; savaş kararı çıkana dek savaşsız), kararların sonucunu daha görünür yapmak.
 - **0.6.1 kodu bitti:** süsler, duvar süsleri, odalar, yatak (süs), fıçı istifi, büyük ve taşınır ocak, avize, nişan ve kupa. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.6.2 kodu bitti:** sahne, ozan, zar masası, şen masa, haftanın eli (`test_eglence.gd`, bot `DOSEME=sen`), görev misafirleri ve sözler içeride (`test_ic_misafir.gd`). **Kalan:** kullanıcının oynaması, sürüm paketi. İçeride hız sınıra yakın (95, sınır 90): yeni ışık eklerken ölç.
-- **24 Aralık, kullanıcı 0.6.2'yi oynadı ve yeni yön verdi:** menü, yalnız siparişle satış, garson, balık/av, işçi menüsü, eşyanın etkisi yazsın, yatakta misafir. Taslak `tasarim/menu_ve_garson.md`, **ayrıntı ve sıra onay bekliyor**. Savaşa henüz giremedi.
-- **Sonra:** 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
+- **24 Aralık, yeni yön onaylandı:** `tasarim/menu_ve_garson.md` (menü, yalnız siparişle satış, garson, balık/av). **0.6.3 kodu bitti:** işçi menüsü ve iş değiştirme, eşya açıklamaları, yatakta gece misafiri (`tests/test_isciler.gd`). **Sıradaki 0.7.0:** ilk iş botun menülü satışı öğrenmesi; otomatik satış kalkınca denge yeniden kurulur, sonuç kullanıcıya gösterilir. Kullanıcı savaş denemesine henüz girmedi.
+- **Sonra:** 0.8 şehir (modeller hazır), 0.9 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 

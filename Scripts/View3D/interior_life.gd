@@ -28,6 +28,8 @@ class Sitter:
 	var mug: Node3D            # yoksa null
 	var bard := false          # sahnedeki ozan: oturmaz, içmez, çalar
 	var guest := ""            # görev misafiri: görevin adı
+	var bed := false           # yatakta yatan: içmez, akşam gelir
+	var quilt: Node3D         # yatanın yorganı: yalnız yatarken görünür
 	var home: Transform3D      # kupanın masadaki yeri
 	var tipsy := false         # akşam sallanır
 	var legs: Array = []       # [bacak, duruş açısı]
@@ -82,7 +84,7 @@ func drinkers(table: Node3D) -> int:
 func expect(wanted: Callable, snap := false):
 	var order := {}      # aynı masadakiler arka arkaya yürür
 	for s in sitters:
-		if s.mug == null and not s.bard and s.guest == "":
+		if s.mug == null and not s.bard and not s.bed and s.guest == "":
 			continue
 		var on: bool = wanted.call(s)
 		if snap or not route.is_valid():
@@ -100,11 +102,15 @@ func expect(wanted: Callable, snap := false):
 				s.path.reverse()
 				s.gone = _length(s.path) - maxf(s.gone, 0.0)
 			s.state = COMING if on else GOING
+			if s.quilt != null:
+				s.quilt.visible = false
 			if s.mug != null:
 				s.mug.visible = false
 
 
 func _settle(s: Sitter, state: int):
+	if s.quilt != null:
+		s.quilt.visible = state == SEATED
 	s.state = state
 	s.body.visible = state == SEATED
 	if s.mug != null:
@@ -244,6 +250,11 @@ func _advance(dt: float, night: float, busy: Node3D):
 
 func _pose(s: Sitter, night: float):
 	var t := clock + s.phase
+	if s.bed:      # yalnız göğsü inip kalkar
+		s.quilt.visible = true
+		s.quilt.scale.y = 1.0 + 0.05 * sin(t * 1.5)
+		s.body.transform = s.place.scaled_local(Vector3(1, 1, 1.0 + 0.05 * sin(t * 1.5)))
+		return
 	var raise := 0.0           # kupa masadan kalkar
 	var tilt := 0.0            # kupa ağza eğilir
 	var meet := 0.0            # kupa ortaya uzanır

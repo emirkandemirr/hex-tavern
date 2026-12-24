@@ -113,11 +113,11 @@ func test_isci_alma(t):
 	var m = await quiet(t)
 	var g = t.gm()
 	var info = m.worker_info[m.farmer_button]      # düğmede altın ikonu + bedel ve çalışan sayısı
-	t.ok(m.farmer_button.text == "Çiftçi al" and info["cost"].nums["gold"].text == "50" and info["count"].text == "1 çalışıyor", "işçi düğmesi: " + info["count"].text)
+	t.ok(m.farmer_button.text == "Çiftçi" and info["cost"].nums["gold"].text == "50" and info["count"].text == "1 kişi", "işçi düğmesi: " + info["count"].text)
 	m._on_farmer_button_pressed()
 	var w = m.world_map.get_child(-1)
 	t.ok("assigned_job" in w and w.position.distance_to(m.get_node("WorldMap/Tavern").position) < 60, "işçi kapıda doğmalı")
-	t.ok(info["count"].text == "2 çalışıyor" and g.resources["gold"] == 450, "sayı ve altın")
+	t.ok(info["count"].text == "2 kişi" and g.resources["gold"] == 450, "sayı ve altın")
 	clear_tips(m)
 	g.resources["gold"] = 30
 	m._on_miner_button_pressed()
@@ -213,8 +213,6 @@ func test_menu_duzeni(t):
 func test_yazilar_sigar(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	for b in [m.build_button, m.farmer_button, m.miner_button]:
-		t.ok(b.get_global_rect().end.x <= 302, "işçi düğmesi menüye giriyor: %s" % b.get_global_rect())
 	for k in g.resources: g.add_resource(k, 9999 - g.resources[k])
 	await t.frames(3)
 	var labels = [m.stone_label, m.wood_label, m.wheat_label, m.gold_label, m.beer_label]
@@ -299,14 +297,11 @@ func test_kucuk_pencere(t):
 			t.ok(c.get_theme_font_size("font_size") * 720.0 / 1080.0 >= 15.9, "küçük yazı: " + c.text)
 	var screen := Rect2(0, 0, 1920, 1080)
 	var cards = m.build_buttons.values() + [m.tavern_button, m.token_button]
-	for b in cards + [m.farmer_button, m.miner_button, m.build_button]:
+	t.ok(screen.encloses(m.worker_btn.get_global_rect()), "işçi düğmesi taşıyor")
+	for b in cards:
 		t.ok(screen.encloses(b.get_global_rect()) and not b.get_global_rect().intersects(m.btn_toggle_menu.get_global_rect()), "düğme taşıyor: " + b.text)
 	for b in cards:
 		t.ok(m.menu_shelf.get_global_rect().encloses(b.get_global_rect()) and not b.get_global_rect().intersects(m.menu_info.get_global_rect()), "kart rafa sığmıyor: " + b.text)
-	for b in [m.farmer_button, m.miner_button, m.build_button]:
-		t.ok(b.get_global_rect().end.x <= 302, "işçi düğmesi menüye giriyor")
-		var need: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
-		t.ok(84 + need < 270, "işçi adı sığmıyor: " + b.text)
 	var feast: Control = m.get_node("CanvasLayer/Feast")
 	t.ok(screen.encloses(feast.get_global_rect()), "şölen paneli %s" % feast.get_global_rect())
 	for i in g.GOALS.size() + 1:
@@ -320,30 +315,49 @@ func test_kucuk_pencere(t):
 	await t.frames(2)
 	t.ok(m.goal_how.get_theme_font_size("font_size") == 20 and m.menu_shelf.offset_top == shelf_top, "tam boy geri gelmeli")
 
-# Çok işçide bedel 4-5 haneye çıkar: düğmeden taşmaz, ada ve sayaca değmez
-func test_uzun_isci_bedeli(t):
+# İşçi rafı: kartlar rafa, yazılar karta sığar; eksi düğmesi ne bedele ne sayaca değer. Bedel 5 haneye çıksa da.
+func test_isci_rafi(t):
 	var m = await t.open_game()
 	var g = t.root.get_node("GameManager")
+	m.toggle_worker_menu()
+	await t.create_timer(0.4).timeout
 	for size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		t.root.size = size
 		m.fit_ui()
-		for workers in [5, 75, 90]:
-			g.workers_total = workers
-			for b in m.worker_info: m.worker_info[b]["n"] = 30
-			m.refresh_build_buttons()
-			await t.frames(2)
-			for b in m.worker_info:
-				var info = m.worker_info[b]
-				var price: Rect2 = info["cost"].get_global_rect()
-				var edge: float = b.get_global_rect().position.x
-				var above: bool = price.get_center().y < info["count"].get_global_rect().position.y
-				var l = b if above else info["count"]
-				var end: float = edge + 84.0 + l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
-				t.ok(price.end.x <= edge + 270.0 and price.position.x >= end + 4.0, "%s, %d işçi: %s bedel %.0f-%.0f, yazı sonu %.0f" % [size, workers, b.text, price.position.x - edge, price.end.x - edge, end - edge])
+		for idle in [0, 3]:
+			for workers in [5, 90]:
+				g.workers_total = workers
+				m.workers_idle = idle
+				for b in m.worker_info: m.worker_info[b]["n"] = 30
+				m.refresh_build_buttons()
+				await t.frames(2)
+				for b in m.worker_info:
+					var info = m.worker_info[b]
+					var card: Rect2 = b.get_global_rect()
+					var less: Rect2 = info["less"].get_global_rect()
+					t.ok(m.worker_shelf.get_global_rect().encloses(card) and card.encloses(less) and not card.intersects(m.worker_hint.get_global_rect()), "%s rafa sığmıyor %s" % [b.text, card])
+					t.ok(not card.intersects(m.worker_btn.get_global_rect()) and not card.intersects(m.btn_toggle_menu.get_global_rect()), "kart düğmeye biniyor")
+					var top = info["free"] if idle > 0 else info["cost"]
+					t.ok(top.visible and info["free"].visible != info["cost"].visible, "ya bedel ya boştan geçer")
+					var wide: float = top.get_combined_minimum_size().x
+					t.ok(top.global_position.x + wide <= card.end.x - 12 and info["count"].global_position.x + info["count"].get_combined_minimum_size().x < less.position.x, "%s %s: yazı taşıyor" % [size, b.text])
+				for job in ["", "wheat", "stone", "wood"]:
+					m.set_worker_hint(job)
+					t.ok(m.worker_hint.get_minimum_size().x < m.worker_shelf.size.x, "ipucu sığmalı: " + m.worker_hint.text)
 	t.root.size = Vector2i(1920, 1080)
-	m.fit_ui()
-
-
+	await t.frames(2)
+	m.toggle_build_menu()
+	t.ok(m.is_menu_open and not m.is_worker_open, "iki raf birlikte açılmaz")
+	await t.create_timer(0.4).timeout
+	t.ok(not m.worker_menu.visible, "kapalı raf görünmez")
+	await click(t, m.worker_btn.get_global_rect().get_center())
+	t.ok(m.is_worker_open and not m.is_menu_open, "işçi düğmesi rafı açar")
+	await t.create_timer(0.4).timeout
+	var less: Button = m.worker_info[m.miner_button]["less"]
+	var gold: int = g.resources["gold"]
+	var before: int = m.workers_of("stone").size()
+	await click(t, less.get_global_rect().get_center())
+	t.ok(m.workers_of("stone").size() == before - 1 and m.workers_idle == 1 and g.resources["gold"] >= gold, "eksi işçi almaz, boşa alır")
 # Hedef açıklamasında son satıra tek kelime düşmez: her genişlikte satırlar etiketin kendi kırmasıyla okunur
 func test_hedef_metni_tek_kelime_dusurmez(t):
 	var m = await t.open_game()

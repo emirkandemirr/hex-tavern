@@ -19,6 +19,26 @@ var toplanan = 0       # süre dolunca ele geçecek miktar
 # Editörden seçilebilir: İşçinin görevi ne?
 @export_enum("none", "wood", "stone", "wheat") var assigned_job = "none"
 
+# Boşta: işi yok, tavernada bekler, bedavaya yeni iş alır (main.gd işçi menüsü). "none" ile karışmaz, kayda yazılır.
+const BOSTA = "bos"
+
+func bosta() -> bool:
+	return assigned_job == BOSTA
+
+# İş değişir; eldeki yük ya da yarım toplama önce teslim edilir
+func is_ver(meslek: String):
+	assigned_job = meslek
+	bekleyen_kaynak = null
+	if JOB_TEXTURES.has(meslek):
+		$Sprite2D.texture = load(JOB_TEXTURES[meslek])
+	if tasinan_miktar > 0 or current_state in [State.HARVESTING, State.RETURNING]:
+		return
+	if bosta() or GameManager.is_evening():
+		if current_state != State.RESTING:
+			eve_don()
+	else:
+		sabah()
+
 # -- HAFIZA VE GÖRSEL --
 var tasinan_kaynak_turu = ""
 var tasinan_miktar = 0
@@ -51,18 +71,18 @@ func _physics_process(delta):
 	# --- DURUM MAKİNESİ (Mantık) ---
 	match current_state:
 		State.IDLE:
-			if GameManager.is_evening():
+			if GameManager.is_evening() or bosta():
 				eve_don()
 
 		State.HOMING:
-			if not GameManager.is_evening():
+			if not GameManager.is_evening() and not bosta():
 				sabah()
 			else:
 				move_and_check_arrival(teslim_noktasi(home_base), delta, "home")
 
 		State.RESTING:
 			# hepsi aynı anda kapıdan çıkmasın
-			if not GameManager.is_evening() and GameManager.week_time >= get_index() % 24 * 0.12:
+			if not bosta() and not GameManager.is_evening() and GameManager.week_time >= get_index() % 24 * 0.12:
 				sabah()
 
 		State.MOVING:
@@ -142,7 +162,7 @@ func on_arrival(place):
 		tasinan_miktar = 0
 		
 		# Döngü: Mesleğim varsa tekrar işe dön
-		if GameManager.is_evening():
+		if GameManager.is_evening() or bosta():
 			eve_don()
 		elif is_instance_valid(bekleyen_kaynak):
 			go_harvest(bekleyen_kaynak)
@@ -191,7 +211,7 @@ func teslim_noktasi(yapi: Node2D) -> Vector2:
 
 # -- ZEKA: En Yakın Kaynağı Bul --
 func find_and_go_to_resource():
-	if GameManager.is_evening():
+	if GameManager.is_evening() or bosta():
 		eve_don()
 		return
 	var kaynaklar = get_tree().get_nodes_in_group("resources")
@@ -228,7 +248,7 @@ func yuk_ver(tur: String, miktar: int):
 
 # -- EMİRLER --
 func go_harvest(resource_node):
-	if GameManager.is_evening():
+	if GameManager.is_evening() or bosta():
 		return
 	if current_state == State.HARVESTING:   # yarım iş bitsin, ayrılan miktar kaybolmasın
 		yuku_al()
@@ -242,7 +262,7 @@ func go_harvest(resource_node):
 	current_state = State.MOVING
 
 func move_to(pos: Vector2):
-	if GameManager.is_evening():
+	if GameManager.is_evening() or bosta():
 		return
 	if current_state == State.HARVESTING:
 		yuku_al()

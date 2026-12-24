@@ -575,13 +575,18 @@ func make_char(n: Node, model: String) -> CharView:
 		c.twist = 0.0
 	add_child(c)
 	chars[n] = c
-	n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
+	if not n.tree_exiting.is_connected(_forget):      # iş değiştirenin bağı zaten var
+		n.tree_exiting.connect(_forget.bind(n), CONNECT_ONE_SHOT)
 	return c
 
 func sync_worker(n: Node2D):
 	var sp: Sprite2D = n.get_node("Sprite2D")
 	var item: Sprite2D = n.get_node("CarriedItem")
 	var c: CharView = chars.get(n)
+	if c != null and WORKER_MODELS.has(n.assigned_job) and c.get_meta("job", n.assigned_job) != n.assigned_job:      # iş değişti: kılık da değişir
+		c.queue_free()
+		chars.erase(n)
+		c = null
 	if c == null:
 		# mesleksiz işçi 2D'de olduğu gibi oduncu görünür
 		var model: String = WORKER_MODELS.get(n.assigned_job, WORKER_MODELS["wood"])
@@ -590,6 +595,7 @@ func sync_worker(n: Node2D):
 			sync_flat(item, 9.0, n)
 			return
 		c = make_char(n, model)
+		c.set_meta("job", n.assigned_job)
 		c.struck.connect(_on_struck.bind(n))
 		sp.self_modulate.a = 0.0      # visible oyun kodunca kullanılıyor, ona dokunma
 	# eli boşaldı: yük, götürdüğü yapıya girdi
