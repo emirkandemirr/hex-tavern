@@ -657,27 +657,40 @@ func effect(id: String, no := -1) -> Array:
 	if id in Rules.TABLES:
 		var kind: String = rules.table_kind(rules.item(no)["c"]) if no > 0 else ""
 		return [n, {"": "Her masadan sipariş gelir.\nNe isteyeceği yerine bağlı: ocağın yanı, sahnenin yanı, kuytu.",
-			"hot": "Sıcak masa: bira ister.\nSatış fiyatının %s katını öder." % _num(GameManager.HOT_PAY),
-			"quiet": "Kuytu masa: odun, taş veya buğday ister.\n%d saniye bekler." % GameManager.QUIET_TIME,
-			"merry": "Şen masa: her şeyi isteyebilir.\n%d saniye bekler, %%%d fazla öder." % [GameManager.MERRY_TIME, roundi((GameManager.MERRY_PAY - 1.0) * 100)],
-			"both": "Sıcak ve şen masa: ya bira ister\nya da az bekleyip çok öder."}[kind]]
+			"hot": "Sıcak masa: önce yemek ister,\n%%%d fazla öder." % _more("hot"),
+			"quiet": "Kuytu masa: ne varsa ister, iki kez sipariş verir.\n%d saniye bekler." % GameManager.SEATS["quiet"]["wait"],
+			"merry": "Şen masa: önce içki ister, çabuk kalkar.\n%d saniye bekler, %%%d fazla öder." % [GameManager.SEATS["merry"]["wait"], _more("merry")],
+			"both": "Sıcak ve şen masa: bir yemek ister\nbir içki. İkisinde de fazla öder."}[kind]]
 	var bed := "Akşam bir misafir burada yatar.\nSabah %d altın bırakır." % rules.bed_pay()
 	match id:
-		"salon": return ["Salonu büyüt", "Bir hücre açar. Bira %d altın pahalanır,\ntaverna turda 1 bira fazla işler." % 3]
+		"salon": return ["Salonu büyüt", "Bir hücre açar. Bütün fiyatlar %%%d artar,\ntaverna turda 1 bira fazla işler." % roundi(GameManager.PRICE_LEVEL * 100)]
 		"misafir": return ["Misafir odası", "Yatak yalnız buraya konur.\nYatakta kalan her gece para bırakır."]
 		"kiler": return ["Kiler", "Fıçı istifi yalnız buraya konur."]
 		"yatak": return [n, bed]
-		"fici_istifi": return [n, "%d birayı satıştan saklar:\nsipariş ve şölen için hazır durur." % Rules.STACK_BEER]
-		"ocak_kucuk": return [n, "Bitişik masalar sıcak olur:\nbira ister, çok öder."]
-		"ocak_buyuk": return [n, "2 hücre öteye kadar masalar sıcak olur:\nbira ister, çok öder."]
-		"sahne": return [n, "Bitişik masalar şen olur: az bekler, %%%d fazla öder.\nAkşam ozan çalar." % roundi((GameManager.MERRY_PAY - 1.0) * 100)]
-		"zar_masasi": return [n, "Bitişik masalar şen olur: az bekler, %%%d fazla öder.\nHaftada bir zar atar, mal kazanırsın." % roundi((GameManager.MERRY_PAY - 1.0) * 100)]
-		"altin_kupa": return [n, "Efsane tavernanın ödülü.\nYalnız görünüş."]
+		"fici_istifi": return [n, "Taverna %d bira fazla biriktirir:\nakşam kalabalığına ve şölene yeter." % Rules.STACK_BEER]
+		"ocak_kucuk": return [n, "Bitişik masalar sıcak olur:\nyemek ister, %%%d fazla öder." % _more("hot")]
+		"ocak_buyuk": return [n, "2 hücre öteye kadar masalar sıcak olur:\nyemek ister, %%%d fazla öder." % _more("hot")]
+		"sahne": return [n, "Bitişik masalar şen olur: içki ister, %%%d fazla öder.\nAkşam ozan çalar." % _more("merry")]
+		"zar_masasi": return [n, "Bitişik masalar şen olur: içki ister, %%%d fazla öder.\nHaftada bir zar atar, mal kazanırsın." % _more("merry")]
+		"altin_kupa": return [n, "Efsane tavernanın ödülü.\n" + _comfort(id, no)]
 	if id in Rules.PRIZES:
-		return [n, "%s.\nAsmasan da geçerli." % GameManager.MEDALS[Rules.PRIZES[id]]["desc"]]
+		return [n, "%s. Asmasan da geçerli.\n%s" % [GameManager.MEDALS[Rules.PRIZES[id]]["desc"], _comfort(id, no)]]
 	if id in Rules.DECOR:
-		return [n, "Süs. Yalnız görünüş."]
+		return [n, _comfort(id, no)]
 	return []
+
+
+func _more(kind: String) -> int:
+	return roundi((GameManager.SEATS[kind]["pay"] - 1.0) * 100)
+
+
+# Süsün konforu: konmuşsa kendi sırası, raftaysa konunca katacağı
+func _comfort(id: String, no: int) -> String:
+	var same: Array = rules.items.filter(func(i): return i["id"] == id).map(func(i): return i["no"])
+	var add: float = Rules.comfort_step(id, same.find(no) if no in same else same.size())
+	if add == 0.0:
+		return "Bundan iki tane var: konforu artmaz."
+	return "Konfor +%s: müşteri %%%s fazla bırakır.\nToplam konfor %d." % [_num(add), _num(add), rules.comfort()]
 
 
 static func _num(v: float) -> String:
@@ -895,7 +908,7 @@ func _refresh():
 			room_cards[i][1].show_cost(cost, GameManager.resources)
 			UIStyle.set_kind(b, "card", _room_open(i).is_empty() or not GameManager.can_afford(cost))
 	barrel_btn.visible = not shelf_open and hold.is_empty() and rules.stacks() > 0
-	barrel_btn.text = "Fıçılar: %d bira saklar" % rules.beer_kept() if rules.keep_beer else "Fıçılar: hepsi satılır"
+	barrel_btn.text = "x"
 	if view != null and view.room_plots != shelf_open:
 		view.room_plots = shelf_open
 		view.rebuild_shell(false)
@@ -979,7 +992,6 @@ func _on_hearth():
 
 
 func _on_barrels():
-	rules.set_keep_beer(not rules.keep_beer)
 	UIStyle.sfx(self, "collect", -10.0)
 
 

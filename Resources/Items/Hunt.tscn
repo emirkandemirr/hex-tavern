@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b6qjdkokl1x2g" path="res://Resources/Items/tree.gd" id="1_qp3av"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_denup"]
+radius = 55.0
+
+[node name="Hunt" type="Node2D" groups=["resources"]]
+scale = Vector2(1.09, 1.09)
+script = ExtResource("1_qp3av")
+resource_type = "game"
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(82, 90)
+scale = Vector2(0.4585, 0.4585)
+
+[node name="Hitbox" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hitbox"]
+position = Vector2(79.13043, 93.91305)
+shape = SubResource("CircleShape2D_denup")

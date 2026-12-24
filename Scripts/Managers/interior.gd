@@ -36,6 +36,10 @@ const DECOR := {
 }
 const WALL: Array[String] = ["raf", "kiler_rafi", "aski_et", "aplik", "flama", "nisan_yedi", "nisan_ugurlu", "nisan_dost", "nisan_comert", "altin_kupa"]      # yuva: "w0" hücrenin sol, "w1" sağ arka duvarı
 # Satılmaz, kazanılır: şölen nişanları (GameManager.medals) ve efsane bitişi. Her birinden bir tane.
+const COMFORT := {"fici": 1, "kasa": 1, "sandik": 1, "davul": 1, "saksi": 1, "kazan": 1, "cuval": 1, "samdan": 1, "hali": 2,
+	"raf": 2, "kiler_rafi": 2, "aski_et": 2, "aplik": 2, "flama": 2, "avize": 6,
+	"nisan_yedi": 3, "nisan_ugurlu": 3, "nisan_dost": 3, "nisan_comert": 3, "altin_kupa": 5}
+const COMFORT_MAX := 40
 const PRIZES := {"nisan_yedi": "seven", "nisan_ugurlu": "lucky", "nisan_dost": "loyal", "nisan_comert": "safety", "altin_kupa": "legend"}
 # Avize masayla aynı hücrede, "top" yuvasında durur. Direğinin geldiği köşe ve duvar yarısı dönüşe bağlıdır.
 const POLE := {0: ["s0", "w1"], 2: ["s2", "w0"], 3: ["s3"], 5: ["s5"]}
@@ -44,7 +48,7 @@ const FLOOR_SHELF := "kiler_rafi"        # yere basar: masayla ve o yandaki kö�
 const FURNITURE := {"yatak": {"gold": 200, "wood": 250}, "fici_istifi": {"gold": 200, "wood": 250, "stone": 100}}
 const FURNITURE_MAX := 2
 const BED_PAY := [40, 20]                # bir gecelik oda parası: taban, taverna seviyesi başına
-const STACK_BEER := 40                   # bir fıçı istifinin satıştan sakladığı bira
+const STACK_BEER := 40                   # bir fıçı istifinin stok sınırına kattığı bira
 const TIGHT := {"yatak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"], "sahne": ["s0", "s1", "s2", "s3", "s4", "s5", "top"]}      # eşyanın gövdesinin değdiği köşeler
 const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
 const TABLE_CORNERS := 2                 # masalı hücrede en çok bu kadar köşe dolar: tabureye yer kalsın
@@ -55,7 +59,6 @@ var cells: Array[Vector2i] = []      # açılan salon hücreleri, açılış sı
 var rooms: Array[Vector2i] = []      # açılan oda hücreleri, açılış sırasıyla
 var hearth := HEARTH                 # ocağın hücresi
 var big_hearth := false
-var keep_beer := true                # fıçı istifleri bira saklıyor
 var items: Array[Dictionary] = []
 var store := {}                      # eşya -> depodaki adet
 var arranged := false                # masa kuralı başladı
@@ -191,10 +194,23 @@ static func steps(a: Vector2i, b: Vector2i) -> int:
 	return d.y + maxi(0, (d.x - d.y) / 2)
 
 
-# Siparişin gelebileceği masalar: [{no, kind}]. Kural başlamadıysa boş.
+# Konfor: süslerin toplamı, %1 bahşiş her puan (GameManager.tip_mult). Aynı süsün ikincisi yarım, sonrası sıfır. Taslakta eski düzen geçer.
+func comfort() -> int:
+	var n := {}
+	var sum := 0.0
+	for i in (_live if drafting else items):
+		sum += comfort_step(i["id"], n.get(i["id"], 0))
+		n[i["id"]] = n.get(i["id"], 0) + 1
+	return mini(COMFORT_MAX, int(sum))
+
+
+# have: aynısından zaten kaç tane var
+static func comfort_step(id: String, have: int) -> float:
+	return COMFORT.get(id, 0) * [1.0, 0.5, 0.0][mini(have, 2)]
+
+
+# Siparişin gelebileceği masalar: [{no, kind}]
 func order_tables() -> Array:
-	if not arranged:
-		return []
 	var from: Array = _live if drafting else items
 	return from.filter(func(i): return i["id"] in TABLES).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"], _live_heat if drafting else [hearth, big_hearth], from)})
 
@@ -258,9 +274,9 @@ func cell_cost(c: Vector2i) -> Dictionary:
 	return next_cost() if c in GROW else room_cost(c)
 
 
-# Fıçı istiflerinin satıştan sakladığı bira. Taslakta eski düzen geçer.
+# Fıçı istiflerinin stok sınırına kattığı bira (GameManager.beer_goal). Taslakta eski düzen geçer.
 func beer_kept() -> int:
-	return STACK_BEER * stacks() if keep_beer else 0
+	return STACK_BEER * stacks()
 
 
 func stacks() -> int:
@@ -274,11 +290,6 @@ func beds() -> int:
 
 func bed_pay() -> int:
 	return BED_PAY[0] + BED_PAY[1] * bank.tavern_level
-
-
-func set_keep_beer(on: bool):
-	keep_beer = on
-	bank.interior_changed.emit()
 
 
 # Satın alma bedeli; depoda varsa (store) ödenmez
@@ -566,7 +577,7 @@ func _store(id: String, n: int):
 # ---------- kayıt ----------
 # Taslak açıkken bitmiş gibi yazılır (save_level ile birlikte): ödenen para kaybolmaz, yalnız geri alma hakkı düşer
 func to_save() -> Dictionary:
-	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "keep_beer": keep_beer, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
+	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
 		"items": items.map(func(i): return {"no": i["no"], "id": i["id"], "q": i["c"].x, "r": i["c"].y, "slot": i["slot"], "rot": i["rot"]})}
 
 
@@ -580,7 +591,6 @@ func from_save(d: Variant, level: int):
 	rooms = []
 	hearth = HEARTH
 	big_hearth = false
-	keep_beer = true
 	hand = {}
 	items = []
 	store = {}
@@ -608,7 +618,6 @@ func from_save(d: Variant, level: int):
 	if at_h is Array and at_h.size() == 2:
 		hearth = Vector2i(_int(at_h[0], -99), _int(at_h[1], -99))
 	big_hearth = d.get("big_hearth") is bool and d["big_hearth"]
-	keep_beer = not d.get("keep_beer") is bool or d["keep_beer"]
 	var h: Variant = d.get("hand")
 	if h is Dictionary and h.get("dice") is Array and h["dice"].size() == 2:
 		hand = {"week": _int(h.get("week"), -1), "dice": h["dice"].map(func(n): return clampi(_int(n, 1), 1, 6)), "tries": clampi(_int(h.get("tries"), HAND_TRIES), 1, HAND_TRIES), "done": h.get("done") is bool and h["done"]}

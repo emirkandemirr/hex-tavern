@@ -83,8 +83,10 @@ const RES_SCENES = {
 	"wood": "res://Resources/Items/tree.tscn",
 	"wheat": "res://Resources/Items/WheatFarm.tscn",
 	"stone": "res://Resources/Items/StoneMine.tscn",
+	"fish": "res://Resources/Items/Lake.tscn",
+	"game": "res://Resources/Items/Hunt.tscn",
 }
-const RES_SCALE = {"wood": 1.15, "wheat": 1.09, "stone": 1.09}
+const RES_SCALE = {"wood": 1.15, "wheat": 1.09, "stone": 1.09, "fish": 1.09, "game": 1.09}
 const MAP_MIN = Vector2i(0, 0)
 const MAP_MAX = Vector2i(12, 11)
 var fog_layer: TileMapLayer
@@ -92,7 +94,7 @@ var hint_label: Label
 var unlocked = []   # kayit: [x, y, kaynak_turu]
 
 func unlock_cost() -> int:
-	var n = unlocked.size()
+	var n = unlocked.size() - gift_cells
 	return maxi(80 + 50 * n, 40 + 60 * n)
 
 func setup_fog():
@@ -125,17 +127,48 @@ func refresh_fog():
 
 # Bölge içeriği oyun tohumundan gelir, açma sırasından bağımsızdır (studio/seviye/genisleme.md C1)
 const TRACE_ON = true        # false: iz oyuncuya gösterilmez, kötü şans koruması yine çalışır
-const TRACE_NAMES = {"wood": "ağaç", "wheat": "buğday", "stone": "taş"}
+const TRACE_NAMES = {"wood": "ağaç", "wheat": "buğday", "stone": "taş", "fish": "göl", "game": "av"}
 var map_seed: int = 0
+var wild = {}                # "fish" ve "game" -> kesin göl ve av yeri çıkan hücre; her oyunda yakında birer tane
+var gift_cells = 0           # 0.7'den önceki kayda bedava açılan bölgeler: fiyatı artırmaz
 
 func cell_hash(c: Vector2i) -> int:
 	var h: int = ((c.x * 73856093) ^ (c.y * 19349663) ^ (map_seed * 83492791)) & 0x7fffffff
 	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
 	return h ^ (h >> 16)
 
-func cell_type(c: Vector2i) -> String:      # 30:18:18
+func cell_type(c: Vector2i) -> String:      # 22:16:12:8:8
+	for k in wild:
+		if wild[k] == c:
+			return k
 	var t = cell_hash(c) % 66
-	return "wood" if t < 30 else ("wheat" if t < 48 else "stone")
+	return "wood" if t < 22 else ("wheat" if t < 38 else ("stone" if t < 50 else ("fish" if t < 58 else "game")))
+
+func sure_cell(c: Vector2i) -> bool:         # boş çıkmaz
+	return luck_protected() or c in wild.values()
+
+# Tavernaya yakın sisli hücrelerden ikisi. Eski kayıtta (gift) en yakın ikisi bedava açılır.
+func setup_wild(save: Dictionary):
+	for k in save.get("wild", {}):
+		wild[str(k)] = Vector2i(int(save["wild"][k][0]), int(save["wild"][k][1]))
+	gift_cells = int(save.get("gift_cells", 0))
+
+func pick_wild(gift: bool):
+	if not wild.is_empty():
+		return
+	var home = $WorldMap/Tavern.position
+	var near = fog_layer.get_used_cells()
+	near.sort_custom(func(a, b): return cell_to_world(a).distance_to(home) < cell_to_world(b).distance_to(home))
+	if not gift:                 # ilk sekizden, haritanın tohumuna göre
+		near = near.slice(0, 8)
+		near.sort_custom(func(a, b): return cell_hash(a) < cell_hash(b))
+	for k in ["fish", "game"]:
+		if near.is_empty():
+			return
+		wild[k] = near.pop_front()
+		if gift:
+			do_unlock(wild[k], k)
+			gift_cells += 1
 
 # Görünüm ve ipucu bunu kullanır: sisli hücrenin izi, gösterilecek bir şey yoksa ""
 func cell_trace(c: Vector2i) -> String:
@@ -145,7 +178,7 @@ func luck_protected() -> bool:               # ilk bölge ve boştan sonraki bö
 	return unlocked.is_empty() or str(unlocked.back()[2]) == ""
 
 func roll_resource(c: Vector2i) -> String:
-	if (cell_hash(c) / 66) % 100 < 34 and not luck_protected():
+	if (cell_hash(c) / 66) % 100 < 34 and not sure_cell(c):
 		return ""
 	return cell_type(c)
 
@@ -252,8 +285,10 @@ func _ready():
 			l.add_theme_color_override("font_color", Color.WHITE)
 	setup_build_buttons()
 	setup_fog()
+	setup_wild(save)
 	tips = preload("res://Scripts/UI/tips_ui.gd").new()
 	restore_from_save(save)
+	pick_wild(not save.is_empty())
 	win_seen = GameManager.goals_done()   # kayıt zaten bitmişse tebrik paneli açılmaz
 	setup_audio()
 	setup_goal_ui()
@@ -342,7 +377,7 @@ func hint_text(cell: Vector2i, res) -> String:
 		var h = "Bölgeyi aç: %d altın" % unlock_cost()
 		var tr_ = cell_trace(cell)
 		if tr_ != "":
-			h += ("\nKesin: %s" if luck_protected() else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
+			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
 	if res == null:
 		return ""
@@ -670,10 +705,10 @@ func info_text(id: String) -> String:
 		"lumbermill": return "Odun buraya gelir. Bitişik her ağaç, her teslimata +1. Kurulu: %d/%d" % [GameManager.building_count[id], GameManager.MAX_BUILDINGS]
 		"tavern":
 			var tav = $WorldMap/Tavern
-			var price = GameManager.beer_base_price()
+			var price = roundi(GameManager.PRICE_LEVEL * 100)
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
-				return "Bira fiyatı %d altın, turda işlenen bira %d. Taverna en üst seviyede." % [price, tav.batch_size()]
-			return "Bira fiyatı %d yerine %d altın, turda işlenen bira %d yerine %d" % [price, price + 3, tav.batch_size(), tav.batch_size() + 1]
+				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. Taverna en üst seviyede." % [price * lv, tav.batch_size()]
+			return "Yeni masaya yer açar. Bütün fiyatlar %%%d artar, turda işlenen bira %d yerine %d" % [price, tav.batch_size(), tav.batch_size() + 1]
 		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
 	return "Bir yapının üstüne gel, ne işe yaradığını gör."
 
@@ -890,6 +925,9 @@ const JOBS = {
 	"wheat": ["Çiftçi", "Buğday toplar, değirmene taşır. 4 buğday 1 bira eder."],
 	"stone": ["Madenci", "Taş toplar, demirciye taşır. Yapıya, odalara ve büyük ocağa gider."],
 	"wood": ["Oduncu", "Odun toplar, keresteye taşır. Yapıya, masalara ve süslere gider."],
+	"fish": ["Balıkçı", "Gölden balık tutar, tavernaya taşır. 2 balık ve 1 odun bir ızgara eder."],
+	"game": ["Avcı", "Av yerinden et getirir, tavernaya taşır. 2 av eti ve 2 buğday bir yahni eder."],
+	"garson": ["Garson", "Siparişi masaya kendisi götürür. Aynı anda bir masaya bakar."],
 }
 const WORKER_BTN = Vector2(166, 190)
 var worker_btn: TextureButton
@@ -917,9 +955,14 @@ func setup_worker_menu():
 	worker_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	worker_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	worker_menu.add_child(worker_hint)
-	for d in [["wheat", farmer_button], ["stone", miner_button], ["wood", build_button]]:
+	for d in [["wheat", farmer_button], ["stone", miner_button], ["wood", build_button], ["fish", null], ["game", null], ["garson", null]]:
 		var b: Button = d[1]
-		b.reparent(worker_menu, false)
+		if b == null:
+			b = Button.new()
+			b.pressed.connect(worker_al.bind(d[0]))
+			worker_menu.add_child(b)
+		else:
+			b.reparent(worker_menu, false)
 		UIStyle.button(b, 19, "card", Vector4(102, 10, 8, 68))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = JOBS[d[0]][0]
@@ -1015,6 +1058,9 @@ func worker_al(meslek: String):
 		play_sfx("build", -8.0)
 		save_now.call_deferred()
 		return
+	if meslek in ["fish", "game"] and get_tree().get_nodes_in_group("resources").all(func(r): return r.resource_type != meslek):
+		error("Önce %s bul: haritanın kenarındaki izlere bak." % ("bir göl" if meslek == "fish" else "bir av yeri"))
+		return
 	var fiyat = GameManager.worker_cost()
 	var current_gold = GameManager.resources["gold"]
 	
@@ -1076,27 +1122,17 @@ func update_ui_all():
 	if beer_label: beer_label.text = str(GameManager.resources["beer"])
 
 func update_worker_counts():
-	var wood_count = 0
-	var wheat_count = 0
-	var stone_count = 0
-	
-	for child in world_map.get_children():
-		if "assigned_job" in child:
-			if child.assigned_job == "wood":
-				wood_count += 1
-			elif child.assigned_job == "wheat":
-				wheat_count += 1
-			elif child.assigned_job == "stone":
-				stone_count += 1
-	
+	var count = {}
+	for job in JOBS:
+		count[job] = workers_of(job).size()
 	workers_idle = workers_of("bos").size()
-	GameManager.workers_total = wood_count + wheat_count + stone_count + workers_idle
+	GameManager.workers_total = workers_idle + count.values().reduce(func(a, b): return a + b)
+	GameManager.waiters = count["garson"]
 	GameManager.check_goals()
 	update_goal_ui()
 
-	for d in [[build_button, wood_count], [farmer_button, wheat_count], [miner_button, stone_count]]:
-		if worker_info.has(d[0]):
-			worker_info[d[0]]["n"] = d[1]
+	for b in worker_info:
+		worker_info[b]["n"] = count[worker_info[b]["job"]]
 	refresh_build_buttons()      # sıradaki işçinin bedeli
 
 
@@ -1226,15 +1262,16 @@ func fit_ui():
 		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
 		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
 		UIStyle.place_inside(b.get_meta("status"), Rect2(102, 44 + 2 * t, 142, 30))
-	worker_shelf.position = Vector2(212, 854 - 14 * t)
-	worker_shelf.size = Vector2(864, 178 + 14 * t)
+	var row = 118 + 14 * t            # iki sıra kart
+	worker_shelf.position = Vector2(212, 854 - 14 * t - row)
+	worker_shelf.size = Vector2(864, 178 + 14 * t + row)
 	worker_hint.position = Vector2(230, 986)
 	worker_hint.size = Vector2(828, 34)
-	var x = 237
+	var i = 0
 	for b in worker_info:
-		b.position = Vector2(x, 876 - 14 * t)
+		b.position = Vector2(237 + 275 * (i % 3), 876 - 14 * t - (row if i < 3 else 0.0))
 		b.size = Vector2(264, 108 + 14 * t)
-		x += 275
+		i += 1
 		UIStyle.place_inside(worker_info[b]["cost"], Rect2(102, 38 + 3 * t, 100, 28))
 		UIStyle.place_inside(worker_info[b]["free"], Rect2(102, 38 + 3 * t, 150, 28))
 		UIStyle.place_inside(worker_info[b]["count"], Rect2(102, 65 + 10 * t, 110, 28))
@@ -1534,7 +1571,11 @@ func save_now():
 		var tk = token_of(r)
 		if tk != null:
 			toks.append([r.position.x, r.position.y, tk.number])
-	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed})
+	var wild_save = {}
+	for k in wild:
+		wild_save[k] = [wild[k].x, wild[k].y]
+	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed,
+		"wild": wild_save, "gift_cells": gift_cells})
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

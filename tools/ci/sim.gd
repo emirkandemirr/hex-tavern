@@ -23,7 +23,8 @@ const LIMITS = {
 	"yigan": {"goals_by": 2000.0, "goals_after": 120.0, "min_goals": 8, "income": [2000, 25000]},
 }
 const MEDAL_ORDER = ["seven", "lucky", "safety", "loyal"]
-const JOBS = ["wheat", "wood", "wheat", "stone", "wheat", "wood", "wheat", "stone", "wheat"]
+const JOBS = ["garson", "wheat", "wood", "fish", "game", "wheat", "wheat", "garson", "wheat", "fish", "game", "wheat", "stone", "garson", "wheat", "wood"]
+const TABLES_WANTED = 11
 # Yalnız gerçek kayıtla karşılaştırmak için: bu haftaya dek şölen alma. O oyuncu 9 haftada 4 şölen verdi (SOLENSIZ=5).
 var no_feast := int(OS.get_environment("SOLENSIZ"))
 var sd := 20
@@ -42,7 +43,8 @@ var last_gold := 0
 var income := 0
 var spent := 0
 var goals_at := -1.0
-var made := {"wood": 0, "wheat": 0, "stone": 0}
+var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0}
+var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
 var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
 var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
@@ -97,6 +99,7 @@ func start():
 		if c.get_script() != null and c.get_script().resource_path.get_file() in ["week_ui.gd", "feast_ui.gd"]: c.free()
 	last_gold = g.resources["gold"]
 	g.resource_changed.connect(_on_resource)
+	g.order_event.connect(func(k, o): if k == "done": sold[o["item"]] = sold.get(o["item"], 0) + o["qty"])
 	print("%s hafta  gelir harcama  altin  bira siparis kacan itibar hedef isci bolge tav yildiz solen kalan uretim/isci/dk bekleyen odun tas bira+solen" % who)
 	ready_ = true
 
@@ -139,13 +142,14 @@ func end_week():
 		g.reputation, mini(g.goal_index + 1, g.GOALS.size()), g.workers_total, m.unlocked.size(), g.tavern_level, g.feast_stars]
 	line += " %5s" % ("-" if g.feast_last.is_empty() else ("+%d" % g.feast_last["stars"] if g.feast_last["ok"] else "kaçtı"))
 	if OS.get_environment("AYRINTI") != "":
-		var f := {"wheat": 0, "wood": 0, "stone": 0}; var j := f.duplicate(); var bos := 0
+		var f := {"wheat": 0, "wood": 0, "stone": 0, "fish": 0, "game": 0}; var j := f.duplicate(); j["garson"] = 0; var bos := 0
 		for r in get_nodes_in_group("resources"): f[r.resource_type] += 1
 		for w in m.world_map.get_children():
-			if "assigned_job" in w and w.assigned_job != "none":
+			if "assigned_job" in w and j.has(w.assigned_job):
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
-		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s" % [f, j, bos, g.resources, g.perk])
+		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
+		sold = {}
 	# şölen haftasında bütün bira sofraya gidebilir; o hafta gelirsiz geçmesi arıza değildir
 	if income <= 0 and g.week_stats["feast_beers"] == 0: fail("hafta %d: hiç gelir yok" % g.week)
 	if s["beers"] <= 0 and g.feast_last.is_empty(): fail("hafta %d: hiç bira satılmadı" % g.week)
@@ -202,6 +206,9 @@ func act():
 	# son hedef "altına ulaş": biriktir (yığan biriktirmez)
 	if not p.has("hoard") and not g.goals_done() and g.GOALS[g.goal_index]["id"] == "gold": return
 	if g.workers_total < 5: hire(); return
+	hang()
+	if m.unlocked.size() < 2 and g.resources["gold"] >= m.unlock_cost(): unlock(); return      # göl ve av yeri
+	if table(): return
 	for id in ["blacksmith", "windmill", "lumbermill"]:
 		if g.building_count[id] >= 2: continue
 		var cost: Dictionary = m.BUILDINGS[id]["cost"]
@@ -279,9 +286,25 @@ func arrange() -> bool:
 	i.commit()
 	return paid
 
+func hang():
+	for id in ["stew", "grill", "beer"]:
+		if not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
+
+# Yeni masa: yeri olan ilk hücreye
+func table() -> bool:
+	var i = g.interior
+	if not g.can_afford(i.item_cost("masa_altigen")) or i.order_tables().size() >= TABLES_WANTED: return false
+	for c in i.START + i.cells:
+		if i.why_place("masa_altigen", c) == "":
+			i.begin(); i.place("masa_altigen", c, 0); i.commit()
+			return true
+	return false
+
 func hire():
 	if g.resources["gold"] < g.worker_cost(): return
-	m.worker_al(JOBS[(g.workers_total - 3) % JOBS.size()])
+	var job: String = JOBS[(g.workers_total - 3) % JOBS.size()]
+	if job in ["fish", "game"] and get_nodes_in_group("resources").all(func(r): return r.resource_type != job): job = "wheat"
+	m.worker_al(job)
 
 func build(id: String):
 	if not g.can_afford(m.BUILDINGS[id]["cost"]): return
@@ -307,6 +330,8 @@ func unlock():
 	var cells: Array = m.fog_layer.get_used_cells()
 	if cells.is_empty(): return
 	cells.sort_custom(func(a, b): return m.cell_to_world(a).distance_to(home) < m.cell_to_world(b).distance_to(home))
+	for c in m.wild.values():
+		if c in cells: m.try_unlock(c); return
 	if only_wheat or p.has("hoard") and rng.randf() < 0.7:   # izi buğday olan en yakın bölge
 		for c in cells:
 			if m.cell_type(c) == "wheat": m.try_unlock(c); return

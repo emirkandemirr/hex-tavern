@@ -1,6 +1,6 @@
 extends Node2D
 
-@export_enum("wood", "stone", "wheat") var resource_type = "wood"
+@export_enum("wood", "stone", "wheat", "fish", "game") var resource_type = "wood"
 
 # Maksimum kapasite (Büyüyünce buna dönecek)
 var max_amount = 10

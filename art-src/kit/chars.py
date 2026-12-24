@@ -96,6 +96,49 @@ def miner():
         tl.beam((x, y + x0, z + z0), (x, y + x1, z + z1), w, "stone" if w > .03 else "stone+", .026)
     return figure(b, leg("dirt2", "timber-"), arm(1, "stone", "cream"), ar, tool=tl)
 
+def fisher():
+    """Balıkçı: koyu yağmurluk, geniş kenarlı şapka, ak sakal, olta"""
+    b = B(); torso(b, "stone2", "timber"); head(b, "wood+")
+    loft(b, [(.352, .046, .034), (.378, .088, .05), (.418, .104, .052)], "cream", n=6, y=-.062)
+    loft(b, [(.145, .112, .092), (.21, .100, .080)], "stone2-", n=8)
+    loft(b, [(.478, .168, .175, .018), (.495, .158, .162, .014), (.512, .112, .108)], "wheat2", n=9)
+    loft(b, [(.505, .110, .106), (.55, .098, .094), (.588, .055, .052)], ["wheat2+", "wheat2"], n=9)
+    ar, tl = arm(-1, "stone2", "wood+"), B()
+    tl.beam((0, .012, -.10), (0, -.10, .22), .020, "wood"); tl.beam((0, -.10, .22), (0, -.27, .44), .012, "wood+"); tl.beam((0, -.27, .44), (0, -.285, .20), .005, "cream+")
+    tl.blob((0, -.285, .19), .017, "roof+", seed=2, sub=0, colors=["roof+", "cream+"]); tl.frustum((-.026, -.022, -.01), .022, .022, .030, "timber", n=7, rot=(0, math.pi / 2, 0))
+    return figure(b, leg("dirt2", "timber-"), arm(1, "stone2", "wood+"), ar, tool=tl)
+
+def hunter():
+    """Avcı: yeşil başlık ve pelerin, sırtta sadak, elde yay"""
+    b = B(); torso(b, "leaf", "timber"); head(b, "cream+")
+    loft(b, [(.15, .118, .022, .092), (.33, .092, .02, .07), (.368, .062, .02, .05)], "leaf-", n=6)
+    loft(b, [(.32, .108, .088), (.372, .070, .062)], "leaf-", n=8)
+    loft(b, [(.40, .124, .075, .042), (.475, .130, .098, .030), (.54, .112, .104, .016), (.595, .048, .05, .036)], ["leaf-", "leaf", "leaf"], n=8)
+    b.box((0, -.088, .522), (.17, .055, .022), "leaf+", rot=(.25, 0, 0))
+    b.frustum((.045, .115, .20), .036, .044, .20, "timber", n=6, top="timber-", rot=(0, .28, 0))
+    for i, x in enumerate((.095, .115, .13)): b.beam((x - .01, .115, .38), (x + .006, .115, .455), .010, "wood+"); b.box((x + .008, .115, .455), (.024, .008, .036), ("cream+", "roof+", "cream+")[i], rot=(0, .28, 0))
+    ar, tl = arm(-1, "leaf", "cream+"), B()
+    P = [(-.012, .235), (-.075, .15), (-.098, .06), (-.098, -.06), (-.075, -.15), (-.012, -.235)]        # yay: gövde öne kavisli, kiriş geride
+    for (y0, z0), (y1, z1) in zip(P, P[1:]): tl.beam((0, y0 + .08, z0), (0, y1 + .08, z1), .020, "wood+")
+    tl.beam((0, .068, .235), (0, .068, -.235), .006, "cream+"); tl.box((0, -.018, 0), (.026, .026, .07), "timber")
+    return figure(b, leg("dirt2", "timber"), arm(1, "leaf", "cream+"), ar, tool=tl)
+
+def waiter():
+    """Garson: krem gömlek, kiremit yelek, uzun önlük; sol elinde tepsi (arm_l altında `tool`)"""
+    b = B(); torso(b, "cream", "timber", buckle=False); head(b, "cream+")
+    for s in (-1, 1): b.beam((s * .070, -.050, .205), (s * .060, -.050, .345), .052, "roof", .058)
+    loft(b, [(.200, .096, .076, .004), (.335, .094, .072, .008), (.352, .070, .058, .008)], "roof", n=8, y=.010)
+    b.add([(-.078, -.092, .235), (.078, -.092, .235), (.092, -.108, .075), (-.092, -.108, .075), (-.078, -.074, .235), (.078, -.074, .235), (.092, -.094, .075), (-.092, -.094, .075)],
+          [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "cream+")
+    loft(b, [(.225, .099, .080), (.248, .099, .080)], "plaster-", n=8)
+    loft(b, [(.43, .114, .060, .046), (.50, .120, .100, .014), (.552, .102, .094, .006), (.585, .05, .048)], "wood-", n=8); b.box((-.02, -.092, .535), (.13, .05, .034), "wood-", rot=(.1, 0, .12))
+    b.beam((-.040, -.112, .413), (0, -.120, .408), .016, "wood-"); b.beam((.040, -.112, .413), (0, -.120, .408), .016, "wood-")
+    al = B(); al.beam((0, 0, 0), (.030, -.012, -.085), .058, "cream", .062); al.beam((.030, -.006, -.082), (.036, -.105, -.045), .050, "cream-", .052); al.box((.036, -.128, -.034), (.05, .05, .04), "cream+")
+    tr = B(); tr.frustum((0, 0, 0), .098, .106, .014, "wood", n=10, top="wood+")
+    body, parts = figure(b, leg("timber+", "timber-"), al, arm(-1, "cream", "cream+"))
+    parts["arm_l"] = (*parts["arm_l"], {"tray": (tr, (.036, -.145, -.012))})
+    return body, parts
+
 def guest_a():
     """Gezgin: hardal tunik, geniş kenarlı tüylü şapka, omuz pelerini"""
     b = B(); torso(b, "wheat2", "timber"); head(b, "cream+")
@@ -385,7 +428,7 @@ def patron_c():
     def sl(s): q = arm(s, c, "cream+"); q.beam((s*.021, -.008, -.094), (s*.026, -.012, -.122), .074, "cream+", .076); return q
     return figure(b, leg("stone2-", "timber-"), sl(1), sl(-1), .142)
 
-MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d, patron_a, patron_b, patron_c)}
+MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, fisher, hunter, waiter, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d, patron_a, patron_b, patron_c)}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

@@ -1,12 +1,14 @@
 extends VBoxContainer
-# Müşteri siparişleri: hedefin altında, her sipariş ayrı fiş. Üstte itibar plakası.
+# Masaların siparişleri: hedefin altında, vakti en az kalan SHOWN tanesi. Fişe basınca servis edilir. Üstte itibar plakası.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 
 var rep_label: Label
 var rep_next: Label
 var list: VBoxContainer
-var rows: Array = []   # {order, box, have, bar, time, btn}
+const SHOWN := 5
+var more: Label         # kaç masa daha bekliyor ya da neden kimse istemiyor
+var rows: Array = []   # {order, box, bar, time, btn}
 var acc := 0.0
 var last_rep := -1
 var fresh = null       # kartı henüz belirmemiş yeni sipariş
@@ -42,75 +44,64 @@ func rebuild():
 		c.hide()      # silinene kadar yer tutmasın
 		c.queue_free()
 	rows.clear()
-	for i in GameManager.orders.size():
-		list.add_child(make_slip(i))
-	if GameManager.orders.is_empty():
+	var open = GameManager.orders.duplicate()
+	open.sort_custom(func(a, b): return a["left"] < b["left"])
+	for o in open.slice(0, SHOWN):
+		list.add_child(make_slip(o))
+	if open.size() > SHOWN or open.is_empty():
 		var slip = PanelContainer.new()
 		UIStyle.panel(slip, "slip")
 		slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		slip.add_child(UIStyle.text("Yeni müşteri yolda", 20, true))
+		more = UIStyle.text("", 19, true)
+		slip.add_child(more)
 		list.add_child(slip)
+	else:
+		more = null
 	refresh_buttons()
 	refresh_times()
 	update_rep()
 	show_fresh()
 	reset_size.call_deferred()
 
-# Fiş: mal ikonu ve 0/2, altın ikonu ve ödül, Teslim; altında kalan süre
-func make_slip(i: int) -> Control:
-	var o = GameManager.orders[i]
-	var slip = PanelContainer.new()
-	UIStyle.panel(slip, "slip")
+# Fiş: yemek ve porsiyon, kalan süre çubuğu, kazanç. Bütün fişe tıklanır.
+func make_slip(o: Dictionary) -> Control:
+	var b = Button.new()
+	UIStyle.button(b, 20, "card")
+	b.custom_minimum_size = Vector2(330, 58)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(_deliver.bind(o))
 	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	slip.add_child(row)
-	var left = VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 2)
-	row.add_child(left)
-	var top = HBoxContainer.new()
-	top.add_theme_constant_override("separation", 6)
-	left.add_child(top)
-	var goods = UIStyle.icon(o["item"], 38)
-	goods.tooltip_text = GameManager.ORDER_NAMES[o["item"]]
-	goods.mouse_filter = Control.MOUSE_FILTER_PASS
-	top.add_child(goods)
-	var have = UIStyle.text("", 20, true, true)
-	have.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(have)
-	top.add_child(UIStyle.icon("gold", 30))
-	var gold = UIStyle.text(str(o["reward"]), 20, true, true)
-	gold.custom_minimum_size.x = 38
-	top.add_child(gold)
-	var low = HBoxContainer.new()
-	low.add_theme_constant_override("separation", 8)
-	left.add_child(low)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	b.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	row.add_child(UIStyle.icon(o["item"], 36))
+	var qty = UIStyle.text(str(o["qty"]), 20, true, true)
+	qty.custom_minimum_size.x = 24
+	row.add_child(qty)
 	var bar = ProgressBar.new()
 	UIStyle.progress(bar)
-	# toplam süre: yeni siparişte "total"; eski kayıtta en az ORDER_TIME
 	bar.max_value = o.get("total", maxf(GameManager.ORDER_TIME, o["left"]))
 	bar.value = o["left"]
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	low.add_child(bar)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(bar)
 	var time = UIStyle.text("", 18, true)
-	time.custom_minimum_size.x = 56
+	time.custom_minimum_size.x = 62
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	low.add_child(time)
-	var b = Button.new()
-	b.text = "Teslim"
-	UIStyle.button(b, 20, "btn_main")
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(_deliver.bind(i))
-	row.add_child(b)
-	rows.append({"order": o, "box": slip, "have": have, "bar": bar, "time": time, "btn": b})
-	return slip
+	row.add_child(time)
+	row.add_child(UIStyle.icon("gold", 26))
+	var gold = UIStyle.text(str(o["reward"]), 20, true, true)
+	gold.custom_minimum_size.x = 38
+	row.add_child(gold)
+	rows.append({"order": o, "box": b, "bar": bar, "time": time, "btn": b})
+	return b
 
 func update_rep():
 	var rep = GameManager.reputation
 	rep_label.text = "İtibar %d" % rep
-	rep_next.visible = rep < 20
-	rep_next.text = "10 olunca ikinci müşteri" if rep < 10 else "20 olunca üçüncü müşteri"
+	rep_next.text = "haftada ~%d masa" % roundi(GameManager.crowd())
 
 # "new": kart belirir, "failed": kaçan sipariş bildirilir
 func _on_order_event(kind: String, order: Dictionary):
@@ -120,7 +111,7 @@ func _on_order_event(kind: String, order: Dictionary):
 		show_fresh()
 	elif kind == "failed":
 		UIStyle.sfx(self, "error", -12.0)
-		var text = "Sipariş kaçtı: %s x%d." % [GameManager.ORDER_NAMES[order["item"]], order["qty"]]
+		var text = "Bir masa beklemekten kalktı: %d %s." % [order["qty"], GameManager.dish_name(order["item"]).to_lower()]
 		if int(order.get("rep_lost", 0)) > 0:
 			text += " İtibar -1"
 		UIStyle.notify(self, text, "hata")
@@ -140,22 +131,26 @@ func refresh_times():
 	for r in rows:
 		var left = r["order"]["left"]
 		r["bar"].value = left
-		r["time"].text = "%d sn" % maxi(0, ceili(left))
+		r["time"].text = "geliyor" if r["order"].has("serve") else "%d sn" % maxi(0, ceili(left))
 		var hurry = left <= 20.0
 		if r.get("hurry", false) != hurry:
 			r["hurry"] = hurry
 			r["time"].add_theme_color_override("font_color", UIStyle.RED if hurry else UIStyle.INK)
 
 func refresh_buttons():
-	for i in rows.size():
-		var ok = GameManager.can_fulfill(i)
-		var o = rows[i]["order"]
-		var b: Button = rows[i]["btn"]
-		b.disabled = not ok
-		UIStyle.set_kind(b, "btn_main" if ok else "btn")      # kırmızı yalnız hazır siparişte
-		var text = "%d/%d" % [mini(GameManager.resources[o["item"]], o["qty"]), o["qty"]]
-		if rows[i]["have"].text != text:
-			rows[i]["have"].text = text
+	for r in rows:
+		var o = r["order"]
+		var ok = GameManager.can_fulfill(GameManager.orders.find(o))
+		UIStyle.set_kind(r["btn"], "card", not ok)
+		r["btn"].tooltip_text = "%d %s: servis et" % [o["qty"], GameManager.dish_name(o["item"]).to_lower()] if ok else GameManager.missing_text(GameManager.order_needs(o))
+	if more != null:
+		var rest = GameManager.orders.size() - rows.size()
+		more.text = "%d masa daha bekliyor" % rest if rest > 0 else why_empty()
+
+func why_empty() -> String:
+	if GameManager.menu.all(func(id): return GameManager.portions(id) < GameManager.ORDER_QTY[0]):
+		return "Mutfak boş, müşteri dönüyor"
+	return "Yeni müşteri yolda"
 
 func _process(delta):
 	acc += delta
@@ -163,14 +158,16 @@ func _process(delta):
 		return
 	acc = 0.0
 	refresh_times()
+	if more != null:
+		refresh_buttons()
 	if last_rep != GameManager.reputation:
 		last_rep = GameManager.reputation
 		update_rep()
 
-func _deliver(i: int):
+func _deliver(o: Dictionary):
 	var main = get_tree().current_scene
-	if GameManager.fulfill_order(i):
+	if GameManager.fulfill_order(GameManager.orders.find(o)):
 		UIStyle.sfx(self, "chime")
 		main.save_now.call_deferred()
-	else:
-		UIStyle.sfx(self, "error")
+	elif o in GameManager.orders:
+		main.error(GameManager.missing_text(GameManager.order_needs(o)))

@@ -22,15 +22,17 @@ var resources = {
 	"wood": 0,
 	"wheat": 0,
 	"stone": 0,
-	"beer": 0
+	"beer": 0,
+	"fish": 0,
+	"game": 0
 }
 
-const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira"}
+const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira", "fish": "balık", "game": "av eti"}
 # İşçinin girip çıktığı kapı önü (taverna kökenine göre) ve yapılarda aynı bağıl yer (yapı kökeni = hücre merkezi)
 const DOOR = Vector2(3, 45)
 const DEPOT_DOOR = Vector2(-80, -51)
 # İşçi kaynağın başında bu kadar sn çalışır. Kısa yol ve komşu bonusu üretimi 3-4 kat artırıyordu; bu süre dengeler.
-const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7}
+const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7, "fish": 4.6, "game": 4.7}
 # Demircinin aletleri toplamayı da hızlandırır (tool_level 0-3). Yoksa süre eklenince demirci eski değerini yitiriyordu.
 const HARVEST_TOOL = [1.0, 0.65, 0.4, 0.3]
 
@@ -45,9 +47,6 @@ var tavern_level: int = 0
 const MAX_TAVERN_LEVEL = 6
 const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
-
-func beer_base_price() -> int:      # avantajdan önce
-	return 10 + 3 * tavern_level
 
 func tavern_upgrade_cost() -> Dictionary:
 	return tavern_cost(tavern_level + 1)
@@ -71,13 +70,13 @@ const GOALS = [
 	{"id": "tokens", "text": "3 zar jetonu yerleştir", "target": 3,
 		"how": "Yapı menüsünden zar jetonu al, bir ağaca, tarlaya veya taş ocağına koy."},
 	{"id": "beer", "text": "10 bira sat", "target": 10,
-		"how": "Taverna 4 buğdaydan 1 bira yapar ve kendisi satar. Çiftçi sayısını artır."},
-	{"id": "orders", "text": "3 müşteri siparişi teslim et", "target": 3,
-		"how": "Soldaki siparişler süre dolmadan \"Teslim\" ister. Normal satıştan daha çok kazandırır."},
+		"how": "Taverna 4 buğdaydan 1 bira yapar, müşteriler masada ister. Çiftçi sayısını artır."},
+	{"id": "orders", "text": "3 masaya servis yap", "target": 3,
+		"how": "Soldaki siparişe bas ya da işçi menüsünden garson al, o götürsün."},
 	{"id": "expand", "text": "5 bölge aç", "target": 5,
 		"how": "Haritanın kenarındaki sisli hex'lere tıkla. Altından kaynak çıkabilir."},
 	{"id": "gold", "text": "3000 altına ulaş", "target": 3000,
-		"how": "Altınını biriktir. Taverna yükseltmesi her biranın fiyatını artırır."},
+		"how": "Altınını biriktir. Taverna büyüdükçe fiyatlar artar, yeni masaya yer açılır."},
 ]
 # -- ZAR JETONLARI --
 const TOKEN_POOL = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12]  # 7 yok (Catan gibi)
@@ -98,11 +97,11 @@ var week_time: float = 0.0
 var week_pending: bool = false     # özet paneli açık, seçim bekleniyor
 var perk: String = ""
 var made_last = {}         # geçen hafta toplanan mal (haftanın eli buna bakar)
-var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "beers_start": 0, "orders_start": 0, "feast_beers": 0}
+var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0}
 const PERKS = {
-	"crowd": {"name": "Kalabalık gece", "desc": "Bira fiyatı +%30"},
+	"crowd": {"name": "Kalabalık gece", "desc": "Müşteriler %30 fazla öder"},
 	"bounty": {"name": "Bereketli zarlar", "desc": "Zar jetonu bonusu iki katı"},
-	"patient": {"name": "Sabırlı müşteriler", "desc": "Sipariş süresi x1,5, ödül +%25"},
+	"patient": {"name": "Sabırlı müşteriler", "desc": "Müşteriler x1,5 bekler, %15 fazla öder"},
 	"gift": {"name": "Cömert bir misafir", "desc": "Hemen +200 altın"},
 	"fame": {"name": "Ünlü bir ozan", "desc": "Hemen +2 itibar"},
 }
@@ -116,23 +115,15 @@ const DAY_HARVEST = 0.45
 func is_evening() -> bool:
 	return week_progress() >= EVENING
 
-# Tavernanın bir turda sattığı bira. Hafta boyu toplamı beer_batch() ile aynı kalır, yalnız akşama kayar.
-func sale_batch() -> int:
-	var day = maxi(1, beer_batch() / 2)
-	return ceili((beer_batch() - EVENING * day) / (1.0 - EVENING)) if is_evening() else day
-
-func sale_price() -> int:
-	return int(beer_base_price() * perk_mult("beer_price") * (EVENING_PRICE if is_evening() else 1.0))
-
 func week_progress() -> float:
 	return clampf(week_time / WEEK_LENGTH, 0.0, 1.0)
 
 func perk_mult(kind: String) -> float:
 	match kind:
-		"beer_price": return 1.3 if perk == "crowd" else 1.0
+		"price": return 1.3 if perk == "crowd" else 1.0
 		"token": return 2.0 if perk == "bounty" else 1.0
 		"order_time": return 1.5 if perk == "patient" else 1.0
-		"order_reward": return 1.25 if perk == "patient" else 1.0
+		"order_reward": return 1.15 if perk == "patient" else 1.0
 	return 1.0
 
 func tick_week(delta: float):
@@ -143,6 +134,7 @@ func tick_week(delta: float):
 		week_time = WEEK_LENGTH
 		week_pending = true
 		week_stats["beers"] = stats["beers_sold"] - week_stats["beers_start"]
+		week_stats["served"] = stats["served"] - week_stats["served_start"]
 		week_stats["orders"] = stats["orders_done"] - week_stats["orders_start"]
 		resolve_quest()
 		resolve_feast()      # sinyalden önce: özet sonucu göstersin, yeniden yüklemede ikinci kez işlenmesin
@@ -192,7 +184,7 @@ func start_next_week(chosen: String):
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
-		"beers_start": stats["beers_sold"], "orders_start": stats["orders_done"], "feast_beers": 0}
+		"served": 0, "fish": 0, "game": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
 # Hafta sonunda bir davet seçilir: altın peşin, bira ve mal hafta içinde verilir. 15 yıldız = efsane.
@@ -347,7 +339,6 @@ const PROMISE_MISSES = 1        # bu kadarı kaçabilir, bir fazlası sözü boz
 const DICE_HITS = 3
 const DICE_CHOICES = [{"value": 8, "reward": 1, "odds": "çok olası"}, {"value": 10, "reward": 2, "odds": "belirsiz"}, {"value": 12, "reward": 3, "odds": "zor"}]
 const RIVAL_GROWTH = 1.0       # geçen haftanın katı
-const RIVAL_CAP = 1.05          # tavernanın bir haftada satabileceğinin en çok bu katı; stoktan şölene verilen de sayıldığı için 1'i aşar
 const RIVAL_MIN = 20            # geçen hafta bira şölene gittiyse hedef sıfıra inmesin
 const TAVERN_TURN = 3.0         # tavernanın üretim ve satış aralığı (sn)
 var quest: Dictionary = {}          # süren görev; {} = yok
@@ -356,7 +347,7 @@ var quest_due := false              # bu hafta misafirler henüz gelmedi
 var quest_last: Dictionary = {}     # biten haftanın sonucu, özet için
 var quests_done: Dictionary = {}    # id -> tutan sayısı
 var favors: int = 0
-var quest_penalty_week: int = 0     # karşı han kazandı: bu numaralı haftada 1 yuva eksik
+var quest_penalty_week: int = 0     # karşı han kazandı: bu numaralı haftada müşteri az (CROWD_PENALTY)
 var beers_last_week: int = 0
 
 func quests_open() -> bool:
@@ -366,18 +357,18 @@ func beer_batch() -> int:           # tavernanın bir turda işlediği bira
 	return 2 + tavern_level
 
 func rival_target(last: int) -> int:
-	return maxi(RIVAL_MIN, mini(ceili(last * RIVAL_GROWTH), floori(beer_batch() * WEEK_LENGTH / TAVERN_TURN * RIVAL_CAP)))
+	return maxi(RIVAL_MIN, ceili(last * RIVAL_GROWTH))
 
 func beers_this_week() -> int:      # satılan + şölene verilen; Karşı Hancı'nın hedefi de aynı sayımla kurulur
 	return stats["beers_sold"] - week_stats["beers_start"] + week_stats["feast_beers"]
 
-# seen: misafirler gelmeden bu hafta satılan bira; o da sayılır. Bekleyip geç kabul etmek sayılmaz.
+# seen: misafirler gelmeden bu hafta satılan; o da sayılır. Bekleyip geç kabul etmek sayılmaz.
 func make_quest(id: String, quote: String, target := 0, last := 0, seen := 0) -> Dictionary:
 	var w = GuestLines.GUESTS[id]
 	var q = {"id": id, "guest": w["guest"], "name": w["name"], "title": w["title"], "quote": quote, "target": target, "last": last, "seen": seen}
 	match id:
-		"promise": q.merge({"condition": "Hafta sonuna kadar en az %d sipariş teslim et, en çok %d sipariş kaçabilir." % [PROMISE_ORDERS, PROMISE_MISSES], "reward": 1})
-		"rival": q.merge({"condition": "Bu hafta en az %d bira sat, şölene verdiğin de sayılır. (Geçen\u00a0hafta:\u00a0%d)" % [target, last], "reward": 2, "penalty": "gelecek hafta 1 sipariş yuvası eksik (en az 1 kalır)"})
+		"promise": q.merge({"condition": "Hafta sonuna kadar en az %d masaya servis yap, en çok %d masa kızıp kalkabilir." % [PROMISE_ORDERS, PROMISE_MISSES], "reward": 1})
+		"rival": q.merge({"condition": "Bu hafta en az %d bira sat, şölene verdiğin de sayılır. (Geçen\u00a0hafta:\u00a0%d)" % [target, last], "reward": 2, "penalty": "gelecek hafta müşterinin dörtte biri ona gider"})
 		"dice": q.merge({"condition": "8, 10 veya 12 seç. Zar kulesi hafta sonuna kadar o sayıyı %d kez atmalı." % DICE_HITS, "choices": DICE_CHOICES})
 	return q
 
@@ -425,7 +416,7 @@ func resolve_quest():
 		var ok = quest_have() >= quest["need"] and not quest_broken()
 		var gain = mini(quest["reward"], FAVOR_MAX - favors) if ok else 0
 		quest_last = {"id": id, "title": GuestLines.GUESTS[id]["title"], "ok": ok, "reward": gain, "missed": quest_misses() > 0,
-			"penalty": "gelecek hafta 1 sipariş yuvası eksik" if id == "rival" and not ok else ""}
+			"penalty": "gelecek hafta müşterinin dörtte biri ona gider" if id == "rival" and not ok else ""}
 		favors += gain
 		if ok:
 			quests_done[id] = quests_done.get(id, 0) + 1
@@ -491,77 +482,152 @@ func load_quests(data: Dictionary):
 	quest_penalty_week = int(data.get("quest_penalty_week", 0))
 	beers_last_week = int(data.get("beers_last_week", 0))
 
-# -- MÜŞTERİ SİPARİŞLERİ / İTİBAR --
-# Müşteri bir ürün ister; süre dolmadan teslim edersen piyasadan %60 fazla altın + itibar kazanırsın.
-# Teslim edilmezse itibar düşer. İtibar: eş zamanlı sipariş sayısını (1-3) ve sipariş büyüklüğünü artırır.
-const ORDER_UNIT = {"beer": 18, "wheat": 7, "wood": 7, "stone": 9}
-const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş"}
-const ORDER_TIME = 100.0
-const ORDER_PAY = 1.5
-# Masa kuralı (interior.arranged): sıcak masa bira ister ve satış fiyatının katını öder, kuytu masa mal ister ve daha uzun bekler
-const HOT_PAY = 2.0
-const QUIET_PAY = 0.75                # bugünkü ödülün katı: uzun süre, bol mal ve boş kalmayan bira zaten kazandırır
-const QUIET_TIME = 150.0
-const MERRY_PAY = 1.25                # şen masa (sahne ya da zar masası yanında): bugünkü karışım, az bekler çok öder
-const MERRY_TIME = 60.0
-const QUIET_ITEMS = ["wheat", "wood", "stone"]
-const ORDER_GAP = [14.0, 24.0]        # yeni siparişten sonra bekleme (sn)
-const ORDER_GAP_DONE = [10.0, 18.0]   # teslimden sonra
+# -- MENÜ, MASALAR, GARSON -- (studio/tasarim/menu_ve_garson.md)
+# Müşteri boş masaya oturur, tahtada asılı ve malzemesi olan bir tarif ister, yer, öder, kalkar. Başka satış yok.
+# Oyuncu masaya tıklayıp hemen verir ya da garson götürür. Bıkan masa kalkar, itibar düşer. İtibar = ne kadar müşteri gelir.
+const RECIPES = {
+	"beer": {"name": "Bira", "needs": {"beer": 1}, "price": 19, "drink": true},
+	"grill": {"name": "Izgara balık", "needs": {"fish": 2, "wood": 1}, "price": 23},
+	"stew": {"name": "Yahni", "needs": {"game": 2, "wheat": 2}, "price": 28},
+}
+const PRICE_LEVEL = 0.1               # taverna seviyesi başına fiyat artışı
+const MENU_LEVELS = [0, 0, 2]         # tahtadaki k. yer bu taverna seviyesinde açılır
+# Masa türü: ödeme katı, bekleme (sn), yemek süresi (sn), kaç kez sipariş verir. bar: tezgâh (table = -1)
+const SEATS = {
+	"bar": {"pay": 1.0, "wait": 70.0, "eat": 9.0, "rounds": 1},
+	"hot": {"pay": 1.35, "wait": 70.0, "eat": 10.0, "rounds": 1},
+	"merry": {"pay": 1.15, "wait": 50.0, "eat": 5.0, "rounds": 1},
+	"quiet": {"pay": 1.0, "wait": 110.0, "eat": 10.0, "rounds": 2},
+}
+const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş", "fish": "Balık", "game": "Av eti"}
+const ORDER_TIME = 100.0               # eski kayıttaki siparişin süresi
+const ORDER_QTY = [2, 4]
+const CROWD = [34.0, 0.45]             # haftada gelen masa: taban, itibar başına
+const CROWD_EVENING = 1.6             # akşam gelişinin gündüze oranı
+const CROWD_PENALTY = 0.75            # karşı han kazandıysa
+const REP_TABLES = 5                  # bu kadar memnun masa = +1 itibar
+const SERVE_TIME = 6.0                # garson bir masaya bu sürede götürür
+const BEER_STOCK = [16, 6]            # taverna bu kadar bira biriktirir: taban, seviye başına
 var reputation: int = 0
-var orders: Array = []
+var menu: Array = ["beer"]
+var orders: Array = []                # {item, qty, reward, left, total, table, kind, round}; garson taşıyorsa "serve": kalan sn
+var eating: Array = []                # {table, kind, round, left}: yiyen masalar
+var happy: int = 0                    # son itibar puanından beri memnun masa
+var waiters: int = 0                  # main.gd yazar
 var order_cooldown: float = 4.0
 
-func order_slots() -> int:
-	var n = clampi(1 + reputation / 10, 1, 3)
-	return maxi(1, n - 1) if quest_penalty_week == week else n
+signal menu_changed
 
-func beer_reserve() -> int:
+func dish_name(item: String) -> String:       # eski kayıttaki ham mal siparişleri de geçer
+	return RECIPES[item]["name"] if RECIPES.has(item) else ORDER_NAMES.get(item, item)
+
+func order_needs(o: Dictionary) -> Dictionary:
+	if not RECIPES.has(o["item"]):
+		return {o["item"]: o["qty"]}
+	var out = {}
+	for k in RECIPES[o["item"]]["needs"]:
+		out[k] = RECIPES[o["item"]]["needs"][k] * o["qty"]
+	return out
+
+func menu_slots() -> int:
+	return MENU_LEVELS.filter(func(l): return tavern_level >= l).size()
+
+func can_hang(id: String) -> bool:
+	return RECIPES.has(id) and (id in menu or menu.size() < menu_slots())
+
+# Tahtaya asar ya da indirir; son tarif inmez
+func toggle_menu(id: String) -> bool:
+	if id in menu:
+		if menu.size() <= 1:
+			return false
+		menu.erase(id)
+	elif can_hang(id):
+		menu.append(id)
+	else:
+		return false
+	menu_changed.emit()
+	return true
+
+# İlk balık ya da av eti gelince boş yer varsa tarif kendiliğinden asılır
+func hang_first(type: String):
+	for id in RECIPES:
+		if RECIPES[id]["needs"].has(type) and type in ["fish", "game"] and not id in menu and menu.size() < menu_slots():
+			toggle_menu(id)
+			dish_learned.emit(id)
+
+signal dish_learned(id)
+
+# Açık siparişlere ve saklanan şölen birasına ayrılan mal
+func reserved(res: String) -> int:
 	var n = 0
 	for o in orders:
-		if o["item"] == "beer":
-			n += o["qty"]
-	if feast.get("hold", false):
+		n += order_needs(o).get(res, 0)
+	if res == "beer" and feast.get("hold", false):
 		n += feast["beer_left"]
-	return n + interior.beer_kept()
+	return n
 
-func hot_unit() -> float:           # sıcak masada bir biranın ödülü, sipariş avantajından önce
-	return maxf(ORDER_UNIT["beer"] * ORDER_PAY, HOT_PAY * beer_base_price())
+func portions(id: String) -> int:             # ayrılmamış malzemeyle kaç porsiyon çıkar
+	var n = 1000000
+	for k in RECIPES[id]["needs"]:
+		n = mini(n, maxi(0, resources[k] - reserved(k)) / RECIPES[id]["needs"][k])
+	return n
 
-# Masa kuralı açıksa sipariş, açık siparişi olmayan bir masadan gelir; öyle masa yoksa masasızdır (table = -1)
-func new_order() -> Dictionary:
-	var items = ["beer", "beer", "wheat", "wood", "stone"]
-	var wait = ORDER_TIME
-	var pay = {}
-	var table = -1
-	var free = interior.order_tables().filter(func(t): return not orders.any(func(o): return o.get("table", -1) == t["no"]))
-	if not free.is_empty():
-		var t = free[randi() % free.size()]
-		table = t["no"]
-		var kind: String = t["kind"]
-		if kind == "both":
-			kind = ["hot", "merry"][randi() % 2]
-		if kind == "merry":
-			for id in ORDER_UNIT: pay[id] = ORDER_UNIT[id] * ORDER_PAY * MERRY_PAY
-			wait = MERRY_TIME
-		elif kind == "hot":
-			items = ["beer"]
-			pay["beer"] = hot_unit()
-		else:
-			items = QUIET_ITEMS
-			for id in items: pay[id] = ORDER_UNIT[id] * ORDER_PAY * QUIET_PAY
-			wait = QUIET_TIME
-	var item = items[randi() % items.size()]
-	var qty = randi_range(2, 3) + mini(reputation / 5, 3)
-	if item != "beer":
-		qty *= 3
-	var reward = int(qty * pay.get(item, ORDER_UNIT[item] * ORDER_PAY) * perk_mult("order_reward"))
-	var time = wait * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
-	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": table}
+# Tavernanın birikmesine izin verdiği bira; dolunca buğday kalır (yahni, tüccar)
+func beer_goal() -> int:
+	return (BEER_STOCK[0] + BEER_STOCK[1] * tavern_level + interior.beer_kept() if "beer" in menu else 0) + reserved("beer") \
+			+ (0 if feast.get("hold", true) else feast["beer_left"])
+
+func can_brew(wheat: int) -> bool:
+	return resources["wheat"] - reserved("wheat") >= wheat and resources["beer"] < beer_goal()
+
+func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türünden önce
+	return RECIPES[id]["price"] * (1.0 + PRICE_LEVEL * tavern_level)
+
+func tip_mult() -> float:
+	return 1.0 + interior.comfort() / 100.0
+
+# Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar
+func free_seats() -> Array:
+	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
+	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
+
+func crowd() -> float:
+	return (CROWD[0] + CROWD[1] * reputation) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
+
+func crowd_gap() -> float:                    # iki müşteri arası, sn
+	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
+	return WEEK_LENGTH / (crowd() * day * (CROWD_EVENING if is_evening() else 1.0))
+
+# Masanın isteyeceği yemek: tahtadakilerden en az 2 porsiyonu çıkan. Sıcak yemek, şen içki seçer; yoksa ne varsa.
+func pick_dish(kind: String) -> String:
+	var can = menu.filter(func(id): return portions(id) >= ORDER_QTY[0])
+	var like = can.filter(func(id): return RECIPES[id].get("drink", false) == (kind == "merry")) if kind in ["hot", "merry"] else can
+	var from = can if like.is_empty() else like
+	return "" if from.is_empty() else from[randi() % from.size()]
+
+# {} = mutfakta verecek bir şey yok
+func new_order(seat: Dictionary, round := 1) -> Dictionary:
+	var kind: String = seat["kind"]
+	if kind == "both":
+		kind = ["hot", "merry"][randi() % 2]
+	var item = pick_dish(kind)
+	if item == "":
+		return {}
+	var s = SEATS[kind]
+	var qty = mini(randi_range(ORDER_QTY[0], ORDER_QTY[1]), portions(item))
+	var reward = roundi(qty * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
+	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
+	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round}
+
+func add_order(o: Dictionary):
+	orders.append(o)
+	order_event.emit("new", o)
 
 func tick_orders(delta: float):
 	var changed = false
 	for o in orders:
-		o["left"] -= delta
+		if not o.has("serve"):         # yolda olan yemeği bekler
+			o["left"] -= delta
 	for i in range(orders.size() - 1, -1, -1):
 		if orders[i]["left"] <= 0.0:
 			var o = orders[i]
@@ -571,36 +637,82 @@ func tick_orders(delta: float):
 			week_stats["failed"] += 1
 			changed = true
 			order_event.emit("failed", o)
-	if orders.size() < order_slots():
-		order_cooldown -= delta
-		if order_cooldown <= 0.0:
-			orders.append(new_order())
-			order_cooldown = randf_range(ORDER_GAP[0], ORDER_GAP[1])
+	changed = tick_waiters(delta) or changed
+	for i in range(eating.size() - 1, -1, -1):
+		eating[i]["left"] -= delta
+		if eating[i]["left"] <= 0.0:
+			var e = eating[i]
+			eating.remove_at(i)
+			var o = new_order({"no": e["table"], "kind": e["kind"]}, e["round"] + 1) if e["round"] < SEATS[e["kind"]]["rounds"] else {}
+			if not o.is_empty():
+				add_order(o)
 			changed = true
-			order_event.emit("new", orders.back())
+	order_cooldown = maxf(0.0, order_cooldown - delta)
+	if order_cooldown <= 0.0:
+		var free = free_seats()
+		if not free.is_empty():
+			var o = new_order(free[randi() % free.size()])
+			if o.is_empty():
+				order_cooldown = 1.0   # mutfak boş: mal gelince sorar
+			else:
+				add_order(o)
+				order_cooldown = crowd_gap() * randf_range(0.7, 1.3)
+				changed = true
 	if changed:
 		orders_changed.emit()
 
+# Boş garson, malzemesi hazır siparişlerden en az vakti kalanı alır
+func tick_waiters(delta: float) -> bool:
+	var busy = 0
+	var changed = false
+	for o in orders.duplicate():
+		if o.has("serve"):
+			o["serve"] -= delta
+			if o["serve"] > 0.0:
+				busy += 1
+			elif not fulfill_order(orders.find(o)):
+				o.erase("serve")
+				changed = true
+	while busy < waiters:
+		var next = null
+		for i in orders.size():
+			if not orders[i].has("serve") and can_fulfill(i) and (next == null or orders[i]["left"] < next["left"]):
+				next = orders[i]
+		if next == null:
+			break
+		next["serve"] = SERVE_TIME
+		order_event.emit("serve", next)
+		busy += 1
+		changed = true
+	return changed
+
 func can_fulfill(i: int) -> bool:
-	return i < orders.size() and resources[orders[i]["item"]] >= orders[i]["qty"]
+	return i >= 0 and i < orders.size() and can_afford(order_needs(orders[i]))
 
 func fulfill_order(i: int) -> bool:
 	if not can_fulfill(i):
 		return false
 	var o = orders[i]
-	add_resource(o["item"], -o["qty"])
-	add_resource("gold", o["reward"])
 	orders.remove_at(i)
-	reputation += 1
+	spend(order_needs(o))
+	add_resource("gold", o["reward"])
+	if o["item"] == "beer":
+		stats["beers_sold"] += o["qty"]
+	stats["served"] += o["qty"]
 	stats["orders_done"] += 1
-	order_cooldown = randf_range(ORDER_GAP_DONE[0], ORDER_GAP_DONE[1])
+	happy += 1
+	if happy >= REP_TABLES:
+		happy = 0
+		reputation += 1
+	if o.has("kind"):
+		eating.append({"table": o["table"], "kind": o["kind"], "round": o.get("round", 1), "left": SEATS[o["kind"]]["eat"]})
 	order_event.emit("done", o)
 	orders_changed.emit()
 	check_goals()
 	return true
 
 var goal_index: int = 0
-var stats = {"beers_sold": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
+var stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 var workers_total: int = 0
 
 # İşçi bedeli toplam işçi sayısıyla artar; ilk WORKER_FLAT işçiye dek sabit ("5 işçi çalıştır" hedefi zorlaşmasın)
@@ -646,7 +758,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders,
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -729,12 +841,25 @@ func load_game() -> Dictionary:
 	orders.clear()
 	for o in data.get("orders", []):
 		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"])))), "table": int(o.get("table", -1))})
+		if SEATS.has(o.get("kind", "")):
+			orders[-1].merge({"kind": o["kind"], "round": int(o.get("round", 1))})
+	eating = []
+	for e in data.get("eating", []):
+		if SEATS.has(e.get("kind", "")):
+			eating.append({"table": int(e["table"]), "kind": e["kind"], "round": int(e["round"]), "left": float(e["left"])})
+	happy = int(data.get("happy", 0))
+	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
+	if menu.is_empty():
+		menu = ["beer"]
 	interior.from_save(data.get("interior", {}), tavern_level)
 	for o in orders:
 		if interior.item(o["table"]).is_empty():
 			o["table"] = -1
+	if not data.get("week_stats", {}).has("served_start"):      # 0.7'den önceki kayıt
+		week_stats["served_start"] = int(data.get("stats", {}).get("beers_sold", 0))
 	stats["orders_done"] = int(data.get("stats", {}).get("orders_done", 0))
 	stats["beers_sold"] = int(data.get("stats", {}).get("beers_sold", 0))
+	stats["served"] = int(data.get("stats", {}).get("served", stats["beers_sold"]))
 	stats["unlocked"] = int(data.get("stats", {}).get("unlocked", 0))
 	stats["play_time"] = float(data.get("stats", {}).get("play_time", 0.0))
 	return data
@@ -744,7 +869,7 @@ func reset_game():
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	tips_seen = {}
-	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0}
+	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0, "fish": 0, "game": 0}
 	tool_level = 0
 	tavern_level = 0
 	interior.from_save({}, 0)
@@ -759,12 +884,16 @@ func reset_game():
 	week_pending = false
 	perk = ""
 	orders = []
+	eating = []
+	happy = 0
+	menu = ["beer"]
+	waiters = 0
 	order_cooldown = 4.0
 	perk_offer = []
 	load_feast({})
 	load_quests({})
 	last_roll = 0
-	stats = {"beers_sold": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
+	stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 	reset_week_stats()
 	made_last = {}
 	workers_total = 0
@@ -802,6 +931,8 @@ func missing_text(cost: Dictionary) -> String:
 func add_resource(type: String, amount: int):
 	# Eğer gelen tip (örn: "wood") listemizde varsa...
 	if type in resources:
+		if amount > 0 and resources[type] == 0:
+			hang_first(type)
 		resources[type] += amount
 		if amount > 0 and type in week_stats:
 			week_stats[type] += amount

@@ -31,6 +31,7 @@ func _ready():
 	timer.one_shot = false
 	timer.timeout.connect(_on_timer_tick)
 	add_child(timer)
+	GameManager.order_event.connect(_on_order)
 
 # Her 3 saniyede bir çalışan döngü
 func setup_glows():
@@ -103,11 +104,8 @@ func _guest_done(s: Sprite2D):
 	s.queue_free()
 
 func _on_timer_tick():
-	# 1. ÜRETİM AŞAMASI (Buğday -> Bira)
 	uretim_yap()
-	
-	# 2. SATIŞ AŞAMASI (Bira -> Altın)
-	satis_yap()
+	misafir_yuru()
 
 # Tek turda islenen bira sayisi: 2 + taverna seviyesi (darbogazi acar)
 func batch_size() -> int:
@@ -118,9 +116,7 @@ func uretim_yap():
 		uretim_tek()
 
 func uretim_tek():
-	var current_wheat = GameManager.resources["wheat"]
-	
-	if current_wheat >= wheat_per_beer:
+	if GameManager.can_brew(wheat_per_beer):
 		# Buğdayı harca
 		GameManager.add_resource("wheat", -wheat_per_beer)
 		
@@ -136,13 +132,8 @@ func uretim_tek():
 		# print("Yetersiz buğday...") # Konsolu kirletmemek için kapalı
 		pass
 
-func satis_yap():
-	var sold = 0
-	for i in GameManager.sale_batch():
-		if satis_tek():
-			sold += 1
-	if sold > 0:
-		FXLib.burst(self, Vector2(83, 50), Color(1.0, 0.85, 0.3, 0.95), mini(5 + sold, 14), 70.0, 0.2)
+# Bira yalnız siparişle satılır; kapıda gidip gelenler görüntüdür
+func misafir_yuru():
 	if GameManager.is_evening():
 		# sabaha az kala yeni müşteri yola çıkmaz
 		if GameManager.week_progress() < 0.93:
@@ -151,15 +142,7 @@ func satis_yap():
 	elif randf() < 0.6:
 		spawn_guest()
 
-func satis_tek() -> bool:
-	# Eğer depoda bira varsa sat
-	# Aktif bira siparişleri için stok ayrılır (satılmaz)
-	if GameManager.resources["beer"] > GameManager.beer_reserve():
-		# Birayı eksilt
-		GameManager.add_resource("beer", -1)
-		GameManager.stats["beers_sold"] += 1
-		
-		# Altın kazan
-		GameManager.add_resource("gold", GameManager.sale_price())
-		return true
-	return false
+# Masa ödedi: kapıda altın kıvılcımı
+func _on_order(kind: String, order: Dictionary):
+	if kind == "done":
+		FXLib.burst(self, Vector2(83, 50), Color(1.0, 0.85, 0.3, 0.95), 5 + order["qty"] * 2, 70.0, 0.2)

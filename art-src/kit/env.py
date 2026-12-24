@@ -121,6 +121,102 @@ def carry_stone():
     b.box((.02, -.055, .028), (.06, .05, .05), "stone2+", rot=(.1, .1, .5))
     return b
 
+# --- göl ve av yeri (0.7.0): tarla gibi hücrenin tamamı ---
+def fish(b, x, y, z, L, rz=0, tilt=0, c=("stone+", "cream", "stone2")):
+    """Yan duran balık: iki uçlu gövde, kuyruk, göz. L boy, rz yön"""
+    from mathutils import Matrix
+    f = B(); r = L * .20
+    pts = [(-.50, .10), (-.25, .75), (.05, 1.0), (.32, .55)]
+    V = [(L * u, 0, r * k) for u, k in pts] + [(L * u, 0, -r * k) for u, k in pts] + [(L * u, -r * .42 * k, 0) for u, k in pts] + [(L * u, r * .42 * k, 0) for u, k in pts] + [(-L * .56, 0, 0), (L * .44, 0, 0)]
+    F, C = [], []
+    for i in range(3):
+        for a, s in ((0, c[0]), (4, c[1])):
+            F += [(a + i, a + i + 1, 8 + i + 1, 8 + i), (a + i, a + i + 1, 12 + i + 1, 12 + i)]; C += [s, s]
+    for i, t in ((0, 16), (3, 17)): F += [(i, 8 + i, t), (i, 12 + i, t), (4 + i, 8 + i, t), (4 + i, 12 + i, t)]; C += [c[0], c[0], c[1], c[1]]
+    f.add(V, F, C)
+    f.add([(L * .34, -.008, 0), (L * .62, -.008, r * 1.05), (L * .52, -.008, 0), (L * .62, -.008, -r * 1.05), (L * .34, .008, 0), (L * .62, .008, r * 1.05), (L * .52, .008, 0), (L * .62, .008, -r * 1.05)],
+          [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], c[2])
+    f.add([(-L * .12, -.006, r * .85), (L * .20, -.006, r * .7), (L * .16, -.006, r * 1.35), (-L * .12, .006, r * .85), (L * .20, .006, r * .7), (L * .16, .006, r * 1.35)], [(0, 1, 2), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], c[2])
+    f.box((-L * .36, 0, r * .18), (L * .05, r * .62, L * .05), "timber-")
+    M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y")
+    return b.add(f.v, f.f, list(f.c), M)
+
+def lake():
+    """Göl: kumlu kıyı, basamaklı su, iskele, saz, nilüfer ve sıçrayan balık"""
+    rnd = random.Random(11); b = B().hexslab(top="grass", side="grass")
+    patch(b, hexring(.90, rnd, .05), 0, "wheat2-", .012)
+    patch(b, hexring(.80, rnd, .07), .004, "stone2-", .014)
+    patch(b, [(x * 1.0 + .02, y - .01) for x, y in hexring(.66, rnd, .08)], .010, "stone2", .016)
+    patch(b, oval(.06, -.04, .38, .30, .3, 9, rnd, .10), .016, "stone2+", .018)
+    for x, y, L, a in ((-.42, -.28, .20, .1), (.42, .20, .16, -.2), (-.05, .46, .15, .15)): b.box((x, y, .036), (L, .018, .008), "stone+", rot=(0, 0, a))      # parıltı
+    # iskele
+    for i in range(5): b.box((-.20 + rnd.uniform(-.008, .008), .60 - i * .105, .105), (.25, .088, .024), ("wood", "wood+", "wood-")[i % 3], rot=(0, 0, rnd.uniform(-.03, .03)))
+    for sx in (-1, 1):
+        for y in (.22, .58): b.frustum((-.20 + sx * .10, y, -.01), .022, .020, .17, "timber", n=6, top="timber+")
+    for cx, cy, k in ((.56, .36, 6), (-.62, -.10, 5), (.30, -.62, 5)):      # saz öbekleri
+        for i in range(k):
+            x, y, h = cx + rnd.uniform(-.09, .09), cy + rnd.uniform(-.07, .07), rnd.uniform(.20, .32)
+            b.beam((x, y, 0), (x + rnd.uniform(-.03, .03), y, h), .014, rnd.choice(["leaf2-", "leaf", "leaf2"]))
+            if i % 2: b.frustum((x, y, h * .78), .020, .018, .075, "timber+", n=5)
+    for x, y, r in ((.36, -.36, .075), (.48, -.26, .055), (-.40, .10, .06)): patch(b, oval(x, y, r, r * .92, 0, 7), .030, "leaf2", .010)
+    b.blob((.36, -.36, .058), .028, "cream+", seed=2, sub=0, squash=(1, 1, .8), colors=["cream+"])
+    for r in (.15,):                                       # halka ve sıçrayan balık
+        P = oval(.14, -.08, r, r * .8, 0, 8)
+        for p, q in zip(P, P[1:] + P[:1]): b.beam((*p, .040), (*q, .040), .016, "cream")
+    fish(b, .13, -.08, .20, .30, .25, .75)
+    pebble(b, .66, -.24, .05, rnd); pebble(b, -.66, .30, .045, rnd); pebble(b, .02, -.74, .04, rnd)
+    return b
+
+def deer(b, x, y, rz, s=1.0):
+    """Geyik: yandan okunur; baş kalkık, çatal boynuz"""
+    from mathutils import Matrix
+    d = B(); c, k = "wood", "wood-"
+    d.box((0, 0, .235), (.24, .105, .115), c, rot=(0, -.05, 0), top="wood+"); d.box((.0, 0, .185), (.19, .085, .03), "cream-")
+    for lx, ly in ((-.09, -.032), (-.09, .032), (.09, -.032), (.09, .032)): d.beam((lx, ly, .20), (lx * 1.06, ly, .055), .034, k); d.beam((lx * 1.06, ly, .06), (lx * 1.06, ly, 0), .028, "timber-")
+    d.beam((-.10, 0, .25), (-.165, 0, .385), .070, c, .062); d.box((-.195, 0, .405), (.105, .062, .062), "wood+", rot=(0, .25, 0)); d.box((-.248, 0, .390), (.026, .04, .034), "timber-")
+    for t in (-1, 1):
+        d.box((-.150, t * .048, .432), (.022, .05, .03), k, rot=(t * .5, 0, 0)); d.box((-.205, t * .033, .418), (.016, .008, .018), "timber-")
+        a = (-.160, t * .020, .435); m = (-.135, t * .062, .510); e = (-.165, t * .092, .590)
+        d.beam(a, m, .017, "cream-"); d.beam(m, e, .014, "cream-"); d.beam(m, (-.205, t * .070, .555), .013, "cream-"); d.beam((-.150, t * .078, .552), (-.108, t * .100, .600), .012, "cream-")
+    d.box((.128, 0, .262), (.03, .036, .05), "cream+", rot=(0, .4, 0))
+    b.add([v * s for v in d.v], d.f, list(d.c), Matrix.Translation((x, y, .0)) @ Matrix.Rotation(rz, 4, "Z")); return b
+
+def bush(b, x, y, r, seed):
+    b.blob((x, y, r * .62), r, "leaf", seed=seed, jitter=.10, sub=0, squash=(1.1, 1, .85), colors=["leaf", "leaf+", "leaf-"])
+    b.blob((x + r * .7, y - r * .3, r * .45), r * .66, "leaf", seed=seed + 1, jitter=.10, sub=0, squash=(1.1, 1, .8), colors=["leaf", "leaf+"])
+
+def hunt():
+    """Av yeri: koyu otlu açıklık, çalılar, devrik kütük, bir geyik ve bir tavşan"""
+    rnd = random.Random(23); b = B().hexslab(top="grass2", side="grass")
+    patch(b, oval(.04, -.10, .58, .46, .2, 10, rnd, .08), 0, "grass2-", .012); patch(b, oval(-.10, -.30, .30, .16, .1, 8, rnd, .1), .008, "dirt+", .012)
+    for x, y, r, s in ((-.52, .34, .17, 3), (.50, .40, .19, 8), (.02, .60, .15, 14), (.62, -.26, .13, 21)): bush(b, x, y, r, s)
+    for x, y, h in ((-.24, .56, .62), (.30, .62, .50)):     # iki çam
+        b.frustum((x, y, 0), .040, .032, .14, "timber", n=6)
+        for i in range(3): b.frustum((x, y, .10 + i * h * .24), .19 - i * .048, .02, h * .36, ("leaf-", "leaf-", "leaf")[i], n=7, phase=i * .4)
+    b.frustum((-.62, -.22, .055), .058, .052, .30, "timber+", n=7, top="wheat+", rot=(0, math.pi / 2, .5))
+    deer(b, .12, .02, .25, 1.25)
+    x, y = -.30, -.42                                       # tavşan
+    b.blob((x, y, .055), .06, "plaster-", seed=4, sub=0, jitter=.05, squash=(1.35, .9, 1), colors=["plaster-", "cream-"]); b.blob((x - .07, y, .10), .036, "plaster-", seed=5, sub=0, jitter=.04, colors=["plaster-"])
+    for t in (-1, 1): b.beam((x - .062, y + t * .014, .125), (x - .045, y + t * .022, .195), .014, "cream-")
+    b.blob((x + .082, y, .062), .022, "cream+", seed=1, sub=0, colors=["cream+"])
+    for x, y in ((.40, -.52), (-.10, -.66), (.70, .06), (-.72, .05), (.22, -.42), (-.44, -.56)): tuft(b, x, y, rnd, .10, 5)
+    return b
+
+def carry_fish():
+    b = B(); b.beam((-.12, 0, .150), (.12, 0, .150), .016, "wood")
+    for x, z in ((-.062, .072), (.020, .066), (.086, .074)): fish(b, x, 0, z, .150, 0, math.pi / 2)
+    return b
+
+def haunch(b, k=1.0, c="roof"):
+    """But: iri et, ucunda kemik"""
+    b.frustum((-.10 * k, 0, .062 * k), .034 * k, .066 * k, .07 * k, c, n=8, rot=(0, math.pi / 2, 0)); b.frustum((-.03 * k, 0, .062 * k), .066 * k, .056 * k, .06 * k, c + "+", n=8, rot=(0, math.pi / 2, 0))
+    b.frustum((.03 * k, 0, .062 * k), .056 * k, .022 * k, .06 * k, c, n=8, rot=(0, math.pi / 2, 0)); b.frustum((.085 * k, 0, .062 * k), .014 * k, .013 * k, .055 * k, "cream", n=6, rot=(0, math.pi / 2, 0))
+    for y in (-.015, .015): b.blob((.145 * k, y * k, .062 * k), .021 * k, "cream+", seed=3, sub=0, jitter=.04, colors=["cream+", "cream"])
+    b.frustum((-.107 * k, 0, .062 * k), .028 * k, .034 * k, .008 * k, "cream-", n=8, rot=(0, math.pi / 2, 0))
+    return b
+
+def carry_game(): return haunch(B(), 1.05)
+
 # --- taş yol: zemin hücresinin üstüne konan ince parça (studio/tasarim/gorevler.md 8) ---
 # Ad = kolların yönleri: 0 = +X, her adım 60 derece saat yönünün tersi (Godot'ta Y ekseninde +60). prop_road_013 = 0, 1 ve 3 yönüne kol.
 # 64 birleşimin hepsi bu 14 parçanın 60 derecelik dönüşleriyle kurulur. Ağızlar kenar ortasında, hepsi aynı kesitte biter.
@@ -365,6 +461,7 @@ def haystack():
 
 MODELS = {f"tile_dirt_{k}": (lambda k=k: dirt(k)) for k in "abcd"}
 MODELS |= {"tile_wheat": wheat, "prop_carry_wood": carry_wood, "prop_carry_wheat": carry_wheat, "prop_carry_stone": carry_stone}
+MODELS |= {"tile_lake": lake, "tile_hunt": hunt, "prop_carry_fish": carry_fish, "prop_carry_game": carry_game}
 MODELS |= {"prop_road_" + (a or "x"): (lambda a=a: road(a)) for a in ROADS}
 MODELS |= {"prop_camp": camp, "tile_plain": plain}
 MODELS |= {"tile_cobble_a": lambda: cobble("a"), "tile_cobble_b": lambda: cobble("b"), "tile_plaza": plaza, "prop_well": well,
