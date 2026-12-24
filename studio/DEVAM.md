@@ -10,7 +10,7 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
   - Kalan: sürüm paketi, kullanıcının oynaması. Kullanıcı 24 Aralık'ta yorumladı, 0.6.1 başladı. **Oyun ~/Projects/hex-tavern içinden açılır; ~/Downloads/hex-tavern-main eski zip.**
   - 24 Aralık'ta eklendi: ses paketi ve içerinin canlılığı (`KARARLAR.md`). Sonra müzik ve gündüz/akşam düzeni (`GameManager.EVENING`, `tests/test_aksam.gd`). Kullanıcının müzik ve tempo yorumu bekleniyor.
 - **Trailer eleştirisinden kalan:** yeni trailer (30-40 sn; buğday, bira, altın, büyüyen salon zinciri; savaş kararı çıkana dek savaşsız), kararların sonucunu daha görünür yapmak.
-- **0.6.1 biten:** süsler, duvar süsleri, odalar, yatak (süs), fıçı istifi. **Kalan:** büyük ocak, avize, nişan ve kupa.
+- **0.6.1 kodu bitti:** süsler, duvar süsleri, odalar, yatak (süs), fıçı istifi, büyük ve taşınır ocak, avize, nişan ve kupa. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **Sonra:** 0.6.2 sahne ve zar masası, 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.

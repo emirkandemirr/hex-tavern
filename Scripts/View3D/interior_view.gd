@@ -44,7 +44,8 @@ var shell_nodes := {}          # parça anahtarı -> düğüm
 var shell_root: Node3D
 var loose: Node3D              # yeri sabit eşya
 var door: Node3D               # paspas ve fenerler: giriş hücresiyle taşınır
-var wood: Node3D               # odun yığını: (2,1) açılınca ocağın köşesine çekilir
+var wood: Node3D               # odun yığını: (2,1) açılınca ocağın köşesine çekilir, büyük ocakta oraya sığmaz
+var sconce: Node3D             # sabit aplik: ocak oraya gelince kalkar
 var barrels: Array = []        # soldaki iki fıçı: misafir odasının kapısı açılınca kalkar
 var groups: Array[Group] = []
 var held: Group = null         # eldeki; sync dokunmaz
@@ -225,7 +226,6 @@ func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0
 
 # ---------- sabit eşya ----------
 func _furnish():
-	var hx := 4 * W            # ocağın hücresi (2, 0)
 	put(loose, "tezgah", 0, 0)
 	put(loose, "tezgah", 0, 0, 0, PI)
 	person(loose, "guest_c", 0.42, 0.33)
@@ -236,15 +236,12 @@ func _furnish():
 	put(loose, "kupa", 0.1, -0.08, 0.37)
 	put(loose, "mum", 0.72, -0.04, 0.37)
 	lamp(loose, 0.72, -0.1, 0.75, 4)
-	for i in [3, 4]:
-		hung[Vector2i(i, 0)] = true
-	put(loose, "ocak_kucuk", hx, 0.5)
-	lamp(loose, hx, -0.14, 0.42, 26)
 	wood = put(loose, "odun_yigini", 0, 0)
 	for y in [-1.25, -1.68]:
 		barrels.append(put(loose, "fici", -W + 0.3, y))
-	put(loose, "aplik", 2 * W, 0.5)
-	lamp(loose, 2 * W, 0.3, 0.92, 5)
+	sconce = _child(loose)
+	put(sconce, "aplik", 2 * W, 0.5)
+	lamp(sconce, 2 * W, 0.3, 0.92, 5)
 	for c in Rules.POTS:
 		for k in Rules.POTS[c]:
 			var o := Shell.at(c)
@@ -266,19 +263,22 @@ func sync(animate := true):
 		b.visible = not rules.is_open(Rules.GUEST_GATE)
 	door.position = Shell.at(Rules.entrance(rules.cells))
 	if Vector2i(2, 1) in rules.cells:
-		wood.transform = Transform3D(Basis.IDENTITY, to3(4 * W + 0.54, -0.31))
+		wood.transform = Transform3D(Basis.IDENTITY, Shell.at(rules.hearth) + to3(0.54, -0.31))
 	else:
 		wood.transform = Transform3D(Basis(Vector3.UP, PI / 2), to3(5 * W - 0.34, -1.45))
+	wood.visible = not (rules.big_hearth and Vector2i(2, 1) in rules.cells)
+	sconce.visible = rules.hearth != Vector2i(1, 0)
 	for g in groups.duplicate():
 		if g != held and rules.item(g.no).is_empty():
 			_drop_group(g)
-	for i in rules.items:
+	for i in rules.items + [rules.item(Rules.HEARTH_NO)]:
 		var g := group_of(i["no"])
 		if g == held and g != null:
 			continue
 		var fresh := g == null
 		if fresh:
 			g = _add_group(i["no"], i["id"])
+		g.id = i["id"]      # ocak büyüyünce aynı yerde model değişir
 		var turn := fit_turn(i["id"], i["c"], i["rot"])
 		if fresh or g.cell != i["c"] or g.turn != turn or g.slot != i["slot"]:
 			g.drop = 1.0 if animate else 0.0
@@ -365,7 +365,7 @@ func hover_held(c: Vector2i, turn: int, slot := "big"):
 		held.cell = c
 		held.slot = slot
 		held.turn = turn
-		if slot.begins_with("w"):
+		if slot.begins_with("w") or held.no == Rules.HEARTH_NO:
 			rebuild_shell(false)
 		layout_all()
 
@@ -427,7 +427,10 @@ func near_slot(mouse: Vector2, c: Vector2i, slot: String) -> bool:
 
 # Uzun masa arka duvarın önünde yalnız duvara koşut durur (ic_parcalar.md)
 func turns_at(id: String, c: Vector2i) -> Array:
-	if id in Rules.WALL or id in Rules.FURNITURE:
+	if id == "avize":
+		var free := rules.avize_turns(c)
+		return free if not free.is_empty() else [0]
+	if id in Rules.WALL or id in Rules.FURNITURE or id.begins_with("ocak"):
 		return [0]
 	return [0, 3] if id == "masa_uzun" and true in walls_of(c) else range(6)
 
@@ -444,11 +447,14 @@ func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
 # ---------- kabuk ----------
 # Yalnız değişen parçalar kurulur; yenileri yerden yükselir
 func rebuild_shell(animate := true):
-	plan = Shell.tavern(rules.cells, plots(), rules.rooms)
+	plan = Shell.tavern(rules.cells, plots(), rules.rooms, rules.hearth)
 	var flat := hung.duplicate()      # askı gelen modülde pencere, kapı ve payanda kalkar
 	for i in rules.items + ([{"no": -1, "c": held.cell, "slot": held.slot}] if held != null else []):
 		if (i["slot"] as String).begins_with("w") and (held == null or i["no"] != held.no or i["no"] < 0):
 			flat[module(i["c"], i["slot"])] = true
+	var fire := held.cell if held != null and held.no == Rules.HEARTH_NO else rules.hearth
+	for s in ["w0", "w1"]:
+		flat[module(fire, s)] = true
 	var want := {}
 	for p in plan["parts"]:
 		var q: Array = p.duplicate()
@@ -517,7 +523,7 @@ func _closed(c: Vector2i) -> Array:
 # O açıdaki komşu hücrede masa var mı (oturanın sırtı oraya bakar)
 func _behind(c: Vector2i, angle: int) -> bool:
 	var k: Vector2i = Shell.j(c) + {0: Vector2i(2, 0), 60: Vector2i(1, -1), 120: Vector2i(-1, -1), 180: Vector2i(-2, 0), 240: Vector2i(-1, 1), 300: Vector2i(1, 1)}[angle]
-	return group_at(Shell.cell(k)) != null
+	return rules.has_table(Shell.cell(k))
 
 
 # Kimin nereye oturacağı: masa numarasından türer, her açılışta aynı.
@@ -574,6 +580,17 @@ func _empty(g: Group):
 		c.queue_free()
 
 
+func _hearth(n: Node3D, big: bool):
+	put(n, "ocak_buyuk" if big else "ocak_kucuk", 0, 0.5)
+	if not big:
+		lamp(n, 0, -0.14, 0.42, 26)
+		return
+	lamp(n, 0, -0.32, 0.5, 46)
+	put(n, "kazan", 0.54, -0.31)
+	for d in [[-0.6, "kupa"], [0.55, "mum"], [0.68, "kupa"]]:      # davlumbazın rafı
+		put(n, d[1], d[0], -0.05, 0.87)
+
+
 func layout(g: Group, used := {}):
 	if not g.id in Rules.TABLES:
 		if g != held:
@@ -583,11 +600,16 @@ func layout(g: Group, used := {}):
 		if now != g.look:
 			g.look = now
 			_empty(g)
+			if g.id.begins_with("ocak"):
+				_hearth(g.node, g.id == "ocak_buyuk")
+				return
 			put(g.node, g.id, 0, -0.07 if g.id == "yatak" else 0.0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
 			if g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
 			elif g.id == "aplik":
 				lamp(g.node, 0, -0.2, 0.92, 5)
+			elif g.id == "avize":
+				lamp(g.node, 0, 0, 0.92, 20)
 		return
 	var seats := _seats(g, used)
 	if g != held:
@@ -666,7 +688,7 @@ func route(to: Vector3) -> PackedVector3Array:
 		var ring: Array = rings[c]
 		for i in 12:
 			star.connect_points(ids[ring[i]], ids[ring[(i + 1) % 12]])
-		if group_at(c) == null and not c in [Rules.COUNTER, Rules.HEARTH]:
+		if group_at(c) == null and not c in [Rules.COUNTER, rules.hearth]:
 			var mid := star.get_available_point_id()
 			star.add_point(mid, Shell.at(c))
 			# köşede süs varsa o köşeden değil kenar ortasından geçilir

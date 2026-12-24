@@ -27,10 +27,10 @@ static func place(p: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, p[4] * PI / 3.0), Vector3(p[1] * W / 2.0, p[3] / 100.0, p[2] / 4.0))
 
 
-# Oyundaki taverna. opened: açılan salon hücreleri, locked: arsa görünenler, rooms: açılan oda hücreleri
-static func tavern(opened: Array, locked: Array = [], rooms: Array = []) -> Dictionary:
+# Oyundaki taverna. opened: açılan salon hücreleri, locked: arsa görünenler, rooms: açılan oda hücreleri, hearth: ocağın hücresi
+static func tavern(opened: Array, locked: Array = [], rooms: Array = [], hearth := Rules.HEARTH) -> Dictionary:
 	var cells: Array = Rules.START + opened + rooms
-	var stone: Array = [Rules.HEARTH, Rules.entrance(opened)]
+	var stone: Array = [hearth, Rules.entrance(opened)]
 	var mods := {}
 	var row := ["duvar", "duvar", "duvar_pencere", "duvar_kapi", "duvar", "duvar", "duvar_pencere", "duvar_payanda"]
 	for i in row.size():

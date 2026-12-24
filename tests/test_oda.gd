@@ -151,7 +151,7 @@ func test_raftan_oda_acilir(t):
 	await t.frames(2)
 	ui.drop()
 	await t.frames(2)
-	t.ok(i.items.size() == 4 and ui.view.groups.size() == 4 and not t.paused, "yatak ve istif kondu")
+	t.ok(i.items.size() == 4 and ui.view.groups.size() == 5 and not t.paused, "yatak ve istif kondu")
 	t.ok(not ui.barrel_btn.visible, "raf açıkken fıçı düğmesi yok")
 	await t.click("Bitti")
 	await t.frames(3)

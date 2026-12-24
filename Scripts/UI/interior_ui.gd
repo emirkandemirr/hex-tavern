@@ -17,11 +17,13 @@ const BAD_RING := Color("bc5b43")
 const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa_fici": "Fıçı masa",
 	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan",
 	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama",
-	"yatak": "Yatak", "fici_istifi": "Fıçı istifi"}
-const PAGES := ["Masalar", "Süsler", "Duvar", "Odalar"]
+	"yatak": "Yatak", "fici_istifi": "Fıçı istifi", "ocak_kucuk": "Ocak", "ocak_buyuk": "Büyük ocak", "avize": "Avize",
+	"nisan_yedi": "Yedi Nişanı", "nisan_ugurlu": "Uğurlu El", "nisan_dost": "Sadık Dostlar", "nisan_comert": "Cömert Sofra", "altin_kupa": "Altın kupa"}
+const PAGES := ["Masalar", "Süsler", "Duvar", "Odalar", "Özel"]
 const ROOMS := [["Misafir odası", Rules.GUEST], ["Kiler", Rules.CELLAR]]
 # Duvar süsünün tutulduğu alan: [yarım en, alt, üst]
-const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25]}
+const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25],
+	"nisan_yedi": [0.28, 0.5, 1.27], "nisan_ugurlu": [0.28, 0.5, 1.27], "nisan_dost": [0.28, 0.5, 1.27], "nisan_comert": [0.28, 0.5, 1.27], "altin_kupa": [0.27, 0.68, 1.22]}
 const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister"}
 
 var main: Node
@@ -56,6 +58,8 @@ var help_text: Label
 var grow_card: Button             # rafta "Salonu büyüt"
 var grow_cost: Control
 var room_cards: Array = []       # [düğme, bedel], ROOMS sırasıyla
+var hearth_card: Button          # "Büyük ocak": yerine geçer, ele gelmez
+var hearth_cost: Control
 var barrel_btn: Button           # fıçı istifi bira saklasın mı
 var price_title: Label
 var price: PanelContainer      # arsanın fiyatı
@@ -211,18 +215,24 @@ func _build_shelf():
 		var cost := UIStyle.Cost.new([["gold"], ["wood", "stone"]], 20, 16)
 		UIStyle.inside(b, cost, Rect2(16, 33, 190, 52))
 		room_cards.append([b, cost])
-	for id in Rules.TABLES + Rules.FURNITURE.keys():
+	hearth_card = _button(row, "", "card", _on_hearth)
+	UIStyle.inside(hearth_card, Picture.new("ic_ocak_buyuk", 92.0, 2.4, 0.9), Rect2(8, 4, 92, 92))
+	UIStyle.inside(hearth_card, UIStyle.text("Büyük ocak", 19, true, true), Rect2(106, 14, 130, 30))
+	hearth_cost = UIStyle.Cost.new([["gold", "stone"]], 22, 16)
+	UIStyle.inside(hearth_card, hearth_cost, Rect2(106, 50, 130, 32))
+	for id in Rules.TABLES + Rules.FURNITURE.keys() + ["avize"]:
 		var b := _button(row, "", "card", _on_card.bind(id))
 		var name_ := UIStyle.text(NAMES[id], 19, true, true)
-		UIStyle.inside(b, Picture.new("ic_" + id, 92.0, 1.6 if id == "yatak" else 1.4), Rect2(12, 4, 92, 92))
-		UIStyle.inside(b, name_, Rect2(110, 8 if id == "fici_istifi" else 14, 150, 30))
-		var big: bool = id == "fici_istifi"
+		var frame: Array = {"yatak": [1.6, 0.17], "avize": [1.9, 0.75]}.get(id, [1.4, 0.17])
+		UIStyle.inside(b, Picture.new("ic_" + id, 92.0, frame[0], frame[1]), Rect2(12, 4, 92, 92))
+		UIStyle.inside(b, name_, Rect2(110, 8 if id in ["fici_istifi", "avize"] else 14, 150, 30))
+		var big: bool = Rules.DECOR.get(id, Rules.FURNITURE.get(id, {})).size() == 3
 		var cost := UIStyle.Cost.new([["gold", "wood"], ["stone"]] if big else [["gold", "wood"]], 20 if big else 26, 16 if big else 18)
 		UIStyle.inside(b, cost, Rect2(110, 34 if big else 50, 150, 50 if big else 32))
 		var stored := UIStyle.text("", 18, true)
 		UIStyle.inside(b, stored, Rect2(110, 50, 150, 32))
 		cards[id] = {"btn": b, "cost": cost, "stored": stored}
-	for id in Rules.DECOR:
+	for id in Rules.DECOR.keys().filter(func(d): return d != "avize"):
 		var b := _button(row, "", "card", _on_card.bind(id))
 		UIStyle.inside(b, Picture.new("ic_" + id, 50.0, {"hali": 1.7, "kiler_rafi": 1.15, "aplik": 0.4}.get(id, 0.95), (HANG[id][1] + HANG[id][2]) / 2.0 if id in Rules.WALL else 0.17), Rect2(4, 42, 46, 46))
 		UIStyle.inside(b, UIStyle.text(NAMES[id], 17, true, true), Rect2(10, 7, 92, 26))
@@ -232,6 +242,13 @@ func _build_shelf():
 		var stored := UIStyle.text("", 16, true)
 		UIStyle.inside(b, stored, Rect2(50, 50, 54, 26))
 		cards[id] = {"btn": b, "cost": cost, "stored": stored}
+	for id in Rules.PRIZES:      # yalnız kazanılınca görünür; birden çoksa sırayla
+		var b := _button(row, "", "card", _on_card.bind(id))
+		UIStyle.inside(b, Picture.new("ic_" + id, 64.0, 0.95, (HANG[id][1] + HANG[id][2]) / 2.0), Rect2(8, 30, 64, 64))
+		UIStyle.inside(b, UIStyle.text(NAMES[id], 17, true, true), Rect2(12, 8, 170, 26))
+		var left := UIStyle.text("", 16, true)
+		UIStyle.inside(b, left, Rect2(76, 46, 112, 28))
+		cards[id] = {"btn": b, "left": left}
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
@@ -426,16 +443,19 @@ func _place():
 	fit_btn.position = Vector2(s.x - EDGE - BTN.x, low)
 	side_btn.size = Vector2(BTN.x if not hold.is_empty() else 150.0, BTN.y)
 	side_btn.position = Vector2(fit_btn.position.x - GAP - side_btn.size.x, low)
-	help_text.text = ("Bu eşya dönmez" if hold.get("id", "") in Rules.WALL or hold.get("id", "") in Rules.FURNITURE else "R veya tekerlek döndürür") + "\nSağ tık vazgeçer"
+	help_text.text = ("Bu eşya dönmez" if hold.get("id", "") in Rules.WALL or hold.get("id", "") in Rules.FURNITURE or hold.get("no", -1) == Rules.HEARTH_NO else "R veya tekerlek döndürür") + "\nSağ tık vazgeçer"
 	help.reset_size()
 	help.position = Vector2(EDGE, (minf(low, shelf.position.y - 60.0) if shelf_open else low) - help.size.y - 14)
 	var column := (feast if feast.visible else orders).get_global_rect().end.y
 	help.visible = not hold.is_empty() and column < help.position.y
 	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
 	for id in cards:
-		cards[id]["btn"].custom_minimum_size = (Vector2(118, 100) if id in Rules.WALL else Vector2(106, 100)) if id in Rules.DECOR else card
+		cards[id]["btn"].custom_minimum_size = (Vector2(118, 100) if id in Rules.WALL else Vector2(106, 100)) if id in Rules.DECOR and id != "avize" else card
 	for b in [grow_card, room_cards[0][0], room_cards[1][0]]:
 		b.custom_minimum_size = Vector2(212, 100)
+	hearth_card.custom_minimum_size = Vector2(244, 100)
+	for id in Rules.PRIZES:
+		cards[id]["btn"].custom_minimum_size = Vector2(200, 100)
 	barrel_btn.reset_size()
 	barrel_btn.position = Vector2(s.x - EDGE - barrel_btn.size.x, low - GAP - barrel_btn.size.y)
 	shelf.reset_size()
@@ -535,6 +555,8 @@ func _fill_slips():
 func furnish():
 	if shelf_open or not main.inside:
 		return
+	if rules.grant_prizes():
+		UIStyle.notify(box, "Kazandığın nişan depoda: Özel sekmesinden as")
 	rules.begin()
 	shelf_open = true
 	_refresh()
@@ -584,7 +606,7 @@ func _refresh():
 	for i in PAGES.size():
 		UIStyle.set_kind(tab_btns[i], "btn_main" if page == i else "btn", false)
 	fit_btn.text = "Bitti" if shelf_open else "Döşe ve büyüt"
-	var moving: bool = not hold.is_empty() and hold["no"] >= 0
+	var moving: bool = not hold.is_empty() and hold["no"] > Rules.HEARTH_NO      # ocak depoya kalkmaz
 	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
 	side_btn.text = "Depoya kaldır" if moving else "Geri al"
 	grow_card.visible = page == 0 and GameManager.tavern_level < GameManager.MAX_TAVERN_LEVEL and not view_plots().is_empty()
@@ -603,8 +625,16 @@ func _refresh():
 	if view != null and view.room_plots != shelf_open:
 		view.room_plots = shelf_open
 		view.rebuild_shell(false)
+	var waiting := Rules.PRIZES.keys().filter(func(p): return rules.store.get(p, 0) > 0)
+	hearth_card.visible = page == 4 and not rules.big_hearth
+	hearth_cost.show_cost(Rules.BIG_HEARTH_COST, GameManager.resources)
+	UIStyle.set_kind(hearth_card, "card", not GameManager.can_afford(Rules.BIG_HEARTH_COST))
 	for id in cards:
 		var c: Dictionary = cards[id]
+		if id in Rules.PRIZES:
+			c["btn"].visible = page == 4 and not waiting.is_empty() and waiting[0] == id
+			c["left"].text = "Asılmayı bekler" if waiting.size() == 1 else "%d ödül bekler" % waiting.size()
+			continue
 		var n: int = rules.store.get(id, 0)
 		c["btn"].visible = page == _page_of(id)
 		c["cost"].visible = n == 0
@@ -662,6 +692,18 @@ func _on_room(i: int):
 	_pick(free[(free.find(picked) + 1) % free.size()])
 
 
+func _on_hearth():
+	put_back()
+	_pick(NONE)
+	if not GameManager.can_afford(Rules.BIG_HEARTH_COST):
+		main.error(GameManager.missing_text(Rules.BIG_HEARTH_COST))
+		return
+	furnish()
+	if rules.buy_hearth():
+		UIStyle.sfx(self, "build")
+		UIStyle.notify(box, "Büyük ocak iki hücre öteyi ısıtır")
+
+
 func _on_barrels():
 	rules.set_keep_beer(not rules.keep_beer)
 	UIStyle.sfx(self, "collect", -10.0)
@@ -717,6 +759,8 @@ func _on_card(id: String):
 func _page_of(id: String) -> int:
 	if id in Rules.FURNITURE:
 		return 3
+	if id in Rules.PRIZES or id == "avize" or id.begins_with("ocak"):
+		return 4
 	return 2 if id in Rules.WALL else (1 if id in Rules.DECOR else 0)
 
 
@@ -724,7 +768,7 @@ func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 	if view.slot_walled(c, slot):
 		return "Burası duvar dibi."
 	# duvar dibindeki masada taburelerin bir kısmı zaten kapalı: ikinci süs hepsini kapatırdı
-	if slot != "rug" and not slot.begins_with("w") and true in view.walls_of(c):
+	if not slot in ["rug", "top"] and no != Rules.HEARTH_NO and not slot.begins_with("w") and true in view.walls_of(c):
 		var full: bool = rules.corners(c, no).size() >= (2 if slot == "big" else 1)
 		if full and (id in Rules.TABLES or rules.has_table(c) and rules.item_at(c, slot).is_empty()):
 			return "Duvar dibindeki masada bir süs durur."
@@ -735,7 +779,9 @@ func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 func _slot(id: String) -> String:
 	if id in Rules.WALL:
 		return wall_slot
-	return corner if id in Rules.DECOR and id != "hali" else Rules.slots_of(id)[0]
+	if id.begins_with("ocak"):
+		return "big"
+	return corner if id in Rules.DECOR and not id in ["hali", "avize"] else Rules.slots_of(id)[0]
 
 
 func _take(id: String, no: int, turn: int, at: Vector2i, slot := "big"):
@@ -753,7 +799,7 @@ func _take(id: String, no: int, turn: int, at: Vector2i, slot := "big"):
 	UIStyle.sfx(self, "collect", -10.0)
 	var ok := []
 	for c in rules.floor_cells():
-		if Rules.slots_of(id).any(func(s): return _why(id, c, no, s) == ""):
+		if (["big"] if no == Rules.HEARTH_NO else Rules.slots_of(id)).any(func(s): return _why(id, c, no, s) == ""):
 			ok.append(c)
 	spots.multimesh.instance_count = ok.size()
 	for i in ok.size():
@@ -898,8 +944,14 @@ func _under() -> View.Group:
 		if w != null and absf(wall[2].x) <= HANG[w.id][0] and wall[2].y >= HANG[w.id][1] and wall[2].y <= HANG[w.id][2]:
 			return w
 	var g := view.group_at(hover, corner) if near_corner else null
+	if g == null and near_corner:      # avize direğinden tutulur, masayı örtmesin
+		g = view.group_at(hover, "top")
+		if g != null and corner != "s%d" % g.turn:
+			g = null
 	if g == null:
 		g = view.group_at(hover)
+		if g != null and g.no == Rules.HEARTH_NO and not shelf_open:
+			g = null
 	if g == null and shelf_open:
 		g = view.group_at(hover, "rug")
 	return g
