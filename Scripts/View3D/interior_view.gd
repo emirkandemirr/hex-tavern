@@ -324,7 +324,8 @@ func group_at(c: Vector2i, slot := "big") -> Group:
 
 # Eşyanın üstünde yazının duracağı yer
 func above(g: Group) -> Vector3:
-	return g.node.position + Vector3(0, 1.4 if g.id in Rules.WALL else 0.95, 0)
+	# duvarın üstünde hafta çubuğu var: duvar süsünün yazısı yerde, önünde durur
+	return g.node.position + (Vector3(0, 0, 1.0) if g.id in Rules.WALL else Vector3(0, 0.95, 0))
 
 
 # ---------- el ----------

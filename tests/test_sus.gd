@@ -239,6 +239,8 @@ func test_fareyle_duvara_asilir(t):
 	await fare.click(t, spot)
 	await t.frames(2)
 	t.ok(ui.hold.get("id", "") == "flama", "duvardaki süs tıklanınca ele gelir")
+	await t.frames(5)
+	t.ok(ui.sign_box.visible and not ui.sign_box.get_global_rect().has_point(spot), "yazı eldeki süsü örtmez")
 	ui._on_side()
 	await t.frames(2)
 	t.ok(i.store.get("flama", 0) == 1 and v.shell_nodes.keys().any(func(k): return k.begins_with("duvar_pencere")), "kalkınca pencere geri gelir")
