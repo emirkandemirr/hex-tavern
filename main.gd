@@ -41,6 +41,7 @@ const SFX = {
 	"dice": preload("res://Assets/Audio/SFX/dice.wav"),
 	"error": preload("res://Assets/Audio/SFX/error.wav"),
 }
+var sound: Node      # ortam ve iş sesleri: Scripts/FX/sound.gd
 var sfx_players = []
 var sfx_next = 0
 var sfx_last_ms = {}
@@ -52,6 +53,9 @@ func setup_audio():
 		p.process_mode = Node.PROCESS_MODE_ALWAYS   # hafta özeti oyunu duraklatırken de çalsın
 		add_child(p)
 		sfx_players.append(p)
+	sound = preload("res://Scripts/FX/sound.gd").new()
+	sound.setup(self)
+	add_child(sound)
 	last_amounts = GameManager.resources.duplicate()
 	GameManager.goal_changed.connect(func(): play_sfx("chime"))
 	GameManager.zar_atildi.connect(_on_dice)

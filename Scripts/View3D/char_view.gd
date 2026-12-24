@@ -8,6 +8,8 @@ const SWING_TIME := 0.55       # hasat vuruşunun süresi (sn)
 const TELEPORT := 0.6          # tek karede bundan uzun yol = ışınlanma, yürüme sayılmaz
 const CARRY_POS := Vector3(0.0, 0.21, -0.14)   # yük sırtta durur (karakter boyu ~0.60)
 
+signal struck                  # alet kaynağa indi (ses için)
+
 var model: Node3D
 var legs: Array[Node3D] = []   # sol, sağ
 var arms: Array[Node3D] = []
@@ -98,7 +100,10 @@ func tick(pos: Vector3, dt: float, size: float):
 
 	model.rotation.x = 0.0
 	if swing < 1.0:
+		var before := swing
 		swing = minf(swing + dt / SWING_TIME, 1.0)
+		if before < 0.7 and swing >= 0.7:
+			struck.emit()
 		# geril (0-0.55), hızla vur (0.55-0.75), bırak
 		var up := smoothstep(0.0, 0.5, swing) * (1.0 - smoothstep(0.55, 0.75, swing))
 		var hit := smoothstep(0.55, 0.75, swing) * (1.0 - smoothstep(0.8, 1.0, swing))

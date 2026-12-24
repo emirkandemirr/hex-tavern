@@ -590,6 +590,7 @@ func sync_worker(n: Node2D):
 			sync_flat(item, 9.0, n)
 			return
 		c = make_char(n, model)
+		c.struck.connect(_on_struck.bind(n))
 		sp.self_modulate.a = 0.0      # visible oyun kodunca kullanılıyor, ona dokunma
 	# eli boşaldı: yük, götürdüğü yapıya girdi
 	if n.tasinan_miktar == 0 and c.load_kind != "" and is_instance_valid(c.load_to):
@@ -614,6 +615,11 @@ func sync_worker(n: Node2D):
 			and n.global_position.distance_to(n.target_position) < n.speed * STRIKE_LEAD:
 		c.strike()
 	c.tick(to3(sp.global_position + Vector2(0.0, 26.0)), dt, 1.0 if n.visible and sp.visible else 0.0)
+
+func _on_struck(n: Node2D):
+	var to_screen := n.get_viewport().get_canvas_transform()
+	if main.get("sound") != null:
+		main.sound.work(n.assigned_job, to_screen * n.get_node("Sprite2D").global_position, to_screen.get_scale().x)
 
 func sync_guests(tavern: Node2D):
 	for i in tavern.get_child_count():
