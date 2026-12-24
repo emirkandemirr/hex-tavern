@@ -19,7 +19,7 @@ var bubble: PanelContainer
 var line: Label
 var note: Label
 var tail: Control
-var who: Node2D = null
+var who: Node = null           # dışarıda Node2D; içeride müşterinin Node3D gövdesi ya da görev misafirinin düğümü
 var talking := false           # who silinince null görünür, bu yüzden ayrı tutulur
 var urgent := false            # görev misafirinin sözü
 var left := 0.0
@@ -69,7 +69,7 @@ func _ready():
 # ---------- dışarıdan çağrılan ----------
 # Görev misafirinin sözü: sıradan sözün yerine geçer, başka görev sözü sürüyorsa sıraya girer.
 # result: {"text": "Görev tamam: +1 hatır", "ok": true} veya boş
-func say(guest: Node2D, text: String, result := {}):
+func say(guest: Node, text: String, result := {}):
 	var item := {"guest": guest, "text": text, "result": result}
 	if talking and urgent:
 		queue.append(item)
@@ -78,7 +78,7 @@ func say(guest: Node2D, text: String, result := {}):
 
 
 # Sözlerden rastgele biri; aynı anahtarın bir önceki sözü gelmez
-func say_any(guest: Node2D, key: String, lines: Array, result := {}):
+func say_any(guest: Node, key: String, lines: Array, result := {}):
 	if lines.is_empty():
 		return
 	var pool := lines.filter(func(l): return l != last_of.get(key, ""))
@@ -105,7 +105,8 @@ func _notification(what):
 
 
 func _process(delta):
-	if main.get("inside") == true:      # içeride balon çizilmez; görev sözü dışarı çıkılana dek bekler
+	var ui: Node = main.get("interior_ui")
+	if ui != null and ui.busy:      # kapı perdesi: sıradan söz biter, görev sözü bekler
 		if talking and not urgent:
 			_close()
 		bubble.visible = false
@@ -145,12 +146,33 @@ func _chatter(delta: float):
 	if wait > 0.0:
 		return
 	wait = randf_range(GAP.x, GAP.y)
+	if main.get("inside") == true:
+		_indoor_chatter()
+		return
 	var guests: Array = source.speech_guests().filter(func(g): return is_instance_valid(g) and g.modulate.a > 0.99)   # kapıda belirip kaybolan konuşmaz
 	var lines: Array = source.speech_lines().filter(func(l): return l not in recent)
 	if guests.is_empty() or lines.is_empty():
 		return
 	var text: String = lines.pick_random()
 	_open({"guest": guests.pick_random(), "text": text, "result": {}}, false)
+	recent.append(text)
+	if recent.size() > MEMORY:
+		recent.pop_front()
+
+
+# Masada oturan biri: çoğu kez önündeki eşyadan, yoksa her zamanki sözlerden
+func _indoor_chatter():
+	var some: Array = main.interior_ui.view.talkers()
+	if some.is_empty():
+		return
+	var by: Array = some.pick_random()
+	var fresh := func(l): return l not in recent
+	var own: Array = source.indoor_lines(by[1]).filter(fresh)
+	var lines: Array = own if not own.is_empty() and randf() < 0.6 else source.speech_lines().filter(fresh)
+	if lines.is_empty():
+		return
+	var text: String = lines.pick_random()
+	_open({"guest": by[0], "text": text, "result": {}}, false)
 	recent.append(text)
 	if recent.size() > MEMORY:
 		recent.pop_front()
@@ -199,7 +221,7 @@ func _close():
 
 # ---------- yer ----------
 func _place():
-	var head: Vector2 = main.get_canvas_transform() * (who.global_position - Vector2(0, HEAD))
+	var head: Vector2 = main.interior_ui.head_of(who) if main.get("inside") == true else main.get_canvas_transform() * (who.global_position - Vector2(0, HEAD))
 	bubble.reset_size()
 	var size := bubble.size
 	shown = false

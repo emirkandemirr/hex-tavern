@@ -27,6 +27,7 @@ class Sitter:
 	var table: Node3D          # aynı masadakilerin ortak düğümü
 	var mug: Node3D            # yoksa null
 	var bard := false          # sahnedeki ozan: oturmaz, içmez, çalar
+	var guest := ""            # görev misafiri: görevin adı
 	var home: Transform3D      # kupanın masadaki yeri
 	var tipsy := false         # akşam sallanır
 	var legs: Array = []       # [bacak, duruş açısı]
@@ -81,7 +82,7 @@ func drinkers(table: Node3D) -> int:
 func expect(wanted: Callable, snap := false):
 	var order := {}      # aynı masadakiler arka arkaya yürür
 	for s in sitters:
-		if s.mug == null and not s.bard:
+		if s.mug == null and not s.bard and s.guest == "":
 			continue
 		var on: bool = wanted.call(s)
 		if snap or not route.is_valid():
@@ -92,8 +93,9 @@ func expect(wanted: Callable, snap := false):
 				s.path = route.call(s.body.get_parent().global_transform * s.place.origin)
 				if s.state == SEATED:
 					s.path.reverse()
-				s.gone = -0.55 * order.get(s.table, 0)
-				order[s.table] = order.get(s.table, 0) + 1
+				var with: Variant = s.table if s.guest == "" else "guest"
+				s.gone = -0.55 * order.get(with, 0)
+				order[with] = order.get(with, 0) + 1
 			else:      # yoldan döner
 				s.path.reverse()
 				s.gone = _length(s.path) - maxf(s.gone, 0.0)

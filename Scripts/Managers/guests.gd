@@ -13,6 +13,7 @@ var tavern: Node2D
 var quest_ui: Node
 var speech_ui: Node
 var waiting := {}              # görev id -> kapıdaki düğüm
+var present := {}              # görev id -> kapıdaki ya da sözünü bitirmeyen düğüm; içeride bunlar oturur
 var idle := 0.0                # kapıda bekleyenin bir sonraki sözüne (sn)
 var acc := 0.0
 var held: Array = []           # konuşan sıradan misafirin durdurulan yürüyüşü
@@ -98,7 +99,8 @@ func _on_told(r: Dictionary):
 
 
 func lines_of(id: String, kind: String, missed := false) -> Array:
-	return Lines.GUESTS[id][kind].filter(func(l): return l is String or missed == (l[1] == "missed")).map(func(l): return l if l is String else l[0])
+	var own: Array = Lines.INDOOR_WAIT.get(id, []) if kind == "wait" and main.inside else []      # içerideki eşyaya bakar
+	return own.filter(func(l): return has_item(l[1])).map(func(l): return l[0]) + Lines.GUESTS[id][kind].filter(func(l): return l is String or missed == (l[1] == "missed")).map(func(l): return l if l is String else l[0])
 
 
 func _say(who: Node2D, id: String, kind: String, result := {}, missed := false):
@@ -110,6 +112,8 @@ func _spawn(id: String, walk: bool) -> Sprite2D:
 	s.texture = load("res://Assets/Art/Hi/guest_%s.png" % Lines.GUESTS[id]["guest"])
 	s.scale = Vector2(0.34, 0.34)
 	s.z_index = 2
+	s.set_meta("quest", id)
+	present[id] = s
 	var spot: Vector2 = tavern.DOOR + SPOTS[id] + FEET
 	s.position = spot
 	tavern.add_child(s)
@@ -128,6 +132,10 @@ func _leave(s: Sprite2D, after: float):
 	var to := s.position + Vector2(randf_range(110, 190), randf_range(70, 110))
 	var tw := s.create_tween()
 	tw.tween_interval(after)
+	tw.tween_callback(func():
+		var id: String = s.get_meta("quest")
+		if present.get(id) == s:
+			present.erase(id))
 	tw.tween_callback(_bob.bind(s))
 	tw.tween_property(s, "position", to, s.position.distance_to(to) / PACE)
 	tw.tween_property(s, "modulate:a", 0.0, 0.4)
@@ -163,6 +171,15 @@ func speech_guests() -> Array:
 func speech_lines() -> Array:
 	var now := conditions()
 	return Lines.CHATTER.filter(func(l): return l[1] == "" or now[l[1]]).map(func(l): return l[0])
+
+
+func has_item(id: String) -> bool:
+	return GameManager.interior.items.any(func(i): return i["id"] == id) or id == "saksi"      # başlangıçtaki saksı hep durur
+
+
+# İçeride konuşan müşterinin eşyaya bağlı sözleri; kind: masasının türü
+func indoor_lines(kind: String) -> Array:
+	return Lines.INDOOR.filter(func(l): return l[1] == kind or kind == "both" and l[1] == "hot" or not l[1] in ["hot", "quiet"] and has_item(l[1])).map(func(l): return l[0])
 
 
 func conditions() -> Dictionary:

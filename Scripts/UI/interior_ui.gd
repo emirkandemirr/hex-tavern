@@ -6,6 +6,8 @@ const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const View = preload("res://Scripts/View3D/interior_view.gd")
 const Shell = preload("res://Scripts/View3D/interior_shell.gd")
 const Rules = preload("res://Scripts/Managers/interior.gd")
+const Lines = preload("res://Scripts/Managers/guest_lines.gd")
+const Quests = preload("res://Scripts/UI/quest_ui.gd")
 const CLOSE := 0.28            # kapıya yaklaşma ve kararma (sn)
 const OPEN := 0.34             # açılma
 const EDGE := 24.0
@@ -41,7 +43,8 @@ var box: Control               # içerideki bütün arayüz
 var veil: ColorRect
 var veil_mat: ShaderMaterial
 var out_btn: Button
-var seal: Control              # dışarıda görev teklifi bekliyor
+var visits: Control            # görev misafirlerinin başındaki işaretler
+var visit_btns := {}           # görev adı -> düğme
 var fit_btn: Button            # Döşe / Bitti
 var side_btn: Button           # Geri al / Depoya kaldır
 var shelf: PanelContainer
@@ -176,13 +179,12 @@ func _build():
 	slips = Control.new()
 	slips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(slips)
+	visits = Control.new()
+	visits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visits.set_meta("floating", true)      # konuşma balonu bunlardan kaçmaz
+	box.add_child(visits)
 	_build_shelf()
 	out_btn = _button(box, "Dışarı çık", "btn", leave)
-	seal = UIStyle.ornament("seal", 52)
-	out_btn.add_child(seal)
-	seal.position = Vector2(BTN.x - 34, -22)
-	seal.tooltip_text = "Dışarıda görev teklifi var"
-	seal.mouse_filter = Control.MOUSE_FILTER_PASS
 	fit_btn = _button(box, "Döşe ve büyüt", "btn_main", func():
 		if shelf_open: finish()
 		else: furnish())
@@ -396,7 +398,9 @@ func _button(parent: Node, t: String, kind: String, on: Callable) -> Button:
 	UIStyle.button(b, 24, kind)
 	b.text = t
 	b.pressed.connect(func():
-		if not busy and not _locked(): on.call())
+		if not busy and not _locked():
+			if main.guests.quest_ui.is_open(): main.guests.quest_ui.close()
+			on.call())
 	parent.add_child(b)
 	return b
 
@@ -480,6 +484,8 @@ func _pass(to_inside: bool):
 func _swap(to_inside: bool):
 	main.hide_outside(to_inside)
 	view.visible = to_inside
+	if to_inside:
+		_host()      # dışarıda bekleyenler içeride yerlerinde karşılar, yürümez
 	view.snap_cam = true
 	(view.cam if to_inside else main.get_node("View3D").cam).make_current()
 
@@ -583,7 +589,7 @@ func _process(dt: float):
 		_refresh()
 	_place()
 	view.set_night(clampf((GameManager.week_progress() - 0.5) / 0.3, 0.0, 1.0))
-	seal.visible = main.guests.quest_ui.guests.any(func(g): return is_instance_valid(g))
+	_place_visits()
 	if view.held != null:
 		var n: Node3D = view.held.node
 		var to := Shell.at(view.held.cell) + view.slot_at(view.held.cell, view.held.slot)
@@ -615,6 +621,65 @@ func _put_above(p: Control, at: Vector3):
 	var s := get_viewport().get_visible_rect().size
 	var pos := view.cam.unproject_position(at) - Vector2(p.size.x / 2.0, p.size.y)
 	p.position = pos.clamp(Vector2(view.margin.x, view.margin.y), Vector2(s.x - EDGE - p.size.x, s.y - view.margin.w - p.size.y)).round()
+
+
+# ---------- görev misafirleri ----------
+func _host():
+	var who := {}
+	if main.guests != null:
+		for id in main.guests.present:
+			who[id] = Lines.GUESTS[id]["guest"]
+	view.host(who)
+
+
+func _place_visits():
+	_host()
+	var talk: Node = main.guests.speech_ui
+	var card: bool = main.guests.quest_ui.is_open()
+	out_btn.visible = not card      # küçük pencerede kart düğmelerin üstüne biner
+	fit_btn.visible = not card
+	for id in Lines.GUESTS:
+		var at := _visit_head(id) if main.guests.waiting.has(id) and hold.is_empty() else Vector2.INF
+		if at != Vector2.INF and talk.is_talking() and (talk.who == main.guests.waiting[id] or talk.shown and Rect2(at - Vector2(Quests.MARK.x / 2.0, Quests.MARK.y), Quests.MARK).intersects(talk.bubble.get_global_rect())):
+			at = Vector2.INF      # balonun yazısını örtmesin
+		if not visit_btns.has(id):
+			if at == Vector2.INF:
+				continue
+			var b := _button(visits, "", "btn", _open_quests)
+			b.tooltip_text = "Misafirin bir isteği var"
+			b.size = Quests.MARK
+			UIStyle.inside(b, Quests.Request.new(), Rect2((Quests.MARK.x - 36.0) / 2.0, 6, 36, 36))
+			visit_btns[id] = b
+		visit_btns[id].visible = at != Vector2.INF
+		if at != Vector2.INF:
+			visit_btns[id].position = (at - Vector2(Quests.MARK.x / 2.0, Quests.MARK.y + 2.0)).round()
+
+
+func _visit_head(id: String) -> Vector2:
+	return view.head_of(view.visitors[id]["sitter"].body) if view.visitors.has(id) else Vector2.INF
+
+
+# Konuşma balonu için: who müşterinin gövdesi ya da görev misafirinin dışarıdaki düğümü
+func head_of(who: Node) -> Vector2:
+	if who is Node3D:
+		return view.head_of(who)
+	return _visit_head(who.get_meta("quest", ""))
+
+
+# Fare misafirin gövdesinde mi
+func _visitor_under(mouse: Vector2) -> bool:
+	for id in main.guests.waiting:
+		var at := _visit_head(id)
+		var tall: float = 0.6 * get_viewport().get_visible_rect().size.y / view.view_size
+		if at != Vector2.INF and absf(mouse.x - at.x) < tall * 0.32 and mouse.y > at.y and mouse.y < at.y + tall:
+			return true
+	return false
+
+
+func _open_quests():
+	_pick(NONE)
+	_close_hand()
+	main.guests.quest_ui.open()
 
 
 # ---------- sipariş fişleri ----------
@@ -983,11 +1048,17 @@ func _unhandled_input(e: InputEvent):
 		get_viewport().set_input_as_handled()      # harita hiçbirini görmesin
 	if busy or _locked():
 		return
+	if main.guests.quest_ui.is_open():      # kart açık: dışına tıklamak kapatır
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			main.guests.quest_ui.close()
+		return
 	if e is InputEventMouse:
 		_point(view.cell_under(e.position), e.position)
 		if e is InputEventMouseButton and e.pressed:
 			match e.button_index:
-				MOUSE_BUTTON_LEFT: _click()
+				MOUSE_BUTTON_LEFT:
+					if hold.is_empty() and not hand_box.visible and _visitor_under(e.position): _open_quests()
+					else: _click()
 				MOUSE_BUTTON_RIGHT:
 					put_back()
 					_pick(NONE)

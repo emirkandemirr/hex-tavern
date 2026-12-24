@@ -129,3 +129,17 @@ const CHATTER := [
 	["Pencereye çiçek koymuşlar. Çiçeğin yeri benden iyi.", ""],
 	["Şölen varmış. Davetli değilim, erken geldim.", "feast"],
 ]
+
+# Taverna içinde: [söz, konuşanın masasının türü (hot, quiet) ya da salonda duran eşya]
+const INDOOR := [
+	["Ocağa yakın oturdum. Önüm yaz, arkam kış.", "hot"],
+	["Köşeye oturdum. Beni bulana selam söyleyin.", "quiet"],
+	["Ozan tek şarkı biliyor. Ama uzun biliyor.", "sahne"],
+	["Halıya basmadım, etrafından geldim. Uzun sürdü.", "hali"],
+	["Saksıyla bakıştık. O daha sabırlı çıktı.", "saksi"],
+]
+const INDOOR_WAIT := {
+	"promise": [["Flama güzel. Başkentte rüzgârı da var.", "flama"]],
+	"rival": [["Yataklar yumuşak. Bizimkiler sert. Onlarınkiler.", "yatak"]],
+	"dice": [["Bu masa kulenin küçüğü. Yeni yetişiyor.", "zar_masasi"]],
+}

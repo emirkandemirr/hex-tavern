@@ -30,6 +30,7 @@ class Group:
 	var slot := "big"          # masa; süslerde "rug", "s0"-"s5" ya da "w0", "w1"
 	var turn := 0
 	var node: Node3D
+	var seats: Array = []      # _seats çıktısı
 	var look := ""             # çizilmiş hâlin özeti: aynıysa yeniden kurulmaz
 	var lift := 0.0            # elde tutulurken kalkar
 	var drop := 0.0            # yerine otururken 1 -> 0
@@ -58,6 +59,11 @@ var life := Life.new()          # oturanların hareketi
 var night := 0.0
 var crowd := 0.3               # dolu masa payı
 var ordering: Array = []       # siparişi süren masaların numaraları
+var barkeep: Node3D            # tezgâhtaki; Rıza ile aynı model
+var helper: Node3D             # Rıza misafirken tezgâha bakan
+var visitors := {}             # görev adı -> {node, sitter, at}
+var visiting: Array = []       # içeride duran görev misafirleri
+var places_old := true         # masalar değişti: misafirlerin yeri yeniden bulunur
 var seen := false              # geçen karede içerisi görünüyordu
 var rng := RandomNumberGenerator.new()
 var clock := 0.0
@@ -229,7 +235,9 @@ func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0
 func _furnish():
 	put(loose, "tezgah", 0, 0)
 	put(loose, "tezgah", 0, 0, 0, PI)
-	person(loose, "guest_c", 0.42, 0.33)
+	barkeep = person(loose, "guest_c", 0.42, 0.33).body
+	helper = person(loose, "villager_a", 0.42, 0.33).body
+	helper.visible = false
 	for i in [-1, 0]:
 		put(loose, "raf", (i + 0.5) * W, 0.5)
 		hung[Vector2i(i, 0)] = true
@@ -296,6 +304,7 @@ func layout_all():
 		var was := g.look
 		layout(g, used)
 		built = built or was != g.look
+	places_old = true
 	if built:
 		life.expect(wanted, true)
 
@@ -627,6 +636,7 @@ func layout(g: Group, used := {}):
 				lamp(g.node, 0, 0, 0.92, 20)
 		return
 	var seats := _seats(g, used)
+	g.seats = seats
 	if g != held:
 		var at := Shell.at(g.cell)
 		g.node.position = Vector3(at.x, g.node.position.y, at.z + (0.06 if g.id == "zar_masasi" and true in walls_of(g.cell) else 0.0))
@@ -673,6 +683,8 @@ func layout(g: Group, used := {}):
 
 # Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
 func wanted(s: Life.Sitter) -> bool:
+	if s.guest != "":
+		return s.guest in visiting
 	if s.bard:
 		return GameManager.is_evening()
 	var tables := groups.filter(func(g): return g.id in Rules.SEATED)
@@ -805,6 +817,100 @@ func _process(dt: float):
 	life.expect(wanted, not seen)
 	seen = true
 	life.tick(dt, night, held.node if held != null else null)
+
+
+# ---------- görev misafirleri ----------
+# ids: görev adı -> karakter ("a", "b", "c"). Yeni gelen kapıdan yürür; giden kendi yürüyüp çıkınca silinir.
+func host(ids: Dictionary):
+	for id in visitors.keys():
+		if not ids.has(id) and visitors[id]["sitter"].state == Life.AWAY:
+			_drop_visitor(id)
+	if visiting == ids.keys() and not places_old:
+		return
+	visiting = ids.keys()
+	places_old = false
+	barkeep.visible = not "c" in ids.values()
+	helper.visible = not barkeep.visible
+	var at := _guest_places(ids)
+	for id in at:
+		var state := Life.AWAY if seen else Life.SEATED
+		if visitors.has(id):
+			if visitors[id]["at"] == at[id]:
+				continue
+			state = Life.SEATED
+			_drop_visitor(id)
+		var n := _child(self)
+		var p: Array = at[id]      # [yer, dönüş, oturuyor mu, kupanın yeri]
+		n.position = p[0]
+		var who := person(n, "guest_" + ids[id], 0, 0, p[1], 0, p[2])
+		who.table = n
+		who.guest = id
+		if p[2]:
+			life.give_mug(who, put(n, "kupa", p[3].x, p[3].y, p[3].z))
+			who.tipsy = false
+		life._settle(who, state)
+		visitors[id] = {"node": n, "sitter": who, "at": p}
+
+
+func _drop_visitor(id: String):
+	var n: Node3D = visitors[id]["node"]
+	life.forget(n)
+	n.queue_free()
+	visitors.erase(id)
+
+
+# Boş taburelere, önce ayrı masalara; yer kalmazsa tezgâhın önüne. Rıza hep ayakta: "Oturursam iş veriyorlar."
+func _guest_places(ids: Dictionary) -> Dictionary:
+	var free := []
+	for g in groups:
+		if g == held or not g.id in Rules.SEATED or g.id == "masa_fici":
+			continue
+		var o := Shell.at(g.cell)
+		if g.id == "masa_uzun":
+			var turned := Basis(Vector3.UP, g.turn * PI / 3.0)
+			var b := BANKS[3]
+			free.append([g.no, [o + turned * to3(b.x, b.y), g.turn * PI / 3.0 + PI, true, _flat_of(turned * to3(0.06, -b.y * 0.64, TOP[g.id]))]])
+			continue
+		for s in g.seats:
+			if s[1] != "":
+				continue
+			var t := deg_to_rad(s[0])
+			var p: Vector2 = Vector2(cos(t), sin(t)) * SEAT[g.id]
+			var mug := Vector2(cos(t + 0.35), sin(t + 0.35)) * 0.27 - p
+			free.append([g.no, [o + to3(p.x, p.y), t - PI / 2, true, Vector3(mug.x, mug.y, TOP[g.id])]])
+	var out := {}
+	var bar := [0.05, 0.5, -0.4]
+	for id in ids:
+		if ids[id] == "c" or free.is_empty():
+			out[id] = [Shell.at(Rules.COUNTER) + to3(bar.pop_front(), -0.62), 2.3, false, Vector3.ZERO]
+		else:
+			var spot: Array = free.pop_front()
+			free = free.filter(func(f): return f[0] != spot[0]) + free.filter(func(f): return f[0] == spot[0])
+			out[id] = spot[1]
+	return out
+
+
+static func _flat_of(v: Vector3) -> Vector3:
+	return Vector3(v.x, -v.z, v.y)
+
+
+# Kişinin başının ekrandaki yeri; görünmüyorsa Vector2.INF
+func head_of(body: Node3D) -> Vector2:
+	if not is_instance_valid(body) or not body.is_visible_in_tree():
+		return Vector2.INF
+	return cam.unproject_position(body.global_position + Vector3(0, 0.74, 0))
+
+
+# Sıradan söz söyleyebilecekler: [gövde, masanın türü]
+func talkers() -> Array:
+	var out := []
+	for s in life.sitters:
+		if s.mug == null or s.guest != "" or s.state != Life.SEATED:
+			continue
+		for g in groups:
+			if g.node == s.table and g != held:
+				out.append([s.body, rules.table_kind(g.cell) if g.id in Rules.TABLES else ""])
+	return out
 
 
 # Sipariş sonucu: masa sevinir ve altın tezgâha uçar, ya da üzülür. Masasız siparişte rastgele bir masa. Dönen: o masa
