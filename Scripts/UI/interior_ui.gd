@@ -16,8 +16,10 @@ const OK_RING := Color("8ec355")      # haritadaki yerleştirme halkasıyla ayn�
 const BAD_RING := Color("bc5b43")
 const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa_fici": "Fıçı masa",
 	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan",
-	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama"}
-const PAGES := ["Masalar", "Süsler", "Duvar"]
+	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama",
+	"yatak": "Yatak", "fici_istifi": "Fıçı istifi"}
+const PAGES := ["Masalar", "Süsler", "Duvar", "Odalar"]
+const ROOMS := [["Misafir odası", Rules.GUEST], ["Kiler", Rules.CELLAR]]
 # Duvar süsünün tutulduğu alan: [yarım en, alt, üst]
 const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25]}
 const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister"}
@@ -53,6 +55,9 @@ var tab_btns: Array = []
 var help_text: Label
 var grow_card: Button             # rafta "Salonu büyüt"
 var grow_cost: Control
+var room_cards: Array = []       # [düğme, bedel], ROOMS sırasıyla
+var barrel_btn: Button           # fıçı istifi bira saklasın mı
+var price_title: Label
 var price: PanelContainer      # arsanın fiyatı
 var price_cost: UIStyle.Cost
 var price_note: Label
@@ -167,6 +172,8 @@ func _build():
 		if shelf_open: finish()
 		else: furnish())
 	side_btn = _button(box, "Geri al", "btn", _on_side)
+	barrel_btn = _button(box, "", "btn", _on_barrels)
+	barrel_btn.custom_minimum_size = Vector2(BTN.x, 52)
 	_build_price()
 	sign_box = _paper()
 	sign_text = UIStyle.text("", 22, true, true)
@@ -198,23 +205,30 @@ func _build_shelf():
 	UIStyle.inside(grow_card, UIStyle.text("Salonu büyüt", 19, true, true), Rect2(16, 14, 190, 30))
 	grow_cost = UIStyle.Cost.new([["gold", "wood", "stone"]], 22, 16)
 	UIStyle.inside(grow_card, grow_cost, Rect2(12, 50, 190, 32))
-	for id in Rules.TABLES:
+	for i in ROOMS.size():
+		var b := _button(row, "", "card", _on_room.bind(i))
+		UIStyle.inside(b, UIStyle.text(ROOMS[i][0], 19, true, true), Rect2(16, 8, 190, 28))
+		var cost := UIStyle.Cost.new([["gold"], ["wood", "stone"]], 20, 16)
+		UIStyle.inside(b, cost, Rect2(16, 33, 190, 52))
+		room_cards.append([b, cost])
+	for id in Rules.TABLES + Rules.FURNITURE.keys():
 		var b := _button(row, "", "card", _on_card.bind(id))
 		var name_ := UIStyle.text(NAMES[id], 19, true, true)
-		UIStyle.inside(b, Picture.new("ic_" + id, 92.0), Rect2(12, 4, 92, 92))
-		UIStyle.inside(b, name_, Rect2(110, 14, 150, 30))
-		var cost := UIStyle.Cost.new([["gold", "wood"]], 26, 18)
-		UIStyle.inside(b, cost, Rect2(110, 50, 150, 32))
+		UIStyle.inside(b, Picture.new("ic_" + id, 92.0, 1.6 if id == "yatak" else 1.4), Rect2(12, 4, 92, 92))
+		UIStyle.inside(b, name_, Rect2(110, 8 if id == "fici_istifi" else 14, 150, 30))
+		var big: bool = id == "fici_istifi"
+		var cost := UIStyle.Cost.new([["gold", "wood"], ["stone"]] if big else [["gold", "wood"]], 20 if big else 26, 16 if big else 18)
+		UIStyle.inside(b, cost, Rect2(110, 34 if big else 50, 150, 50 if big else 32))
 		var stored := UIStyle.text("", 18, true)
 		UIStyle.inside(b, stored, Rect2(110, 50, 150, 32))
 		cards[id] = {"btn": b, "cost": cost, "stored": stored}
 	for id in Rules.DECOR:
 		var b := _button(row, "", "card", _on_card.bind(id))
 		UIStyle.inside(b, Picture.new("ic_" + id, 50.0, {"hali": 1.7, "kiler_rafi": 1.15, "aplik": 0.4}.get(id, 0.95), (HANG[id][1] + HANG[id][2]) / 2.0 if id in Rules.WALL else 0.17), Rect2(4, 42, 46, 46))
-		UIStyle.inside(b, UIStyle.text(NAMES[id], 17, true, true), Rect2(10, 10, 92, 26))
+		UIStyle.inside(b, UIStyle.text(NAMES[id], 17, true, true), Rect2(10, 7, 92, 26))
 		var kinds: Array = Rules.DECOR[id].keys()
 		var cost := UIStyle.Cost.new([[kinds[0]], [kinds[1]]], 20, 16)
-		UIStyle.inside(b, cost, Rect2(50, 38, 54, 52))
+		UIStyle.inside(b, cost, Rect2(50, 32, 54, 52))
 		var stored := UIStyle.text("", 16, true)
 		UIStyle.inside(b, stored, Rect2(50, 50, 54, 26))
 		cards[id] = {"btn": b, "cost": cost, "stored": stored}
@@ -234,7 +248,8 @@ func _build_price():
 	price = _paper()
 	price.mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := _column(price, 4)
-	v.add_child(UIStyle.text("Salonu büyüt", 20, true, true))
+	price_title = UIStyle.text("", 20, true, true)
+	v.add_child(price_title)
 	price_cost = UIStyle.Cost.new([["gold"], ["wood", "stone"]], 28, 20)
 	v.add_child(price_cost)
 	price_note = UIStyle.text("", 18, true)
@@ -411,7 +426,7 @@ func _place():
 	fit_btn.position = Vector2(s.x - EDGE - BTN.x, low)
 	side_btn.size = Vector2(BTN.x if not hold.is_empty() else 150.0, BTN.y)
 	side_btn.position = Vector2(fit_btn.position.x - GAP - side_btn.size.x, low)
-	help_text.text = ("Duvar süsü dönmez" if hold.get("id", "") in Rules.WALL else "R veya tekerlek döndürür") + "\nSağ tık vazgeçer"
+	help_text.text = ("Bu eşya dönmez" if hold.get("id", "") in Rules.WALL or hold.get("id", "") in Rules.FURNITURE else "R veya tekerlek döndürür") + "\nSağ tık vazgeçer"
 	help.reset_size()
 	help.position = Vector2(EDGE, (minf(low, shelf.position.y - 60.0) if shelf_open else low) - help.size.y - 14)
 	var column := (feast if feast.visible else orders).get_global_rect().end.y
@@ -419,7 +434,10 @@ func _place():
 	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
 	for id in cards:
 		cards[id]["btn"].custom_minimum_size = (Vector2(118, 100) if id in Rules.WALL else Vector2(106, 100)) if id in Rules.DECOR else card
-	grow_card.custom_minimum_size = Vector2(212, 100)
+	for b in [grow_card, room_cards[0][0], room_cards[1][0]]:
+		b.custom_minimum_size = Vector2(212, 100)
+	barrel_btn.reset_size()
+	barrel_btn.position = Vector2(s.x - EDGE - barrel_btn.size.x, low - GAP - barrel_btn.size.y)
 	shelf.reset_size()
 	# ortada dursun, sağdaki düğmelere değmesin
 	var right := fit_btn.position.x - GAP * 2 - BTN.x
@@ -573,6 +591,18 @@ func _refresh():
 	if grow_card.visible:
 		grow_cost.show_cost(rules.next_cost(), GameManager.resources)
 		UIStyle.set_kind(grow_card, "card", not GameManager.can_afford(rules.next_cost()))
+	for i in ROOMS.size():
+		var b: Button = room_cards[i][0]
+		b.visible = page == 3 and not _room_left(i).is_empty()
+		if b.visible:
+			var cost := rules.room_cost(_room_left(i)[0])
+			room_cards[i][1].show_cost(cost, GameManager.resources)
+			UIStyle.set_kind(b, "card", _room_open(i).is_empty() or not GameManager.can_afford(cost))
+	barrel_btn.visible = not shelf_open and hold.is_empty() and rules.stacks() > 0
+	barrel_btn.text = "Fıçılar: %d bira saklar" % rules.beer_kept() if rules.keep_beer else "Fıçılar: hepsi satılır"
+	if view != null and view.room_plots != shelf_open:
+		view.room_plots = shelf_open
+		view.rebuild_shell(false)
 	for id in cards:
 		var c: Dictionary = cards[id]
 		var n: int = rules.store.get(id, 0)
@@ -584,8 +614,12 @@ func _refresh():
 		UIStyle.set_kind(c["btn"], "card", n == 0 and not GameManager.can_afford(rules.item_cost(id)))
 	if picked != NONE:
 		var why := rules.why_open(picked)
-		price_cost.show_cost(rules.next_cost(), GameManager.resources)
+		price_cost.show_cost(rules.cell_cost(picked), GameManager.resources)
+		var room := ROOMS.filter(func(r): return picked in r[1])
+		price_title.text = "Salonu büyüt" if room.is_empty() else room[0][0]
 		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1)
+		if not room.is_empty():
+			price_note.text = "Odayı genişletir" if room[0][1].any(func(c): return c in rules.rooms) else "Kapısıyla birlikte"
 		UIStyle.set_kind(price_btn, "btn", why != "")
 		price.reset_size()
 
@@ -610,6 +644,29 @@ func _on_grow():
 	_pick(free[(free.find(picked) + 1) % free.size()])
 
 
+func _room_left(i: int) -> Array:
+	return ROOMS[i][1].filter(func(c): return not c in rules.rooms)
+
+
+func _room_open(i: int) -> Array:
+	return _room_left(i).filter(func(c): return rules.why_room(c) == "")
+
+
+# Oda kartı: salon kartı gibi sıradaki yeri gösterir; açılamıyorsa nedenini söyler
+func _on_room(i: int):
+	put_back()
+	var free := _room_open(i)
+	if free.is_empty():
+		main.error(rules.why_room(_room_left(i)[0]))
+		return
+	_pick(free[(free.find(picked) + 1) % free.size()])
+
+
+func _on_barrels():
+	rules.set_keep_beer(not rules.keep_beer)
+	UIStyle.sfx(self, "collect", -10.0)
+
+
 func _on_open_cell():
 	var why := rules.why_open(picked)
 	if why != "":
@@ -623,7 +680,11 @@ func _on_open_cell():
 		if rules.items.size() < kept:
 			UIStyle.notify(box, "Duvar kalktı, üstündeki süs depoda")
 		UIStyle.sfx(self, "build")
-		UIStyle.notify(box, "Bitti deyince taverna büyür")
+		if c in Rules.GROW:
+			UIStyle.notify(box, "Bitti deyince taverna büyür")
+		else:
+			page = 3      # sıradaki iş: odanın eşyası
+			_refresh()
 
 
 # ---------- el ----------
@@ -635,15 +696,27 @@ func _on_card(id: String):
 	if rules.store.get(id, 0) == 0 and not GameManager.can_afford(rules.item_cost(id)):
 		main.error(GameManager.missing_text(rules.item_cost(id)))
 		return
-	for c in Rules.START + rules.cells:
+	for c in rules.floor_cells():
 		for slot in Rules.slots_of(id):
 			if _why(id, c, -1, slot) == "":
 				_take(id, -1, 0, c, slot)
 				return
+	if id in Rules.FURNITURE:
+		var room: Array = ROOMS[0 if id == "yatak" else 1]
+		var opened: bool = room[1].any(func(c): return c in rules.rooms)
+		if not opened:
+			main.error("Önce şu odayı aç: %s." % room[0])
+		elif rules.items.filter(func(x): return x["id"] == id).size() >= Rules.FURNITURE_MAX:
+			main.error("En çok %d tane konur." % Rules.FURNITURE_MAX)
+		else:
+			main.error("Odada boş yer yok.")
+		return
 	main.error("Boş duvar yok. Duvar süsü kaldır veya salonu büyüt." if id in Rules.WALL else "Salonda boş yer yok. Eşya kaldır veya salonu büyüt.")
 
 
 func _page_of(id: String) -> int:
+	if id in Rules.FURNITURE:
+		return 3
 	return 2 if id in Rules.WALL else (1 if id in Rules.DECOR else 0)
 
 
@@ -653,7 +726,7 @@ func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 	# duvar dibindeki masada taburelerin bir kısmı zaten kapalı: ikinci süs hepsini kapatırdı
 	if slot != "rug" and not slot.begins_with("w") and true in view.walls_of(c):
 		var full: bool = rules.corners(c, no).size() >= (2 if slot == "big" else 1)
-		if full and (slot == "big" or not rules.item_at(c).is_empty() and rules.item_at(c, slot).is_empty()):
+		if full and (id in Rules.TABLES or rules.has_table(c) and rules.item_at(c, slot).is_empty()):
 			return "Duvar dibindeki masada bir süs durur."
 	return rules.why_place(id, c, no, slot)
 
@@ -679,7 +752,7 @@ func _take(id: String, no: int, turn: int, at: Vector2i, slot := "big"):
 	view.take(id, no, view.fit_turn(id, at, turn), at, slot)
 	UIStyle.sfx(self, "collect", -10.0)
 	var ok := []
-	for c in Rules.START + rules.cells:
+	for c in rules.floor_cells():
 		if Rules.slots_of(id).any(func(s): return _why(id, c, no, s) == ""):
 			ok.append(c)
 	spots.multimesh.instance_count = ok.size()
@@ -693,7 +766,7 @@ func _show_hold():
 	var why := _why(hold["id"], hover, hold["no"], _slot(hold["id"]))
 	view.hover_held(hover, view.fit_turn(hold["id"], hover, hold["turn"]), _slot(hold["id"]))
 	_ring_at(hover, OK_RING if why == "" else BAD_RING)
-	sign_text.text = why if why != "" else (NAMES[hold["id"]] if hold["id"] in Rules.DECOR else KINDS[rules.table_kind(hover)])
+	sign_text.text = why if why != "" else (KINDS[rules.table_kind(hover)] if hold["id"] in Rules.TABLES else NAMES[hold["id"]])
 	sign_text.add_theme_color_override("font_color", UIStyle.INK if why == "" else UIStyle.RED)
 	sign_box.visible = true
 	sign_box.reset_size()

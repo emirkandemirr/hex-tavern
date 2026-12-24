@@ -55,6 +55,7 @@ const TABLE_CELLS = {
 	"karisik": [Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 0), Vector2i(0, 1)],
 }
 var furnish := OS.get_environment("DOSEME")
+var buys_rooms := OS.get_environment("ODA") != ""      # salon bitince oda ve oda eşyası alır
 var tried := {"promise": 0, "rival": 0, "dice": 0}
 var earned := 0           # kazanılan hatır
 var spent_favor := 0
@@ -195,6 +196,7 @@ func act():
 	if g.token_hand != 0:
 		m.place_token_on(best_resource()); return
 	if furnish != "" and arrange(): return
+	if buys_rooms and room(): return
 	# son hedef "altına ulaş": biriktir (yığan biriktirmez)
 	if not p.has("hoard") and not g.goals_done() and g.GOALS[g.goal_index]["id"] == "gold": return
 	if g.workers_total < 5: hire(); return
@@ -225,6 +227,24 @@ func hoard():
 		if g.resources["gold"] >= keep + m.unlock_cost(): unlock()
 		return
 	if g.workers_total < p["workers"] and g.resources["gold"] >= keep + g.worker_cost(): hire()
+
+# Salon bitince: sıradaki oda hücresi, sonra yatak ve istif. Haftanın son üçte birinde şölenin altını kasada bırakır.
+func room() -> bool:
+	if g.tavern_level < g.MAX_TAVERN_LEVEL: return false
+	var keep: int = g.make_feast(3, "wood", 6)["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
+	var i = g.interior
+	var rich := func(cost: Dictionary): return g.can_afford(cost) and g.resources["gold"] >= keep + cost["gold"]
+	for c in i.room_plots():
+		if not rich.call(i.cell_cost(c)): break
+		i.begin(); i.open_cell(c); i.commit()
+		return true
+	for id in i.FURNITURE:
+		if not rich.call(i.item_cost(id)): continue
+		for c in i.rooms:
+			if i.why_place(id, c) == "":
+				i.begin(); i.place(id, c, 0); i.commit()
+				return true
+	return false
 
 # Bedava taşıma hemen; yeni masa 5 işçiden sonra. Döner: para harcadı mı
 func arrange() -> bool:

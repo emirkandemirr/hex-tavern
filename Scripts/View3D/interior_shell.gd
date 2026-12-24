@@ -27,17 +27,43 @@ static func place(p: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, p[4] * PI / 3.0), Vector3(p[1] * W / 2.0, p[3] / 100.0, p[2] / 4.0))
 
 
-# Oyundaki salon. opened: açılan hücreler, locked: arsa görünenler
-static func tavern(opened: Array, locked: Array = []) -> Dictionary:
+# Oyundaki taverna. opened: açılan salon hücreleri, locked: arsa görünenler, rooms: açılan oda hücreleri
+static func tavern(opened: Array, locked: Array = [], rooms: Array = []) -> Dictionary:
+	var cells: Array = Rules.START + opened + rooms
+	var stone: Array = [Rules.HEARTH, Rules.entrance(opened)]
 	var mods := {}
 	var row := ["duvar", "duvar", "duvar_pencere", "duvar_kapi", "duvar", "duvar", "duvar_pencere", "duvar_payanda"]
 	for i in row.size():
 		mods[Vector2i(i - 1, 0)] = row[i]
-	return shell(Rules.START + opened, [Rules.HEARTH, Rules.entrance(opened)], mods, locked)
+	row = ["duvar_payanda", "duvar_pencere", "duvar", "duvar_pencere"]
+	for i in 4:
+		mods[Vector2i(i - 5, 0)] = row[i]
+		for r in 2:
+			mods[Vector2i(7 + i, r)] = "duvar_tas"
+	var walls := []
+	var halves := {}
+	if Rules.GUEST.any(func(c): return c in rooms):
+		cells.append(Rules.GUEST_GATE)
+		stone.append(Rules.GUEST_GATE)
+		walls.append([Rules.GUEST_GATE, "gecit_kapi"])
+		if Vector2i(-1, 0) in rooms:
+			walls.append([Vector2i(0, 0), "kenar"])
+		if Vector2i(-2, 0) in rooms and Vector2i(-2, 1) in rooms:
+			halves[Vector2i(-3, 1)] = 1
+	if Rules.CELLAR.any(func(c): return c in rooms):
+		cells.append(Rules.CELLAR_GATE)
+		stone.append(Rules.CELLAR_GATE)
+		stone.append_array(Rules.CELLAR.filter(func(c): return c in rooms))
+		walls.append([Rules.CELLAR_GATE, "gecit_kapi"])
+		if Vector2i(4, 0) in rooms and Vector2i(3, 0) in opened:      # salonun köşesi kapalıysa duvar kendiliğinden gelir
+			walls.append([Vector2i(4, 0), "kenar"])
+		if Vector2i(5, 0) in rooms and Vector2i(4, 1) in rooms:
+			halves[Vector2i(5, 1)] = -1
+	return shell(cells, stone, mods, locked, halves, walls)
 
 
 # Döner: {parts, cells: {J: true}, half: {J: zemin yönü ±1}, backs: {(modül, r): true}}
-static func shell(cells: Array, stone: Array = [], mods := {}, locked: Array = []) -> Dictionary:
+static func shell(cells: Array, stone: Array = [], mods := {}, locked: Array = [], halves := {}, walls: Array = []) -> Dictionary:
 	var open := {}
 	for c in cells:
 		open[j(c)] = true
@@ -45,6 +71,9 @@ static func shell(cells: Array, stone: Array = [], mods := {}, locked: Array = [
 	for c in stone:
 		rock[j(c)] = true
 	var half := {}
+	for c in halves:
+		if not open.has(j(c)):
+			half[j(c)] = halves[c]
 	# çentik: bir yanda üç komşu dolu, karşı yan boş -> yarım hücre
 	for k in open:
 		for d in [-2, 2]:
@@ -87,6 +116,14 @@ static func shell(cells: Array, stone: Array = [], mods := {}, locked: Array = [
 	for k in half:
 		out.append(["yan_yarim", 2 * k.x, 6 * k.y, 0, 0])
 		segs.append([k.x, 6 * k.y - 4, 6 * k.y + 4])
+	for w in walls:
+		var k := j(w[0])
+		if w[1] == "kenar":
+			out.append(["yan_inis" if up.call(k, -1) else "yan_alcak", 2 * k.x - 2, 6 * k.y, 0, 0])
+			segs.append([k.x - 1, 6 * k.y - 2, 6 * k.y + 2])
+		else:
+			out.append([w[1], 2 * k.x, 6 * k.y, 0, 0])
+			segs.append([k.x, 6 * k.y - 4, 6 * k.y + 4])
 
 	var posts := {}
 	for m in backs:

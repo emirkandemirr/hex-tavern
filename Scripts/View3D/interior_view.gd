@@ -45,8 +45,11 @@ var shell_root: Node3D
 var loose: Node3D              # yeri sabit eşya
 var door: Node3D               # paspas ve fenerler: giriş hücresiyle taşınır
 var wood: Node3D               # odun yığını: (2,1) açılınca ocağın köşesine çekilir
+var barrels: Array = []        # soldaki iki fıçı: misafir odasının kapısı açılınca kalkar
 var groups: Array[Group] = []
 var held: Group = null         # eldeki; sync dokunmaz
+var room_plots := false        # raf açık: satın alınabilecek oda hücreleri de görünür
+var room_lights := {}          # açık oda -> ışıkları
 var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duvar olur)
 var fires: Array = []          # [ışık, güç, faz]
 var life := Life.new()          # oturanların hareketi
@@ -238,8 +241,8 @@ func _furnish():
 	put(loose, "ocak_kucuk", hx, 0.5)
 	lamp(loose, hx, -0.14, 0.42, 26)
 	wood = put(loose, "odun_yigini", 0, 0)
-	put(loose, "fici", -W + 0.3, -1.25)
-	put(loose, "fici", -W + 0.3, -1.68)
+	for y in [-1.25, -1.68]:
+		barrels.append(put(loose, "fici", -W + 0.3, y))
 	put(loose, "aplik", 2 * W, 0.5)
 	lamp(loose, 2 * W, 0.3, 0.92, 5)
 	for c in Rules.POTS:
@@ -258,6 +261,9 @@ func _furnish():
 # Veri değişince: yeni hücre yerden yükselir, taşınan ve yeni eşya yerine oturur
 func sync(animate := true):
 	rebuild_shell(animate)
+	_light_rooms()
+	for b in barrels:
+		b.visible = not rules.is_open(Rules.GUEST_GATE)
 	door.position = Shell.at(Rules.entrance(rules.cells))
 	if Vector2i(2, 1) in rules.cells:
 		wood.transform = Transform3D(Basis.IDENTITY, to3(4 * W + 0.54, -0.31))
@@ -421,7 +427,7 @@ func near_slot(mouse: Vector2, c: Vector2i, slot: String) -> bool:
 
 # Uzun masa arka duvarın önünde yalnız duvara koşut durur (ic_parcalar.md)
 func turns_at(id: String, c: Vector2i) -> Array:
-	if id in Rules.WALL:
+	if id in Rules.WALL or id in Rules.FURNITURE:
 		return [0]
 	return [0, 3] if id == "masa_uzun" and true in walls_of(c) else range(6)
 
@@ -438,7 +444,7 @@ func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
 # ---------- kabuk ----------
 # Yalnız değişen parçalar kurulur; yenileri yerden yükselir
 func rebuild_shell(animate := true):
-	plan = Shell.tavern(rules.cells, plots())
+	plan = Shell.tavern(rules.cells, plots(), rules.rooms)
 	var flat := hung.duplicate()      # askı gelen modülde pencere, kapı ve payanda kalkar
 	for i in rules.items + ([{"no": -1, "c": held.cell, "slot": held.slot}] if held != null else []):
 		if (i["slot"] as String).begins_with("w") and (held == null or i["no"] != held.no or i["no"] < 0):
@@ -446,7 +452,7 @@ func rebuild_shell(animate := true):
 	var want := {}
 	for p in plan["parts"]:
 		var q: Array = p.duplicate()
-		if q[0].begins_with("duvar_") and flat.has(Vector2i(floori(q[1] / 2.0), (q[2] + 2) / 6)):
+		if q[0].begins_with("duvar_") and q[0] != "duvar_tas" and flat.has(Vector2i(floori(q[1] / 2.0), (q[2] + 2) / 6)):
 			q[0] = "duvar"
 		want["%s|%d|%d|%d" % [q[0], q[1], q[2], q[4]]] = q
 	for k in shell_nodes.keys():
@@ -474,7 +480,23 @@ func rebuild_shell(animate := true):
 
 # Satın alınabilir görünen hücreler
 func plots() -> Array:
-	return Rules.GROW.filter(func(c): return not c in rules.cells)
+	return Rules.GROW.filter(func(c): return not c in rules.cells) + (rules.room_plots() if room_plots else [])
+
+
+# Oda açılınca kapısının ve içinin ışığı yanar
+func _light_rooms():
+	for r in [[Rules.GUEST, -W, -3 * W], [Rules.CELLAR, 7 * W, 9 * W]]:
+		var on: bool = r[0].any(func(c): return c in rules.rooms)
+		if on and not room_lights.has(r[1]):
+			var n := _child(self)
+			lamp(n, r[1] + 0.1, -1.2, 1.05, 5)
+			lamp(n, r[2], -0.35, 1.0, 12)
+			room_lights[r[1]] = n
+		elif not on and room_lights.has(r[1]):
+			var n: Node3D = room_lights[r[1]]
+			fires = fires.filter(func(f): return not n.is_ancestor_of(f[0]))
+			n.queue_free()
+			room_lights.erase(r[1])
 
 
 # Üst eğik kenarı duvarlı mı: [sol, sağ]
@@ -553,7 +575,7 @@ func _empty(g: Group):
 
 
 func layout(g: Group, used := {}):
-	if g.id in Rules.DECOR:
+	if not g.id in Rules.TABLES:
 		if g != held:
 			var to := Shell.at(g.cell) + slot_at(g.cell, g.slot)
 			g.node.position = Vector3(to.x, g.node.position.y, to.z)
@@ -561,7 +583,7 @@ func layout(g: Group, used := {}):
 		if now != g.look:
 			g.look = now
 			_empty(g)
-			put(g.node, g.id, 0, 0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
+			put(g.node, g.id, 0, -0.07 if g.id == "yatak" else 0.0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
 			if g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
 			elif g.id == "aplik":
@@ -609,7 +631,7 @@ func layout(g: Group, used := {}):
 
 # Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
 func wanted(s: Life.Sitter) -> bool:
-	var tables := groups.filter(func(g): return g.slot == "big")
+	var tables := groups.filter(func(g): return g.id in Rules.TABLES)
 	for i in tables.size():
 		if tables[i].node == s.table:
 			return tables[i] == held or tables[i].no in ordering or float(i) / tables.size() < crowd \
@@ -666,7 +688,7 @@ func fit() -> Array:
 	var x0 := INF
 	var x1 := -INF
 	var y0 := INF
-	for c in Rules.START + Rules.GROW:
+	for c in Rules.START + Rules.GROW + rules.rooms + (rules.room_plots() if room_plots else []):
 		var p := Shell.at(c)
 		x0 = minf(x0, p.x - W)
 		x1 = maxf(x1, p.x + W)

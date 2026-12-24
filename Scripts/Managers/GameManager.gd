@@ -511,7 +511,7 @@ func beer_reserve() -> int:
 			n += o["qty"]
 	if feast.get("hold", false):
 		n += feast["beer_left"]
-	return n
+	return n + interior.beer_kept()
 
 func hot_unit() -> float:           # sıcak masada bir biranın ödülü, sipariş avantajından önce
 	return maxf(ORDER_UNIT["beer"] * ORDER_PAY, HOT_PAY * beer_base_price())
