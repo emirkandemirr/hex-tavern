@@ -69,7 +69,7 @@ func tukenme_efekti():
 	sprite.modulate = Color(0.5, 0.5, 0.5, 0.5) # Gri ve yarı şeffaf yap
 	
 	# 2. Yenilenme Zamanlayıcısı Kur (Kodla Timer yaratıyoruz)
-	var timer = get_tree().create_timer(5.0, false) # 5 oyun saniyesi sonra büyü (duraklatmada işlemez)
+	var timer = get_tree().create_timer(3.0, false) # 3 oyun saniyesi sonra büyü (duraklatmada işlemez)
 	timer.timeout.connect(yenilen)
 
 func yenilen():

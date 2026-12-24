@@ -79,7 +79,7 @@ Düğme doğrudan silmez; ortada 640 px genişlikte panel açar ve oyunu durakla
 | kamera | hosgeldin bitince (kod-gorunum) | Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş. |
 | siparis | İlk sipariş (kod-gorunum) | İlk müşterin sipariş verdi. Süresi dolmadan teslim et; kaçırırsan itibarın 1 düşer. |
 | bira_ayrildi | İlk bira siparişi (kod-gorunum) | Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder. |
-| tukendi | İlk tükenen kaynak (kod-sistem: `tree.gd`) | Bu kaynak tükendi. 5 saniyede yenilenir, işçin bekleyip geri döner. |
+| tukendi | İlk tükenen kaynak (kod-sistem: `tree.gd`) | Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner. |
 | jeton | İlk jeton ele geçince (kod-sistem) | Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir. |
 | hafta | `week_progress() >= 0.8`, 1. hafta (kod-gorunum) | Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin. |
 

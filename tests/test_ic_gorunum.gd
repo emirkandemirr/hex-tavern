@@ -284,3 +284,18 @@ func test_gec_eklenen_dugum(t):
 	t.ok(seen["tree"] == false, "geç eklenen kaynak 2D görünmez")
 	t.ok(seen["guest"] == 0.0, "geç eklenen misafir 2D görünmez")
 	for n in made: n.queue_free()
+
+
+# İpucu içeride düğmelerin arasına iner: salonu da düğmeleri de örtmez
+func test_ipucu_dugmelerin_arasinda(t):
+	var m := await _open(t)
+	var ui = m.interior_ui
+	await _enter(t, m, false)
+	m.tips.current = {}
+	m.tips.queue.clear()
+	m.tips.tip("siparis")
+	await t.frames(20)
+	var r: Rect2 = m.tips.panel.get_global_rect()
+	for b in [ui.out_btn, ui.fit_btn, ui.side_btn]:
+		t.ok(not b.is_visible_in_tree() or not r.intersects(b.get_global_rect()), "ipucu düğmeyi örtmez")
+	t.ok(r.position.y >= ui.out_btn.get_global_rect().position.y - 12.0, "ipucu düğme sırasında durur: %s" % r)

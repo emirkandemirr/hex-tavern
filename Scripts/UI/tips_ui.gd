@@ -15,7 +15,7 @@ const TIPS = {
 	"kamera": "Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş.",
 	"siparis": "İlk müşterin sipariş verdi. Süresi dolmadan teslim et; kaçırırsan itibarın 1 düşer.",
 	"bira_ayrildi": "Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder.",
-	"tukendi": "Bu kaynak tükendi. 5 saniyede yenilenir, işçin bekleyip geri döner.",
+	"tukendi": "Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner.",
 	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
 	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteriler gelip bira alır.",
 	"hafta": "Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin.",

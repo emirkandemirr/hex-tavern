@@ -384,7 +384,7 @@ func _place():
 	view.margin = Vector4(EDGE + maxf(orders.size.x, feast.size.x if feast.visible else 0.0) + EDGE, hud.position.y + hud.size.y + 12, EDGE, foot)
 	var tips: Control = layer.get_node_or_null("Tips")
 	if tips != null:
-		tips.offset_bottom = -foot + 12
+		tips.offset_bottom = -foot + 12 if shelf_open else 0.0      # raf kapalıyken iki düğmenin arasına iner, salonu örtmez
 
 
 func _process(dt: float):
