@@ -16,8 +16,9 @@ const FIRE := Color(1.0, 0.77, 0.53)
 const SHADE := Color("5b5166")                 # mor fon
 const VISIT := 48.0            # gündüz bir masanın gelip gitme süresi (sn)
 const NONE := Vector2i(99, 99)
-const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365}      # masa üstünün yüksekliği
-const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52}
+const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365, "zar_masasi": 0.292}      # masa üstünün yüksekliği
+const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52, "zar_masasi": 0.66}
+const BARD := "merchant"        # etekli model oturamaz, ama ayakta çalar; adı olan misafirlerden değil
 const BANKS: Array[Vector2] = [Vector2(-0.24, 0.38), Vector2(0.24, -0.38), Vector2(0.24, 0.38), Vector2(-0.24, -0.38)]
 const CROWD: Array[String] = ["patron_a", "patron_b", "patron_c", "villager_a", "villager_b", "villager_c"]
 
@@ -591,8 +592,20 @@ func _hearth(n: Node3D, big: bool):
 		put(n, d[1], d[0], -0.05, 0.87)
 
 
+# Ozan akşam kapıdan gelir, çalar, gider (wanted); lavtasını taşır
+func _stage(n: Node3D, rz: float):
+	var r := _child(n)
+	r.rotation.y = rz
+	put(r, "davul", 0.5, 0.18, 0.135)
+	lamp(n, 0, -0.1, 1.0, 6)
+	var who := person(r, BARD, -0.05, 0, 0.1, 0.135, false, -0.95, -1.1)
+	who.table = n
+	who.bard = true
+	put(who.body, "lavta", -0.05, -0.2, 0.155).basis = Basis(Vector3.BACK, -0.95)
+
+
 func layout(g: Group, used := {}):
-	if not g.id in Rules.TABLES:
+	if not g.id in Rules.SEATED:
 		if g != held:
 			var to := Shell.at(g.cell) + slot_at(g.cell, g.slot)
 			g.node.position = Vector3(to.x, g.node.position.y, to.z)
@@ -604,7 +617,9 @@ func layout(g: Group, used := {}):
 				_hearth(g.node, g.id == "ocak_buyuk")
 				return
 			put(g.node, g.id, 0, -0.07 if g.id == "yatak" else 0.0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
-			if g.id == "samdan":
+			if g.id == "sahne":
+				_stage(g.node, g.turn * PI / 3.0)
+			elif g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
 			elif g.id == "aplik":
 				lamp(g.node, 0, -0.2, 0.92, 5)
@@ -614,7 +629,7 @@ func layout(g: Group, used := {}):
 	var seats := _seats(g, used)
 	if g != held:
 		var at := Shell.at(g.cell)
-		g.node.position = Vector3(at.x, g.node.position.y, at.z)
+		g.node.position = Vector3(at.x, g.node.position.y, at.z + (0.06 if g.id == "zar_masasi" and true in walls_of(g.cell) else 0.0))
 	var look := "%s %d %s" % [g.id, g.turn, seats]
 	if look == g.look:
 		return
@@ -624,7 +639,12 @@ func layout(g: Group, used := {}):
 	var rz := g.turn * PI / 3.0
 	var top: float = TOP[g.id]
 	put(n, g.id, 0, 0, 0, rz)
-	put(n, "mum", 0, 0, top)
+	if g.id == "zar_masasi":
+		for d in [[-0.1, -0.09, 0.5], [0.1, 0.02, 1.2]]:
+			var v := Vector2(d[0], d[1]).rotated(rz)
+			put(n, "zar", v.x, v.y, top, d[2] + rz, 0.15)
+	else:
+		put(n, "mum", 0, 0, top)
 	lamp(n, 0, 0, top + 0.28, 2.6)
 	if g.id == "masa_uzun":
 		var r := _child(n)
@@ -653,7 +673,9 @@ func layout(g: Group, used := {}):
 
 # Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
 func wanted(s: Life.Sitter) -> bool:
-	var tables := groups.filter(func(g): return g.id in Rules.TABLES)
+	if s.bard:
+		return GameManager.is_evening()
+	var tables := groups.filter(func(g): return g.id in Rules.SEATED)
 	for i in tables.size():
 		if tables[i].node == s.table:
 			return tables[i] == held or tables[i].no in ordering or float(i) / tables.size() < crowd \

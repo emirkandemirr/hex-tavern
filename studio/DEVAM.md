@@ -11,7 +11,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
   - 24 Aralık'ta eklendi: ses paketi ve içerinin canlılığı (`KARARLAR.md`). Sonra müzik ve gündüz/akşam düzeni (`GameManager.EVENING`, `tests/test_aksam.gd`). Kullanıcının müzik ve tempo yorumu bekleniyor.
 - **Trailer eleştirisinden kalan:** yeni trailer (30-40 sn; buğday, bira, altın, büyüyen salon zinciri; savaş kararı çıkana dek savaşsız), kararların sonucunu daha görünür yapmak.
 - **0.6.1 kodu bitti:** süsler, duvar süsleri, odalar, yatak (süs), fıçı istifi, büyük ve taşınır ocak, avize, nişan ve kupa. **Kalan:** kullanıcının oynaması, sürüm paketi.
-- **Sonra:** 0.6.2 sahne ve zar masası, 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
+- **0.6.2 ilk parça bitti:** sahne, ozan, zar masası, şen masa, haftanın eli (`test_eglence.gd`, bot `DOSEME=sen`). **Kalan 0.6.2:** görev misafiri içeride otursun, eşyaya bağlı sözler.
+- **Sonra:** 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 

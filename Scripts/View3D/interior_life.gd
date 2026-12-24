@@ -26,6 +26,7 @@ class Sitter:
 	var sit := false
 	var table: Node3D          # aynı masadakilerin ortak düğümü
 	var mug: Node3D            # yoksa null
+	var bard := false          # sahnedeki ozan: oturmaz, içmez, çalar
 	var home: Transform3D      # kupanın masadaki yeri
 	var tipsy := false         # akşam sallanır
 	var legs: Array = []       # [bacak, duruş açısı]
@@ -80,7 +81,7 @@ func drinkers(table: Node3D) -> int:
 func expect(wanted: Callable, snap := false):
 	var order := {}      # aynı masadakiler arka arkaya yürür
 	for s in sitters:
-		if s.mug == null:
+		if s.mug == null and not s.bard:
 			continue
 		var on: bool = wanted.call(s)
 		if snap or not route.is_valid():
@@ -97,14 +98,16 @@ func expect(wanted: Callable, snap := false):
 				s.path.reverse()
 				s.gone = _length(s.path) - maxf(s.gone, 0.0)
 			s.state = COMING if on else GOING
-			s.mug.visible = false
+			if s.mug != null:
+				s.mug.visible = false
 
 
 func _settle(s: Sitter, state: int):
 	s.state = state
 	s.body.visible = state == SEATED
-	s.mug.visible = state == SEATED
-	s.mug.transform = s.home
+	if s.mug != null:
+		s.mug.visible = state == SEATED
+		s.mug.transform = s.home
 	s.body.transform = s.place
 	for l in s.legs:
 		l[0].rotation.x = l[1]
@@ -267,7 +270,10 @@ func _pose(s: Sitter, night: float):
 		side = 0.13 * night * sin(t * 1.3)
 		lean += 0.05 * night * sin(t * 0.9)
 	s.body.scale.y = 1.0 + 0.015 * sin(t * 2.2)
-	s.body.position.y = hop
+	if s.bard:      # telleri tarar, ayağıyla tempo tutar
+		hop = absf(sin(t * 3.2)) * 0.02
+		side = 0.05 * sin(t * 1.6)
+	s.body.position.y = s.place.origin.y + hop
 	s.body.rotation.x = lean
 	s.body.rotation.z = side
 	for i in s.arms.size():
@@ -275,6 +281,8 @@ func _pose(s: Sitter, night: float):
 		var x: float = lerpf(a[1], -2.75, up)
 		if i == s.arms.size() - 1:
 			x = lerpf(x, lerpf(-1.75, -2.15, maxf(tilt, meet)), raise)
+		if s.bard:
+			x += 0.16 * sin(t * 12.8) if i == s.arms.size() - 1 else 0.05 * sin(t * 1.6)
 		(a[0] as Node3D).rotation.x = x
 	if s.mug == null or s.arms.is_empty():
 		return

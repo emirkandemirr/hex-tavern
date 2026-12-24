@@ -7,6 +7,7 @@ extends SceneTree
 # yigan = gerçek oyuncu gibi (0.4.1 kaydı): parası oldukça işçi ve bölge alır, işçi sınırı yok. İzi buğday olan bölgeyi yeğler.
 # Misafir görevi: usta hedefi tutturacağını (görev bira ise şölensiz haftada) seçer, diğerleri rastgele. GOREV=0: hiç kabul etmez, GOREV=karisik: usta da rastgele seçer.
 # Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
+# DOSEME=sen: önce sahneyi ve zar masasını alır, masaları yanlarına koyar, her hafta elini atar.
 # DOSEME=sicak | kuytu | karisik: tavernanın içini de döşer; masaları o türe taşır, para ve yer oldukça yenisini alır. Boş: masalara dokunmaz.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
@@ -53,6 +54,7 @@ const TABLE_CELLS = {
 	"sicak": [Vector2i(1, 1), Vector2i(1, 0), Vector2i(3, 0), Vector2i(2, 1)],
 	"kuytu": [Vector2i(0, 2), Vector2i(0, 1), Vector2i(2, 2), Vector2i(3, 2)],
 	"karisik": [Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 0), Vector2i(0, 1)],
+	"sen": [Vector2i(0, 2), Vector2i(1, 1), Vector2i(3, 2), Vector2i(2, 3)],
 }
 var furnish := OS.get_environment("DOSEME")
 var buys_rooms := OS.get_environment("ODA") != ""      # salon bitince oda ve oda eşyası alır
@@ -246,9 +248,25 @@ func room() -> bool:
 				return true
 	return false
 
+# 7'nin altını bir kez daha atar; en az olan malı alır
+func play_hand():
+	var i = g.interior
+	while i.hand_open() and i.hand_left() > 0 and (i.hand_dice().is_empty() or i.hand_dice()[0] + i.hand_dice()[1] < 7):
+		i.throw_hand()
+	if i.hand_open():
+		var ids: Array = i.HAND_UNIT.keys()
+		ids.sort_custom(func(a, b): return g.resources[a] < g.resources[b])
+		i.take_hand(ids[0])
+
 # Bedava taşıma hemen; yeni masa 5 işçiden sonra. Döner: para harcadı mı
 func arrange() -> bool:
 	var i = g.interior
+	if furnish == "sen":
+		play_hand()
+		for f in [["sahne", Vector2i(0, 1)], ["zar_masasi", Vector2i(2, 2)]]:
+			if g.workers_total >= 5 and i.items.all(func(x): return x["id"] != f[0]) and i.why_place(f[0], f[1]) == "":
+				i.begin(); i.place(f[0], f[1], 0); i.commit()
+				return true
 	var want: Array = TABLE_CELLS[furnish].filter(func(c): return i.is_open(c))
 	var free: Array = want.filter(func(c): return i.item_at(c).is_empty())
 	if free.is_empty(): return false

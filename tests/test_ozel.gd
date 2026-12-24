@@ -118,7 +118,7 @@ func test_fareyle_ocak_avize_nisan(t):
 	await t.frames(2)
 	t.ok(ui.hold.is_empty(), "raf kapalıyken ocak ele gelmez")
 	await t.click("Döşe ve büyüt")
-	await t.click("Özel")
+	await t.click("Duvar")
 	t.ok(ui.cards["nisan_ugurlu"]["btn"].is_visible_in_tree() and not ui.cards["nisan_yedi"]["btn"].is_visible_in_tree(), "yalnız kazanılan nişan rafta")
 	for b in [ui.out_btn, ui.fit_btn, ui.side_btn]:
 		t.ok(not b.visible or not ui.shelf.get_global_rect().intersects(b.get_global_rect()), "raf düğmeye değmez")
@@ -130,6 +130,7 @@ func test_fareyle_ocak_avize_nisan(t):
 	t.ok(not ui.shelf.get_global_rect().intersects(ui.out_btn.get_global_rect()), "dolu raf çıkış düğmesine değmez")
 	for p in ["nisan_yedi", "nisan_dost", "nisan_comert"]: i.store.erase(p)
 	ui._refresh()
+	await t.click("Özel")
 	ui.hearth_card.pressed.emit()
 	await t.frames(3)
 	t.ok(i.big_hearth and ui.view.group_of(0).id == "ocak_buyuk" and not ui.hearth_card.visible, "büyük ocak yerine geçti")

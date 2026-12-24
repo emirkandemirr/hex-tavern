@@ -127,7 +127,7 @@ func test_onarim(t):
 		[{"cells": [[3, 0], [3, 0], [7, 7], "x", [1], [null, 2], [2, 3]]}, 2, [Vector2i(3, 0), Vector2i(2, 3)], [], {}],
 		[{"cells": "bozuk", "items": 5, "store": [], "next": null, "arranged": "evet"}, 1, [Vector2i(3, 0)], [], {}],
 		[{"items": [{"no": 1, "id": "masa_uzun", "q": 2, "r": 3}, {"no": 2, "id": "masa_uzun", "q": 0, "r": 0}, {"no": 3, "id": "masa_fici", "q": 2, "r": 0}, {"no": 4, "id": "masa_fici", "q": 1, "r": 2}]}, 1, [Vector2i(3, 0)], [], {"masa_uzun": 2, "masa_fici": 2}],
-		[{"items": [{"no": 1, "id": "masa_uzun", "q": 1, "r": 1}, {"no": 1, "id": "masa_fici", "q": 1, "r": 1}, {"no": 2, "id": "sahne", "q": 0, "r": 1}, {"no": 5, "id": "masa_fici", "q": 0, "r": 1, "rot": -1}, 7, {"id": 3}], "store": {"yatak": 1, "masa_fici": -4}}, 2, [Vector2i(3, 0), Vector2i(2, 3)], [C, Vector2i(0, 1)], {"masa_fici": 1, "sahne": 1, "yatak": 1}],
+		[{"items": [{"no": 1, "id": "masa_uzun", "q": 1, "r": 1}, {"no": 1, "id": "masa_fici", "q": 1, "r": 1}, {"no": 2, "id": "bilardo", "q": 0, "r": 1}, {"no": 5, "id": "masa_fici", "q": 0, "r": 1, "rot": -1}, 7, {"id": 3}], "store": {"yatak": 1, "masa_fici": -4}}, 2, [Vector2i(3, 0), Vector2i(2, 3)], [C, Vector2i(0, 1)], {"masa_fici": 1, "bilardo": 1, "yatak": 1}],
 	]:
 		var d = base.duplicate(true)
 		d.merge(r[0], true)
@@ -181,7 +181,7 @@ func test_yer_kurallari(t):
 	i.begin()
 	for r in [[Vector2i(0, 0), "Burası dolu."], [Vector2i(2, 0), "Burası dolu."], [C, "Burası dolu."], [Vector2i(1, 2), "Kapının önü boş kalmalı."], [Vector2i(3, 0), "Önce burayı aç."], [Vector2i(0, 1), ""]]:
 		t.ok(i.why_place("masa_uzun", r[0]) == r[1], "%s: %s" % [r[0], i.why_place("masa_uzun", r[0])])
-	t.ok(i.why_place("sahne", Vector2i(0, 1)) != "" and i.why_open(C) != "" and i.why_open(Vector2i(4, 0)) != "", "bilinmeyen eşya, açık ve olmayan hücre")
+	t.ok(i.why_place("bilardo", Vector2i(0, 1)) != "" and i.why_open(C) != "" and i.why_open(Vector2i(4, 0)) != "", "bilinmeyen eşya, açık ve olmayan hücre")
 	var free = func(): return (Interior.START + i.cells).filter(func(c): return i.why_place("masa_uzun", c, 1) == "").size()
 	t.ok(free.call() == 5, "sv.0'da 5 yer")
 	i.open_cell(Vector2i(1, 3))

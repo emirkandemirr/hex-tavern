@@ -20,6 +20,12 @@ const HEARTH_NO := 0                    # ocak eşya listesinde durmaz ama eldek
 const BIG_HEARTH_COST := {"gold": 250, "stone": 350}
 const TABLES: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici"]      # 0.6.0'da bilinen eşyaların hepsi
 const TABLE_COST := {"gold": 30, "wood": 60}
+# Eğlence: yanındaki masaları şen yapar. Salona konur, birer tanedir. Zar masasında haftanın eli de atılır.
+const FUN := {"sahne": {"gold": 250, "wood": 350}, "zar_masasi": {"gold": 300, "wood": 250, "stone": 100}}
+const SEATED: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici", "zar_masasi"]      # çevresinde oturulanlar: köşe süsü sınırlı
+# Haftanın eli: iki zarın toplamı x HAND_UNIT mal; geçen hafta çok toplayana her zar noktası için toplananın %1'i
+const HAND_UNIT := {"wheat": 5, "wood": 10, "stone": 10}
+const HAND_TRIES := 2
 # Süslerin işlevi yoktur. Yuva: "rug" zemin, "s0"-"s5" köşe (açısı 30 + 60k derece), "w0" ve "w1" arka duvar. Bedel: taverna_ici_bedel.md bölüm 4
 const DECOR := {
 	"hali": {"gold": 20, "wood": 40},
@@ -38,7 +44,7 @@ const FLOOR_SHELF := "kiler_rafi"        # yere basar: masayla ve o yandaki kö�
 const FURNITURE := {"yatak": {"gold": 200, "wood": 250}, "fici_istifi": {"gold": 200, "wood": 250, "stone": 100}}
 const FURNITURE_MAX := 2
 const STACK_BEER := 40                   # bir fıçı istifinin satıştan sakladığı bira
-const TIGHT := {"yatak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"]}      # eşyanın gövdesinin değdiği köşeler
+const TIGHT := {"yatak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"], "sahne": ["s0", "s1", "s2", "s3", "s4", "s5", "top"]}      # eşyanın gövdesinin değdiği köşeler
 const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
 const TABLE_CORNERS := 2                 # masalı hücrede en çok bu kadar köşe dolar: tabureye yer kalsın
 const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlangıçtaki iki altıgen masa: sıcak ve kuytu
@@ -53,6 +59,7 @@ var items: Array[Dictionary] = []
 var store := {}                      # eşya -> depodaki adet
 var arranged := false                # masa kuralı başladı
 var drafting := false
+var hand := {}                       # haftanın eli: {week, dice, tries, done}; boş = hiç atılmadı
 var next := 1                        # sıradaki eşya numarası
 var _steps: Array[Dictionary] = []   # taslağın adımları: {before, cost, table}
 var _live_heat := [HEARTH, false]    # taslaktan önceki ocak: yeri, büyük mü
@@ -97,7 +104,7 @@ func item_at(c: Vector2i, slot := "big") -> Dictionary:
 
 
 func has_table(c: Vector2i) -> bool:
-	return item_at(c).get("id", "") in TABLES
+	return item_at(c).get("id", "") in SEATED
 
 
 # Hücrenin dolu köşeleri, sabit saksı dahil; no: sayılmayacak eşya
@@ -110,7 +117,7 @@ func corners(c: Vector2i, no := -1) -> Array:
 
 
 static func slots_of(id: String) -> Array:
-	if id in TABLES or id in FURNITURE:
+	if id in TABLES or id in FURNITURE or id in FUN:
 		return ["big"]
 	if id == "avize":
 		return ["top"]
@@ -149,7 +156,7 @@ func _shelf_clash(id: String, c: Vector2i, no: int, slot: String) -> bool:
 				by[from["c"]][from["slot"]] = i["id"]
 		else:
 			by[i["c"]][i["slot"]] = i["id"]
-	return by.values().any(_shelf_blocked)
+	return by.keys().any(func(k): return _shelf_blocked(by[k]) or by[k].get("big") == "sahne" and POTS.has(k))
 
 
 # in_cell: hücredeki eşyalar, yuva -> ad
@@ -169,10 +176,13 @@ func item(no: int) -> Dictionary:
 	return {}
 
 
-# Küçük ocak yanındaki hücreyi, büyük ocak iki hücre öteyi ısıtır
-func table_kind(c: Vector2i, heat := [hearth, big_hearth]) -> String:
+# Küçük ocak yanındaki hücreyi, büyük ocak iki hücre öteyi ısıtır; eğlencenin yanı şendir. "both": hem sıcak hem şen
+func table_kind(c: Vector2i, heat := [hearth, big_hearth], from: Array = items) -> String:
 	var d := steps(c, heat[0])
-	return "hot" if d > 0 and d <= (2 if heat[1] else 1) else "quiet"
+	var hot: bool = d > 0 and d <= (2 if heat[1] else 1)
+	if from.any(func(i): return i["id"] in FUN and touching(i["c"], c)):
+		return "both" if hot else "merry"
+	return "hot" if hot else "quiet"
 
 
 static func steps(a: Vector2i, b: Vector2i) -> int:
@@ -184,7 +194,51 @@ static func steps(a: Vector2i, b: Vector2i) -> int:
 func order_tables() -> Array:
 	if not arranged:
 		return []
-	return (_live if drafting else items).filter(func(i): return i["id"] in TABLES).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"], _live_heat if drafting else [hearth, big_hearth])})
+	var from: Array = _live if drafting else items
+	return from.filter(func(i): return i["id"] in TABLES).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"], _live_heat if drafting else [hearth, big_hearth], from)})
+
+
+# ---------- haftanın eli ----------
+func hand_open() -> bool:
+	return not drafting and items.any(func(i): return i["id"] == "zar_masasi") and not (_hand_now() and hand["done"])
+
+
+func _hand_now() -> bool:
+	return hand.get("week", -1) == bank.week
+
+
+# Bu hafta atılmış ve alınmamış zarlar; yoksa boş
+func hand_dice() -> Array:
+	return hand["dice"] if _hand_now() and not hand["done"] else []
+
+
+func hand_left() -> int:
+	return HAND_TRIES - hand["tries"] if _hand_now() else HAND_TRIES
+
+
+func throw_hand() -> bool:
+	if not hand_open() or hand_left() <= 0:
+		return false
+	hand = {"week": bank.week, "dice": [randi_range(1, 6), randi_range(1, 6)], "tries": HAND_TRIES - hand_left() + 1, "done": false}
+	return true
+
+
+func hand_prize(id: String) -> int:
+	var d := hand_dice()
+	if d.is_empty():
+		return 0
+	var total: int = d[0] + d[1]
+	return maxi(total * HAND_UNIT[id], roundi(bank.made_last.get(id, 0) * total / 100.0))
+
+
+# Döner: alınan miktar
+func take_hand(id: String) -> int:
+	var n := hand_prize(id) if hand_open() and HAND_UNIT.has(id) else 0
+	if n > 0:
+		hand["done"] = true
+		bank.refund({id: n})      # toplanan mal sayılmaz: gelecek haftanın elini büyütmesin
+		bank.interior_changed.emit()
+	return n
 
 
 # ---------- bedel ----------
@@ -219,7 +273,7 @@ func set_keep_beer(on: bool):
 
 # Satın alma bedeli; depoda varsa (store) ödenmez
 func item_cost(id: String) -> Dictionary:
-	return TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, {}))
+	return TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, FUN.get(id, {})))
 
 
 # ---------- taslak ----------
@@ -392,8 +446,10 @@ func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
 		return "Kapının önü boş kalmalı."
 	if not _can_hold(c):
 		return "Burası dolu."
-	if id in TABLES and c in rooms:
-		return "Masa salona konur."
+	if (id in TABLES or id in FUN) and c in rooms:
+		return "%s salona konur." % ("Masa" if id in SEATED else "Sahne")
+	if id == "sahne" and POTS.has(c):
+		return "Saksı yer bırakmıyor."
 	if id == "yatak" and not c in GUEST:
 		return "Yatak misafir odasına konur."
 	if id == "fici_istifi" and not c in CELLAR:
@@ -413,19 +469,21 @@ func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
 	if _shelf_clash(id, c, no, slot):
 		return "Kiler rafı buraya sığmaz." if id == FLOOR_SHELF else "Yanındaki eşya yer bırakmıyor."
 	var from := item(no)
-	if id in TABLES and corners(c).size() > TABLE_CORNERS:
+	if id in SEATED and corners(c).size() > TABLE_CORNERS:
 		return "Süsler masaya yer bırakmıyor."
 	if slot.begins_with("s"):
 		if int(slot.substr(1)) in POTS.get(c, []):
 			return "Burası dolu."
 		if item_at(c, slot).is_empty() and has_table(c) and corners(c, no).size() >= TABLE_CORNERS:
 			return "Masanın yanında en çok %d süs durur." % TABLE_CORNERS
-	if id in TABLES and not from.is_empty() and not item_at(c).is_empty() and corners(from["c"]).size() > TABLE_CORNERS:
+	if id in SEATED and not from.is_empty() and not item_at(c).is_empty() and corners(from["c"]).size() > TABLE_CORNERS:
 		return "Süsler masaya yer bırakmıyor."
 	if no >= 0:
 		return ""      # doluysa yer değişir
 	if not item_at(c, slot).is_empty():
 		return "Burası dolu."
+	if id in FUN and items.any(func(i): return i["id"] == id):
+		return "Bundan bir tane konur."
 	if store.get(id, 0) == 0 and id in FURNITURE and items.filter(func(i): return i["id"] == id).size() >= FURNITURE_MAX:
 		return "En çok %d tane konur." % FURNITURE_MAX
 	if store.get(id, 0) > 0 or bank.can_afford(item_cost(id)):
@@ -438,7 +496,7 @@ func place(id: String, c: Vector2i, rot: int, slot := "big") -> bool:
 		return false
 	rot = _fit_rot(id, c, rot)
 	var stored: bool = store.get(id, 0) > 0
-	_step({} if stored else item_cost(id), id in TABLES)
+	_step({} if stored else item_cost(id), id in TABLES or id in FUN)
 	if stored:
 		_store(id, -1)
 	items.append({"no": next, "id": id, "c": c, "slot": slot, "rot": posmod(rot, 6)})
@@ -466,8 +524,8 @@ func move(no: int, c: Vector2i, rot: int, slot := "big") -> bool:
 	rot = _fit_rot(i["id"], c, rot)
 	if i["c"] == c and i["rot"] == rot and i["slot"] == slot:
 		return true
-	_step({}, i["c"] != c and i["id"] in TABLES)
 	var other := item_at(c, slot)
+	_step({}, i["c"] != c and (i["id"] in TABLES or i["id"] in FUN or other.get("id", "") in TABLES or other.get("id", "") in FUN))
 	if not other.is_empty() and other != i:
 		other["c"] = i["c"]
 		other["slot"] = i["slot"]
@@ -482,7 +540,7 @@ func put_away(no: int) -> bool:
 	var i := item(no)
 	if not drafting or i.is_empty() or no == HEARTH_NO:
 		return false
-	_step({}, i["id"] in TABLES)
+	_step({}, i["id"] in TABLES or i["id"] in FUN)
 	items.erase(i)
 	_store(i["id"], 1)
 	bank.interior_changed.emit()
@@ -498,7 +556,7 @@ func _store(id: String, n: int):
 # ---------- kayıt ----------
 # Taslak açıkken bitmiş gibi yazılır (save_level ile birlikte): ödenen para kaybolmaz, yalnız geri alma hakkı düşer
 func to_save() -> Dictionary:
-	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "keep_beer": keep_beer, "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
+	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "keep_beer": keep_beer, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
 		"items": items.map(func(i): return {"no": i["no"], "id": i["id"], "q": i["c"].x, "r": i["c"].y, "slot": i["slot"], "rot": i["rot"]})}
 
 
@@ -513,6 +571,7 @@ func from_save(d: Variant, level: int):
 	hearth = HEARTH
 	big_hearth = false
 	keep_beer = true
+	hand = {}
 	items = []
 	store = {}
 	arranged = false
@@ -540,6 +599,9 @@ func from_save(d: Variant, level: int):
 		hearth = Vector2i(_int(at_h[0], -99), _int(at_h[1], -99))
 	big_hearth = d.get("big_hearth") is bool and d["big_hearth"]
 	keep_beer = not d.get("keep_beer") is bool or d["keep_beer"]
+	var h: Variant = d.get("hand")
+	if h is Dictionary and h.get("dice") is Array and h["dice"].size() == 2:
+		hand = {"week": _int(h.get("week"), -1), "dice": h["dice"].map(func(n): return clampi(_int(n, 1), 1, 6)), "tries": clampi(_int(h.get("tries"), HAND_TRIES), 1, HAND_TRIES), "done": h.get("done") is bool and h["done"]}
 	var kept: Variant = d.get("store")
 	if kept is Dictionary:
 		for id in kept:
@@ -586,8 +648,8 @@ func _match_level(level: int):
 		var bad: bool = not i["slot"] in slots_of(i["id"]) or not _can_hold(i["c"]) or seen.has(spot)
 		if not bad and corner:      # masası olan hücrede fazla köşe, sabit saksının köşesi
 			bad = int((i["slot"] as String).substr(1)) in POTS.get(i["c"], []) or has_table(i["c"]) and corners(i["c"]).size() > TABLE_CORNERS
-		if not bad and i["id"] in TABLES:
-			bad = i["c"] in rooms
+		if not bad and (i["id"] in TABLES or i["id"] in FUN):
+			bad = i["c"] in rooms or i["id"] == "sahne" and _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if not bad and i["id"] in FURNITURE:
 			bad = not i["c"] in (GUEST if i["id"] == "yatak" else CELLAR) or _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if not bad and i["id"] == "avize":

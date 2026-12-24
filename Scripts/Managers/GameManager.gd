@@ -97,7 +97,8 @@ var week: int = 1
 var week_time: float = 0.0
 var week_pending: bool = false     # özet paneli açık, seçim bekleniyor
 var perk: String = ""
-var week_stats = {"gold": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "beers_start": 0, "orders_start": 0, "feast_beers": 0}
+var made_last = {}         # geçen hafta toplanan mal (haftanın eli buna bakar)
+var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "beers_start": 0, "orders_start": 0, "feast_beers": 0}
 const PERKS = {
 	"crowd": {"name": "Kalabalık gece", "desc": "Bira fiyatı +%30"},
 	"bounty": {"name": "Bereketli zarlar", "desc": "Zar jetonu bonusu iki katı"},
@@ -171,6 +172,8 @@ func start_next_week(chosen: String):
 	quest_due = quests_open()
 	week_time = 0.0
 	week_pending = false
+	for id in interior.HAND_UNIT:
+		made_last[id] = week_stats[id]
 	reset_week_stats()
 	# hediyeler yeni haftanın özetine yazılır
 	if chosen == "gift":
@@ -182,7 +185,7 @@ func start_next_week(chosen: String):
 	quest_told.emit(told)
 
 func reset_week_stats():
-	week_stats = {"gold": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
+	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
 		"beers_start": stats["beers_sold"], "orders_start": stats["orders_done"], "feast_beers": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
@@ -493,6 +496,8 @@ const ORDER_PAY = 1.5
 const HOT_PAY = 2.0
 const QUIET_PAY = 0.75                # bugünkü ödülün katı: uzun süre, bol mal ve boş kalmayan bira zaten kazandırır
 const QUIET_TIME = 150.0
+const MERRY_PAY = 1.25                # şen masa (sahne ya da zar masası yanında): bugünkü karışım, az bekler çok öder
+const MERRY_TIME = 60.0
 const QUIET_ITEMS = ["wheat", "wood", "stone"]
 const ORDER_GAP = [14.0, 24.0]        # yeni siparişten sonra bekleme (sn)
 const ORDER_GAP_DONE = [10.0, 18.0]   # teslimden sonra
@@ -526,7 +531,13 @@ func new_order() -> Dictionary:
 	if not free.is_empty():
 		var t = free[randi() % free.size()]
 		table = t["no"]
-		if t["kind"] == "hot":
+		var kind: String = t["kind"]
+		if kind == "both":
+			kind = ["hot", "merry"][randi() % 2]
+		if kind == "merry":
+			for id in ORDER_UNIT: pay[id] = ORDER_UNIT[id] * ORDER_PAY * MERRY_PAY
+			wait = MERRY_TIME
+		elif kind == "hot":
 			items = ["beer"]
 			pay["beer"] = hot_unit()
 		else:
@@ -630,7 +641,7 @@ func save_game(extra: Dictionary):
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders,
-		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats,
+		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
 		"feasts_failed": feasts_failed, "medals": medals, "medal_offer": medal_offer, "feast_last": feast_last, "legend_shown": legend_shown,
@@ -706,6 +717,9 @@ func load_game() -> Dictionary:
 	for k in data.get("week_stats", {}):
 		if k in week_stats:
 			week_stats[k] = int(data["week_stats"][k])
+	made_last = {}
+	for k in data.get("made_last", {}):
+		made_last[k] = int(data["made_last"][k])
 	orders.clear()
 	for o in data.get("orders", []):
 		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"])))), "table": int(o.get("table", -1))})
@@ -746,6 +760,7 @@ func reset_game():
 	last_roll = 0
 	stats = {"beers_sold": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 	reset_week_stats()
+	made_last = {}
 	workers_total = 0
 
 func can_afford(cost: Dictionary) -> bool:
@@ -782,8 +797,8 @@ func add_resource(type: String, amount: int):
 	# Eğer gelen tip (örn: "wood") listemizde varsa...
 	if type in resources:
 		resources[type] += amount
-		if type == "gold" and amount > 0:
-			week_stats["gold"] += amount
+		if amount > 0 and type in week_stats:
+			week_stats[type] += amount
 		
 		# Radyo yayını yap: "wood değişti, yeni miktar: 15"
 		emit_signal("resource_changed", type, resources[type])

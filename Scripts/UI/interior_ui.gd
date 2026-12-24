@@ -17,14 +17,15 @@ const BAD_RING := Color("bc5b43")
 const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa_fici": "Fıçı masa",
 	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan",
 	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama",
-	"yatak": "Yatak", "fici_istifi": "Fıçı istifi", "ocak_kucuk": "Ocak", "ocak_buyuk": "Büyük ocak", "avize": "Avize",
+	"yatak": "Yatak", "fici_istifi": "Fıçı istifi", "ocak_kucuk": "Ocak", "ocak_buyuk": "Büyük ocak", "avize": "Avize", "sahne": "Sahne", "zar_masasi": "Zar masası",
 	"nisan_yedi": "Yedi Nişanı", "nisan_ugurlu": "Uğurlu El", "nisan_dost": "Sadık Dostlar", "nisan_comert": "Cömert Sofra", "altin_kupa": "Altın kupa"}
 const PAGES := ["Masalar", "Süsler", "Duvar", "Odalar", "Özel"]
 const ROOMS := [["Misafir odası", Rules.GUEST], ["Kiler", Rules.CELLAR]]
 # Duvar süsünün tutulduğu alan: [yarım en, alt, üst]
 const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25],
 	"nisan_yedi": [0.28, 0.5, 1.27], "nisan_ugurlu": [0.28, 0.5, 1.27], "nisan_dost": [0.28, 0.5, 1.27], "nisan_comert": [0.28, 0.5, 1.27], "altin_kupa": [0.27, 0.68, 1.22]}
-const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister"}
+const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister",
+	"merry": "Şen: az bekler, çok öder", "both": "Sıcak ve şen: bira ister ya da çok öder"}
 
 var main: Node
 var rules: Rules
@@ -61,6 +62,13 @@ var room_cards: Array = []       # [düğme, bedel], ROOMS sırasıyla
 var hearth_card: Button          # "Büyük ocak": yerine geçer, ele gelmez
 var hearth_cost: Control
 var barrel_btn: Button           # fıçı istifi bira saklasın mı
+var hand_tag: Button             # zar masasının üstünde: bu haftanın eli bekliyor
+var hand_box: PanelContainer     # haftanın eli
+var hand_dice: Array = []        # iki Die
+var hand_text: Label
+var hand_throw: Button
+var hand_take := {}              # mal -> düğme
+var rolling := 0.0               # zarlar dönüyor (kalan sn)
 var price_title: Label
 var price: PanelContainer      # arsanın fiyatı
 var price_cost: UIStyle.Cost
@@ -91,6 +99,9 @@ func _ready():
 	GameManager.interior_changed.connect(_on_changed)
 	GameManager.orders_changed.connect(_fill_slips)
 	GameManager.order_event.connect(_on_order)
+	GameManager.quest_told.connect(func(_r):
+		_close_hand()
+		if rules.hand_open(): UIStyle.notify(box, "Zar masası seni bekliyor: haftanın eli"))
 	GameManager.tavern_grew.connect(func(n): UIStyle.notify(box, "Taverna büyüdü: seviye %d" % n, "iyi"))
 	GameManager.resource_changed.connect(func(_t, _a): stale = true)
 	if DisplayServer.get_name() != "headless":
@@ -179,6 +190,7 @@ func _build():
 	barrel_btn = _button(box, "", "btn", _on_barrels)
 	barrel_btn.custom_minimum_size = Vector2(BTN.x, 52)
 	_build_price()
+	_build_hand()
 	sign_box = _paper()
 	sign_text = UIStyle.text("", 22, true, true)
 	sign_box.add_child(sign_text)
@@ -220,13 +232,13 @@ func _build_shelf():
 	UIStyle.inside(hearth_card, UIStyle.text("Büyük ocak", 19, true, true), Rect2(106, 14, 130, 30))
 	hearth_cost = UIStyle.Cost.new([["gold", "stone"]], 22, 16)
 	UIStyle.inside(hearth_card, hearth_cost, Rect2(106, 50, 130, 32))
-	for id in Rules.TABLES + Rules.FURNITURE.keys() + ["avize"]:
+	for id in Rules.TABLES + Rules.FURNITURE.keys() + Rules.FUN.keys() + ["avize"]:
 		var b := _button(row, "", "card", _on_card.bind(id))
 		var name_ := UIStyle.text(NAMES[id], 19, true, true)
-		var frame: Array = {"yatak": [1.6, 0.17], "avize": [1.9, 0.75]}.get(id, [1.4, 0.17])
+		var frame: Array = {"yatak": [1.6, 0.17], "avize": [1.9, 0.75], "sahne": [1.9, 0.0]}.get(id, [1.4, 0.17])
 		UIStyle.inside(b, Picture.new("ic_" + id, 92.0, frame[0], frame[1]), Rect2(12, 4, 92, 92))
-		UIStyle.inside(b, name_, Rect2(110, 8 if id in ["fici_istifi", "avize"] else 14, 150, 30))
-		var big: bool = Rules.DECOR.get(id, Rules.FURNITURE.get(id, {})).size() == 3
+		UIStyle.inside(b, name_, Rect2(110, 8 if rules.item_cost(id).size() == 3 else 14, 150, 30))
+		var big: bool = rules.item_cost(id).size() == 3
 		var cost := UIStyle.Cost.new([["gold", "wood"], ["stone"]] if big else [["gold", "wood"]], 20 if big else 26, 16 if big else 18)
 		UIStyle.inside(b, cost, Rect2(110, 34 if big else 50, 150, 50 if big else 32))
 		var stored := UIStyle.text("", 18, true)
@@ -273,6 +285,93 @@ func _build_price():
 	v.add_child(price_note)
 	price_btn = _button(v, "Aç", "btn", _on_open_cell)
 	price_btn.custom_minimum_size = Vector2(150, 56)
+
+
+func _build_hand():
+	hand_tag = _button(box, "Haftanın eli", "btn_main", _open_hand)
+	hand_tag.custom_minimum_size = Vector2(150, 46)
+	hand_tag.add_theme_font_size_override("font_size", 20)
+	hand_tag.visible = false
+	hand_box = _paper()
+	hand_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var v := _column(hand_box, 8)
+	var head := UIStyle.text("Haftanın eli", 22, true, true)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	for n in 2:
+		var d := Die.new()
+		row.add_child(d)
+		hand_dice.append(d)
+	hand_text = UIStyle.text("", 18, true)
+	hand_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hand_text)
+	var takes := HBoxContainer.new()
+	takes.add_theme_constant_override("separation", 6)
+	v.add_child(takes)
+	for id in Rules.HAND_UNIT:
+		var b := _button(takes, "", "btn", _on_take.bind(id))
+		b.custom_minimum_size = Vector2(116, 56)
+		b.icon = UIStyle.icon(id, 30).texture
+		b.add_theme_constant_override("icon_max_width", 30)
+		hand_take[id] = b
+	hand_throw = _button(v, "Zar at", "btn_main", _on_throw)
+	hand_throw.custom_minimum_size = Vector2(150, 56)
+
+
+func _open_hand():
+	_pick(NONE)
+	hand_box.visible = true
+	_show_hand()
+	if view.group_of(_dice_no()) != null:
+		_put_above(hand_box, view.above(view.group_of(_dice_no())))
+
+
+func _close_hand():
+	if hand_box != null:
+		hand_box.visible = false
+
+
+func _dice_no() -> int:
+	for i in rules.items:
+		if i["id"] == "zar_masasi":
+			return i["no"]
+	return -1
+
+
+func _show_hand():
+	var d := rules.hand_dice()
+	var ready_ := not d.is_empty() and rolling <= 0.0
+	if ready_:
+		for n in 2:
+			hand_dice[n].show_face(d[n])
+	hand_text.text = "İki zar at, malını seç" if d.is_empty() else ("Toplam %d. Hangisini alırsın?" % (d[0] + d[1]) if ready_ else "...")
+	for id in hand_take:
+		hand_take[id].visible = ready_
+		hand_take[id].text = "+%d" % rules.hand_prize(id)
+	hand_throw.visible = rolling <= 0.0 and rules.hand_left() > 0
+	hand_throw.text = "Zar at" if d.is_empty() else "Bir daha at (son)"
+	hand_box.reset_size()
+
+
+func _on_throw():
+	if rolling > 0.0 or not rules.throw_hand():
+		return
+	rolling = 0.6
+	UIStyle.sfx(self, "dice", -8.0)
+	_show_hand()
+
+
+func _on_take(id: String):
+	var n := rules.take_hand(id)
+	if n == 0:
+		return
+	_close_hand()
+	UIStyle.sfx(self, "chime")
+	UIStyle.notify(box, "Haftanın eli: +%d %s" % [n, GameManager.ORDER_NAMES[id].to_lower()], "iyi")
 
 
 func _column(p: Control, gap: int) -> VBoxContainer:
@@ -343,6 +442,7 @@ func enter(with_shelf := false):
 func leave():
 	if busy or not main.inside:
 		return
+	_close_hand()
 	finish()
 	await _pass(false)
 
@@ -490,6 +590,17 @@ func _process(dt: float):
 		var k := 1.0 - exp(-20.0 * dt)
 		n.position = Vector3(lerpf(n.position.x, to.x, k), n.position.y, lerpf(n.position.z, to.z, k))
 		_put_above(sign_box, view.above(view.held))
+	if hand_box.visible and view.group_of(_dice_no()) == null:
+		_close_hand()
+	if rolling > 0.0:
+		rolling -= dt
+		for d in hand_dice:
+			d.spin(dt)
+		if rolling <= 0.0:
+			_show_hand()
+	hand_tag.visible = rules.hand_open() and not hand_box.visible and not shelf_open and hold.is_empty() and not busy
+	if hand_box.visible or hand_tag.visible:
+		_put_above(hand_box if hand_box.visible else hand_tag, view.above(view.group_of(_dice_no())))
 	if price.visible:
 		_put_above(price, Shell.at(picked) + Vector3(0, 0.15, 0))
 	for p in slips.get_children():
@@ -556,7 +667,8 @@ func furnish():
 	if shelf_open or not main.inside:
 		return
 	if rules.grant_prizes():
-		UIStyle.notify(box, "Kazandığın nişan depoda: Özel sekmesinden as")
+		UIStyle.notify(box, "Kazandığın nişan depoda: Duvar sekmesinden as")
+	_close_hand()
 	rules.begin()
 	shelf_open = true
 	_refresh()
@@ -632,11 +744,11 @@ func _refresh():
 	for id in cards:
 		var c: Dictionary = cards[id]
 		if id in Rules.PRIZES:
-			c["btn"].visible = page == 4 and not waiting.is_empty() and waiting[0] == id
+			c["btn"].visible = page == 2 and not waiting.is_empty() and waiting[0] == id
 			c["left"].text = "Asılmayı bekler" if waiting.size() == 1 else "%d ödül bekler" % waiting.size()
 			continue
 		var n: int = rules.store.get(id, 0)
-		c["btn"].visible = page == _page_of(id)
+		c["btn"].visible = page == _page_of(id) and not (id in Rules.FUN and n == 0 and rules.items.any(func(x): return x["id"] == id))
 		c["cost"].visible = n == 0
 		c["stored"].visible = n > 0
 		c["stored"].text = ("%d tane" if id in Rules.DECOR else "Depoda %d tane") % n
@@ -759,7 +871,7 @@ func _on_card(id: String):
 func _page_of(id: String) -> int:
 	if id in Rules.FURNITURE:
 		return 3
-	if id in Rules.PRIZES or id == "avize" or id.begins_with("ocak"):
+	if id in Rules.FUN or id == "avize" or id.begins_with("ocak"):
 		return 4
 	return 2 if id in Rules.WALL else (1 if id in Rules.DECOR else 0)
 
@@ -770,7 +882,7 @@ func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 	# duvar dibindeki masada taburelerin bir kısmı zaten kapalı: ikinci süs hepsini kapatırdı
 	if not slot in ["rug", "top"] and no != Rules.HEARTH_NO and not slot.begins_with("w") and true in view.walls_of(c):
 		var full: bool = rules.corners(c, no).size() >= (2 if slot == "big" else 1)
-		if full and (id in Rules.TABLES or rules.has_table(c) and rules.item_at(c, slot).is_empty()):
+		if full and (id in Rules.SEATED or rules.has_table(c) and rules.item_at(c, slot).is_empty()):
 			return "Duvar dibindeki masada bir süs durur."
 	return rules.why_place(id, c, no, slot)
 
@@ -812,7 +924,7 @@ func _show_hold():
 	var why := _why(hold["id"], hover, hold["no"], _slot(hold["id"]))
 	view.hover_held(hover, view.fit_turn(hold["id"], hover, hold["turn"]), _slot(hold["id"]))
 	_ring_at(hover, OK_RING if why == "" else BAD_RING)
-	sign_text.text = why if why != "" else (KINDS[rules.table_kind(hover)] if hold["id"] in Rules.TABLES else NAMES[hold["id"]])
+	sign_text.text = why if why != "" else (KINDS[rules.table_kind(hover)] if hold["id"] in Rules.TABLES else ("Yanındaki masalar şen olur" if hold["id"] in Rules.FUN else NAMES[hold["id"]]))
 	sign_text.add_theme_color_override("font_color", UIStyle.INK if why == "" else UIStyle.RED)
 	sign_box.visible = true
 	sign_box.reset_size()
@@ -879,6 +991,7 @@ func _unhandled_input(e: InputEvent):
 				MOUSE_BUTTON_RIGHT:
 					put_back()
 					_pick(NONE)
+					_close_hand()
 				MOUSE_BUTTON_WHEEL_UP: _wheel(1, e.position)
 				MOUSE_BUTTON_WHEEL_DOWN: _wheel(-1, e.position)
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -887,7 +1000,8 @@ func _unhandled_input(e: InputEvent):
 		elif e.keycode == KEY_Z and (e.ctrl_pressed or e.is_command_or_control_pressed()):      # Mac: Cmd+Z
 			undo()
 		elif e.keycode == KEY_ESCAPE:      # sırayla: eldeki, fiyat, raf, çıkış
-			if not hold.is_empty(): put_back()
+			if hand_box.visible: _close_hand()
+			elif not hold.is_empty(): put_back()
 			elif picked != NONE: _pick(NONE)
 			elif shelf_open: finish()
 			else: leave()
@@ -958,10 +1072,15 @@ func _under() -> View.Group:
 
 
 func _click():
-	if not hold.is_empty():
+	if hand_box.visible:
+		_close_hand()
+	elif not hold.is_empty():
 		drop()
 	elif _under() != null:
 		var g := _under()
+		if g.id == "zar_masasi" and not shelf_open and rules.hand_open():
+			_open_hand()
+			return
 		_take(g.id, g.no, g.turn, g.cell, g.slot)
 	elif hover in view.plots():
 		_pick(NONE if picked == hover else hover)
@@ -969,6 +1088,44 @@ func _click():
 		leave()
 	else:
 		_pick(NONE)
+
+
+# Haftanın eli için zar yüzü; 0 = henüz atılmadı
+class Die extends Control:
+	const AT := {1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]}
+	var face := 0
+	var tilt := 0.0
+	var wait := 0.0
+	var rng := RandomNumberGenerator.new()      # yalnız görüntü: gerçek zar interior.gd'de atılır
+	var body := StyleBoxFlat.new()
+
+	func _init():
+		custom_minimum_size = Vector2(64, 64)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.bg_color = Color("fdecc5")
+		body.border_color = Color("65412b")
+		body.set_border_width_all(3)
+		body.border_width_bottom = 7
+		body.set_corner_radius_all(10)
+
+	func show_face(n: int):
+		face = n
+		tilt = 0.0
+		queue_redraw()
+
+	func spin(dt: float):
+		wait -= dt
+		if wait <= 0.0:
+			wait = 0.07
+			face = rng.randi_range(1, 6)
+			tilt = rng.randf_range(-0.3, 0.3)
+			queue_redraw()
+
+	func _draw():
+		draw_set_transform(size / 2.0, tilt, Vector2.ONE)
+		draw_style_box(body, Rect2(-28, -28, 56, 58))
+		for k in AT.get(face, []):
+			draw_circle(Vector2(k % 3 - 1, k / 3 - 1) * 15.0 + Vector2(0, -1), 5.0, Color("4d3221"), true, -1.0, true)
 
 
 # Eşyanın kendi modelinden resim; bir kez çizilir
