@@ -16,10 +16,13 @@ PALETTE = os.path.join(ROOT, "hextavern_test_set", "hextavern_palette.png")
 # 64x12 palet: 16 sütun, 3 satır (üst açık, orta, alt koyu)
 COLORS = ["grass", "grass2", "dirt", "dirt2", "wheat", "wheat2", "stone", "stone2",
           "plaster", "timber", "wood", "roof", "leaf", "leaf2", "cream", "glow"]
+# Su: 16 sütun dolu. Modeller karenin ortasını (2. piksel) okur, en soldaki piksel boştu: resim boyu ve eski modeller değişmez.
+EDGE = {"water": .5 / 64}
 R = 0.985
 
 def uv_of(c):
     tone = {"+": 0, "-": 2}.get(c[-1], 1)
+    if c.rstrip("+-") in EDGE: return (EDGE[c.rstrip("+-")], 1 - (tone + .5) / 3)
     i = COLORS.index(c.rstrip("+-"))
     return ((i + .5) / 16, 1 - (tone + .5) / 3)
 

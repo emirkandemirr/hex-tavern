@@ -68,3 +68,4 @@
 | 2026-12-24 | Eski kayda en yakın iki bölgede bir göl ve bir av yeri bedava açılır; sonraki bölgenin fiyatını ve boş çıkmama korumasını değiştirmez. Açık ham mal siparişleri bitene dek geçerli | ekip lideri, onaylı tasarımla |
 | 2026-12-24 | Tüccar 2. haftadan başlayarak haftanın 40-85. saniyelerinde kapıda: her maldan en çok 100, odun ve buğday 1, taş 2 altın. İki katı fiyatla usta %39 fazla kazanıyordu | ekip lideri, ölçümle |
 | 2026-12-24 | Ölçüm 0.7.0, 6 tohum, 12 hafta toplam gelir, 0.6.3'e göre: usta +%23, acemi +%4, yığan -%24. Bot süs almaz; konfor bunun üstüne gelir (ölçülmedi). Hız M3, 1920x1080, kullanıcının 10. hafta kaydı, 4 garson: dışarı 124, akşam içeri 120 kare/sn | ölçüldü |
+| 2026-12-24 | Palete su mavisi eklendi: `water+` 8ec4cc, `water` 5d9fb6, `water-` 3f7896. Resmin en soldaki piksel sütununda durur (`kit.py` EDGE); resim boyu ve öbür modeller değişmedi | kullanıcı |
