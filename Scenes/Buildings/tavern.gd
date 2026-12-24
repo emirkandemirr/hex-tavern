@@ -10,6 +10,7 @@ const GUEST_TEX = ["res://Assets/Art/Hi/guest_a.png", "res://Assets/Art/Hi/guest
 const DOOR = Vector2(73, 136)      # kapı önü (yerel, ayak konumu)
 const WINDOWS = [Vector2(56, 91), Vector2(86, 91)]
 const EVENING_GUESTS = 8
+const DAY_GUESTS = 5
 var guests_alive := 0
 var glows: Array = []
 var arrive_next := true
@@ -53,9 +54,9 @@ func _process(_delta):
 	for g in glows:
 		g.modulate.a = (0.12 + 0.75 * night) * flick
 
-# Gündüz satışta bir müşteri gelir ya da gider. Akşam hep gelirler: uzaktan, iki yandan yürüyüp kapıdan girerler.
+# Gündüz sırayla biri gelir, biri gider. Akşam hep gelirler. Uzaktan, iki yandan yürüyüp kapıdan girerler.
 func spawn_guest(evening := false):
-	if guests_alive >= (EVENING_GUESTS if evening else 3):
+	if guests_alive >= (EVENING_GUESTS if evening else DAY_GUESTS):
 		return
 	if evening:
 		arrive_next = true
@@ -65,9 +66,7 @@ func spawn_guest(evening := false):
 	s.scale = Vector2(0.34, 0.34)
 	s.z_index = 2
 	var feet_to_center = Vector2(0, -18)
-	var far = DOOR + Vector2(randf_range(-190, -110), randf_range(70, 120))
-	if evening:
-		far = DOOR + Vector2(randf_range(240, 420) * (1 if randf() < 0.5 else -1), randf_range(60, 170))
+	var far = DOOR + Vector2(randf_range(240, 420) * (1 if randf() < 0.5 else -1), randf_range(60, 170))
 	var walk: Tween
 	if arrive_next:
 		s.position = far + feet_to_center
@@ -82,7 +81,7 @@ func spawn_guest(evening := false):
 		s.position = DOOR + feet_to_center
 		s.modulate.a = 0.0
 		add_child(s)
-		var far2 = DOOR + Vector2(randf_range(110, 190), randf_range(70, 120))
+		var far2 = far
 		var dur2 = far2.distance_to(DOOR) / 55.0
 		var tw2 = create_tween()
 		walk = tw2
@@ -149,7 +148,7 @@ func satis_yap():
 		if GameManager.week_progress() < 0.93:
 			for i in 1 + int(GameManager.tavern_level >= 3):
 				spawn_guest(true)
-	elif sold > 0 and randf() < 0.7:
+	elif randf() < 0.6:
 		spawn_guest()
 
 func satis_tek() -> bool:

@@ -38,6 +38,8 @@ var cards := {}                # eşya -> {btn, cost, stored}
 var sign_box: PanelContainer   # eldekinin üstünde: masa türü ya da neden konamaz
 var sign_text: Label
 var help: PanelContainer       # el tuşları, çıkış düğmesinin üstünde
+var grow_card: Button             # rafta "Salonu büyüt"
+var grow_cost: Control
 var price: PanelContainer      # arsanın fiyatı
 var price_cost: UIStyle.Cost
 var price_note: Label
@@ -148,7 +150,7 @@ func _build():
 	seal.position = Vector2(BTN.x - 34, -22)
 	seal.tooltip_text = "Dışarıda görev teklifi var"
 	seal.mouse_filter = Control.MOUSE_FILTER_PASS
-	fit_btn = _button(box, "Döşe", "btn_main", func():
+	fit_btn = _button(box, "Döşe ve büyüt", "btn_main", func():
 		if shelf_open: finish()
 		else: furnish())
 	side_btn = _button(box, "Geri al", "btn", _on_side)
@@ -178,6 +180,10 @@ func _build_shelf():
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", roundi(GAP))
 	shelf.add_child(row)
+	grow_card = _button(row, "", "card", _on_grow)
+	UIStyle.inside(grow_card, UIStyle.text("Salonu büyüt", 19, true, true), Rect2(16, 14, 190, 30))
+	grow_cost = UIStyle.Cost.new([["gold", "wood", "stone"]], 22, 16)
+	UIStyle.inside(grow_card, grow_cost, Rect2(12, 50, 190, 32))
 	for id in Rules.TABLES:
 		var b := _button(row, "", "card", _on_card.bind(id))
 		var name_ := UIStyle.text(NAMES[id], 19, true, true)
@@ -329,6 +335,8 @@ func _enter_layout():
 	_fill_slips()
 	_refresh()
 	_place()
+	if GameManager.tavern_level == 0:
+		get_tree().call_group("tips", "tip", "buyut")
 
 
 func _leave_layout():
@@ -376,6 +384,7 @@ func _place():
 	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
 	for id in cards:
 		cards[id]["btn"].custom_minimum_size = card
+	grow_card.custom_minimum_size = Vector2(212, 100)
 	shelf.reset_size()
 	# ortada dursun, sağdaki düğmelere değmesin
 	var right := fit_btn.position.x - GAP * 2 - BTN.x
@@ -516,10 +525,14 @@ func _refresh():
 	if box == null or not box.visible:
 		return
 	shelf.visible = shelf_open
-	fit_btn.text = "Bitti" if shelf_open else "Döşe"
+	fit_btn.text = "Bitti" if shelf_open else "Döşe ve büyüt"
 	var moving: bool = not hold.is_empty() and hold["no"] >= 0
 	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
 	side_btn.text = "Depoya kaldır" if moving else "Geri al"
+	grow_card.visible = GameManager.tavern_level < GameManager.MAX_TAVERN_LEVEL and not view_plots().is_empty()
+	if grow_card.visible:
+		grow_cost.show_cost(rules.next_cost(), GameManager.resources)
+		UIStyle.set_kind(grow_card, "card", not GameManager.can_afford(rules.next_cost()))
 	for id in cards:
 		var c: Dictionary = cards[id]
 		var n: int = rules.store.get(id, 0)
@@ -541,6 +554,19 @@ func _pick(c: Vector2i):
 	picked = c
 	price.visible = c != NONE
 	_refresh()
+
+
+func view_plots() -> Array:
+	return Rules.GROW.filter(func(c): return not c in rules.cells)
+
+
+# Raftaki kart: sıradaki arsayı gösterir, her basışta bir sonrakini. Yerini görmeden para harcanmaz.
+func _on_grow():
+	put_back()
+	var free := view_plots().filter(func(c): return rules.why_open(c) == "" or not GameManager.can_afford(rules.next_cost()))
+	if free.is_empty():
+		return
+	_pick(free[(free.find(picked) + 1) % free.size()])
 
 
 func _on_open_cell():

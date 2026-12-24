@@ -14,6 +14,7 @@ const W := Shell.W
 const LAMP := 1.0 / 32.0       # Blender ışık gücü (W) -> Godot enerjisi
 const FIRE := Color(1.0, 0.77, 0.53)
 const SHADE := Color("5b5166")                 # mor fon
+const VISIT := 48.0            # gündüz bir masanın gelip gitme süresi (sn)
 const NONE := Vector2i(99, 99)
 const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365}      # masa üstünün yüksekliği
 const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52}
@@ -525,11 +526,12 @@ func layout(g: Group, used := {}):
 		life.give_mug(person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel), put(n, "kupa", inner.x, inner.y, top, t))
 
 
-# Gündüz ilk masa doludur, akşam masa masa dolar. Siparişi süren masa hep doludur.
+# Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
 func wanted(s: Life.Sitter) -> bool:
 	for i in groups.size():
 		if groups[i].node == s.table:
-			return groups[i] == held or groups[i].no in ordering or float(i) / groups.size() < crowd
+			return groups[i] == held or groups[i].no in ordering or float(i) / groups.size() < crowd \
+					or not GameManager.is_evening() and fposmod(GameManager.week_time / VISIT + i * 0.382, 1.0) < 0.62
 	return true
 
 

@@ -299,3 +299,27 @@ func test_ipucu_dugmelerin_arasinda(t):
 	for b in [ui.out_btn, ui.fit_btn, ui.side_btn]:
 		t.ok(not b.is_visible_in_tree() or not r.intersects(b.get_global_rect()), "ipucu düğmeyi örtmez")
 	t.ok(r.position.y >= ui.out_btn.get_global_rect().position.y - 12.0, "ipucu düğme sırasında durur: %s" % r)
+
+
+# Genişletme bulunur: raftaki kart arsayı ve bedelini gösterir, Aç salonu büyütür
+func test_raftan_salon_buyur(t):
+	var m := await _open(t)
+	var ui = m.interior_ui
+	var g = t.gm()
+	for k in ["gold", "wood", "stone"]: g.resources[k] = 5000
+	await _enter(t, m, false)
+	await t.click("Döşe ve büyüt")
+	t.ok(ui.grow_card.is_visible_in_tree(), "rafta Salonu büyüt var")
+	ui.grow_card.pressed.emit()
+	await t.frames(2)
+	var first: Vector2i = ui.picked
+	t.ok(ui.price.visible and first in ui.view_plots(), "arsa ve bedeli göründü")
+	t.ok(g.resources["gold"] == 5000, "görmek para harcamaz")
+	ui.grow_card.pressed.emit()
+	await t.frames(2)
+	t.ok(ui.picked != first, "bir daha basınca sıradaki arsa")
+	await t.click("Aç")
+	await t.click("Bitti")
+	t.ok(g.tavern_level == 1, "salon büyüdü")
+	for r in [ui.shelf.get_global_rect()]:
+		t.ok(not r.intersects(ui.out_btn.get_global_rect()) and not r.intersects(ui.fit_btn.get_global_rect()), "raf düğmelere değmez")

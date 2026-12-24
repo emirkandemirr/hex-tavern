@@ -106,9 +106,9 @@ const PERKS = {
 	"fame": {"name": "Ünlü bir ozan", "desc": "Hemen +2 itibar"},
 }
 
-# Gündüz işçiler toplar, taverna sakindir. Akşam işçiler tavernaya döner, müşteriler gelir ve biranın çoğu satılır.
+# Gündüz işçiler toplar, müşteriler gelip gider. Akşam işçiler tavernaya döner, salon dolar ve bira daha hızlı satılır.
 const EVENING = 0.7
-const EVENING_PRICE = 1.25      # akşam müşterisi cömerttir
+const EVENING_PRICE = 1.15      # akşam müşterisi cömerttir
 # Toplama günün %70'ine sığar: iş hızlanır ki haftalık üretim eskisi gibi kalsın (sim.sh ile ölçüldü)
 const DAY_HARVEST = 0.45
 
@@ -117,7 +117,8 @@ func is_evening() -> bool:
 
 # Tavernanın bir turda sattığı bira. Hafta boyu toplamı beer_batch() ile aynı kalır, yalnız akşama kayar.
 func sale_batch() -> int:
-	return ceili((beer_batch() - EVENING) / (1.0 - EVENING)) if is_evening() else 1
+	var day = maxi(1, beer_batch() / 2)
+	return ceili((beer_batch() - EVENING * day) / (1.0 - EVENING)) if is_evening() else day
 
 func sale_price() -> int:
 	return int(beer_base_price() * perk_mult("beer_price") * (EVENING_PRICE if is_evening() else 1.0))

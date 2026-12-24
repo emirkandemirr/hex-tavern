@@ -45,7 +45,7 @@ func test_bira_aksam_satilir(t):
 		var low: int = g.sale_price()
 		_evening(t)
 		var week: float = day * g.EVENING + g.sale_batch() * (1.0 - g.EVENING)
-		t.ok(day == 1 and week >= g.beer_batch() and week < g.beer_batch() + 1, "sv.%d haftalık satış sınırı korunur: %.2f" % [level, week])
+		t.ok(day == maxi(1, g.beer_batch() / 2) and g.sale_batch() > day and week >= g.beer_batch() and week < g.beer_batch() + 1, "sv.%d haftalık satış sınırı korunur: %.2f" % [level, week])
 		t.ok(g.sale_price() > low, "akşam bira daha pahalı")
 
 
@@ -64,6 +64,7 @@ func test_iceride_yuruyup_otururlar(t):
 	for i in 600:
 		if not m.interior_ui.busy: break
 		await t.process_frame
+	t.gm().week_time = 24.0      # ikinci masanın müşterileri bu saatte dışarıda
 	m.interior_ui.enter()
 	for i in 600:
 		if not m.interior_ui.busy: break
