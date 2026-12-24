@@ -11,6 +11,14 @@ const COUNTER := Vector2i(0, 0)
 const HEARTH := Vector2i(2, 0)
 const TABLES: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici"]      # 0.6.0'da bilinen eşyaların hepsi
 const TABLE_COST := {"gold": 30, "wood": 60}
+# Süslerin işlevi yoktur. Yuva: "rug" zemin, "s0"-"s5" köşe (açısı 30 + 60k derece). Bedel: taverna_ici_bedel.md bölüm 4
+const DECOR := {
+	"hali": {"gold": 20, "wood": 40},
+	"fici": {"gold": 10, "wood": 30}, "kasa": {"gold": 10, "wood": 30}, "sandik": {"gold": 10, "wood": 30}, "davul": {"gold": 10, "wood": 30},
+	"saksi": {"gold": 10, "stone": 30}, "kazan": {"gold": 10, "stone": 30}, "cuval": {"gold": 10, "stone": 30}, "samdan": {"gold": 10, "stone": 30},
+}
+const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
+const TABLE_CORNERS := 2                 # masalı hücrede en çok bu kadar köşe dolar: tabureye yer kalsın
 const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlangıçtaki iki altıgen masa: sıcak ve kuytu
 
 var bank: Object
@@ -44,11 +52,28 @@ func is_open(c: Vector2i) -> bool:
 	return c in START or c in cells
 
 
-func item_at(c: Vector2i) -> Dictionary:
+func item_at(c: Vector2i, slot := "big") -> Dictionary:
 	for i in items:
-		if i["c"] == c:
+		if i["c"] == c and i["slot"] == slot:
 			return i
 	return {}
+
+
+# Hücrenin dolu köşeleri, sabit saksı dahil; no: sayılmayacak eşya
+func corners(c: Vector2i, no := -1) -> Array:
+	var out: Array = POTS.get(c, []).duplicate()
+	for i in items:
+		if i["c"] == c and i["no"] != no and (i["slot"] as String).begins_with("s"):
+			out.append(int((i["slot"] as String).substr(1)))
+	return out
+
+
+static func slots_of(id: String) -> Array:
+	if id in TABLES:
+		return ["big"]
+	if id == "hali":
+		return ["rug"]
+	return ["s0", "s1", "s2", "s3", "s4", "s5"] if id in DECOR else []
 
 
 func item(no: int) -> Dictionary:
@@ -66,7 +91,7 @@ func table_kind(c: Vector2i) -> String:
 func order_tables() -> Array:
 	if not arranged:
 		return []
-	return (_live if drafting else items).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"])})
+	return (_live if drafting else items).filter(func(i): return i["slot"] == "big").map(func(i): return {"no": i["no"], "kind": table_kind(i["c"])})
 
 
 # ---------- bedel ----------
@@ -76,7 +101,7 @@ func next_cost() -> Dictionary:
 
 # Satın alma bedeli; depoda varsa (store) ödenmez
 func item_cost(id: String) -> Dictionary:
-	return TABLE_COST if id in TABLES else {}
+	return TABLE_COST if id in TABLES else DECOR.get(id, {})
 
 
 # ---------- taslak ----------
@@ -168,8 +193,8 @@ func _can_hold(c: Vector2i) -> bool:
 
 
 # no: taşınan eşyanın numarası; -1 = depodan ya da yeni
-func why_place(id: String, c: Vector2i, no := -1) -> String:
-	if not id in TABLES:
+func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
+	if not slot in slots_of(id):
 		return "Bu eşya konamaz."
 	if not is_open(c):
 		return "Önce burayı aç."
@@ -177,41 +202,53 @@ func why_place(id: String, c: Vector2i, no := -1) -> String:
 		return "Kapının önü boş kalmalı."
 	if not _can_hold(c):
 		return "Burası dolu."
+	var from := item(no)
+	if slot == "big" and corners(c).size() > TABLE_CORNERS:
+		return "Süsler masaya yer bırakmıyor."
+	if slot.begins_with("s"):
+		if int(slot.substr(1)) in POTS.get(c, []):
+			return "Burası dolu."
+		if item_at(c, slot).is_empty() and not item_at(c).is_empty() and corners(c, no).size() >= TABLE_CORNERS:
+			return "Masanın yanında en çok %d süs durur." % TABLE_CORNERS
+	if slot == "big" and not from.is_empty() and not item_at(c).is_empty() and corners(from["c"]).size() > TABLE_CORNERS:
+		return "Süsler masaya yer bırakmıyor."
 	if no >= 0:
 		return ""      # doluysa yer değişir
-	if not item_at(c).is_empty():
+	if not item_at(c, slot).is_empty():
 		return "Burası dolu."
 	if store.get(id, 0) > 0 or bank.can_afford(item_cost(id)):
 		return ""
 	return bank.missing_text(item_cost(id))
 
 
-func place(id: String, c: Vector2i, rot: int) -> bool:
-	if not drafting or why_place(id, c) != "":
+func place(id: String, c: Vector2i, rot: int, slot := "big") -> bool:
+	if not drafting or why_place(id, c, -1, slot) != "":
 		return false
 	var stored: bool = store.get(id, 0) > 0
-	_step({} if stored else item_cost(id), true)
+	_step({} if stored else item_cost(id), id in TABLES)
 	if stored:
 		_store(id, -1)
-	items.append({"no": next, "id": id, "c": c, "slot": "big", "rot": posmod(rot, 6)})
+	items.append({"no": next, "id": id, "c": c, "slot": slot, "rot": posmod(rot, 6)})
 	next += 1
 	bank.interior_changed.emit()
 	return true
 
 
 # Yalnız dönüş değişirse masa kuralı başlamaz
-func move(no: int, c: Vector2i, rot: int) -> bool:
+func move(no: int, c: Vector2i, rot: int, slot := "big") -> bool:
 	var i := item(no)
-	if not drafting or i.is_empty() or why_place(i["id"], c, no) != "":
+	if not drafting or i.is_empty() or why_place(i["id"], c, no, slot) != "":
 		return false
 	rot = posmod(rot, 6)
-	if i["c"] == c and i["rot"] == rot:
+	if i["c"] == c and i["rot"] == rot and i["slot"] == slot:
 		return true
-	_step({}, i["c"] != c)
-	var other := item_at(c)
-	if not other.is_empty():
+	_step({}, i["c"] != c and i["id"] in TABLES)
+	var other := item_at(c, slot)
+	if not other.is_empty() and other != i:
 		other["c"] = i["c"]
+		other["slot"] = i["slot"]
 	i["c"] = c
+	i["slot"] = slot
 	i["rot"] = rot
 	bank.interior_changed.emit()
 	return true
@@ -221,7 +258,7 @@ func put_away(no: int) -> bool:
 	var i := item(no)
 	if not drafting or i.is_empty():
 		return false
-	_step({}, true)
+	_step({}, i["id"] in TABLES)
 	items.erase(i)
 	_store(i["id"], 1)
 	bank.interior_changed.emit()
@@ -301,11 +338,16 @@ func _match_level(level: int):
 			cells.append(c)
 	var seen := {}
 	for i in items.duplicate():
-		if not i["id"] in TABLES or i["slot"] != "big" or not _can_hold(i["c"]) or seen.has(i["c"]):
+		var spot := [i["c"], i["slot"]]
+		var corner: bool = (i["slot"] as String).begins_with("s")
+		var bad: bool = not i["slot"] in slots_of(i["id"]) or not _can_hold(i["c"]) or seen.has(spot)
+		if not bad and corner:      # masası olan hücrede fazla köşe, sabit saksının köşesi
+			bad = int((i["slot"] as String).substr(1)) in POTS.get(i["c"], []) or not item_at(i["c"]).is_empty() and corners(i["c"]).size() > TABLE_CORNERS
+		if bad:
 			items.erase(i)
 			_store(i["id"], 1)
 		else:
-			seen[i["c"]] = true
+			seen[spot] = true
 
 
 static func _int(v: Variant, other: int) -> int:

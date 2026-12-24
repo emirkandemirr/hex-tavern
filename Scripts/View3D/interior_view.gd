@@ -26,6 +26,7 @@ class Group:
 	var no := -1               # eşyanın numarası; -1 henüz konmamış
 	var id := ""
 	var cell := Vector2i.ZERO
+	var slot := "big"          # masa; süslerde "rug" ya da "s0"-"s5"
 	var turn := 0
 	var node: Node3D
 	var look := ""             # çizilmiş hâlin özeti: aynıysa yeniden kurulmaz
@@ -46,7 +47,6 @@ var door: Node3D               # paspas ve fenerler: giriş hücresiyle taşın�
 var wood: Node3D               # odun yığını: (2,1) açılınca ocağın köşesine çekilir
 var groups: Array[Group] = []
 var held: Group = null         # eldeki; sync dokunmaz
-var corners := {Vector2i(2, 2): [5]}      # saksının köşesi: oraya tabure gelmez
 var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duvar olur)
 var fires: Array = []          # [ışık, güç, faz]
 var life := Life.new()          # oturanların hareketi
@@ -242,8 +242,8 @@ func _furnish():
 	put(loose, "fici", -W + 0.3, -1.68)
 	put(loose, "aplik", 2 * W, 0.5)
 	lamp(loose, 2 * W, 0.3, 0.92, 5)
-	for c in corners:
-		for k in corners[c]:
+	for c in Rules.POTS:
+		for k in Rules.POTS[c]:
 			var o := Shell.at(c)
 			var a: float = PI / 6 + k * PI / 3
 			put(loose, "saksi", o.x + cos(a) * 0.6, -o.z + sin(a) * 0.6)
@@ -274,9 +274,10 @@ func sync(animate := true):
 		if fresh:
 			g = _add_group(i["no"], i["id"])
 		var turn := fit_turn(i["id"], i["c"], i["rot"])
-		if fresh or g.cell != i["c"] or g.turn != turn:
+		if fresh or g.cell != i["c"] or g.turn != turn or g.slot != i["slot"]:
 			g.drop = 1.0 if animate else 0.0
 		g.cell = i["c"]
+		g.slot = i["slot"]
 		g.turn = turn
 	layout_all()
 
@@ -314,9 +315,9 @@ func group_of(no: int) -> Group:
 	return null
 
 
-func group_at(c: Vector2i) -> Group:
+func group_at(c: Vector2i, slot := "big") -> Group:
 	for g in groups:
-		if g.cell == c and g != held:
+		if g.cell == c and g.slot == slot and g != held:
 			return g
 	return null
 
@@ -328,13 +329,14 @@ func above(g: Group) -> Vector3:
 
 # ---------- el ----------
 # no -1: rafta seçilen, henüz konmamış eşya
-func take(id: String, no: int, turn: int, at: Vector2i) -> Group:
+func take(id: String, no: int, turn: int, at: Vector2i, slot := "big") -> Group:
 	held = group_of(no)
 	if held == null:
 		held = _add_group(-1, id)
 		held.cell = at
 		held.turn = turn
-		held.node.position = Shell.at(at)
+		held.node.position = Shell.at(at) + slot_at(at, slot)
+	held.slot = slot
 	held.lift = 0.22
 	layout_all()
 	return held
@@ -351,11 +353,43 @@ func release():
 		_drop_group(g)
 
 
-func hover_held(c: Vector2i, turn: int):
-	if held.cell != c or held.turn != turn:
+func hover_held(c: Vector2i, turn: int, slot := "big"):
+	if held.cell != c or held.turn != turn or held.slot != slot:
 		held.cell = c
+		held.slot = slot
 		held.turn = turn
 		layout_all()
+
+
+# Yuvanın hücre ortasına göre yeri. Arka duvarın yanındaki köşe biraz öne kayar.
+func slot_at(c: Vector2i, slot: String) -> Vector3:
+	if not slot.begins_with("s"):
+		return Vector3.ZERO
+	var k := int(slot.substr(1))
+	var a := PI / 6.0 + k * PI / 3.0
+	var y := sin(a) * 0.6
+	if k == 0 and walls_of(c)[1] or k == 2 and walls_of(c)[0]:
+		y = 0.2
+	return to3(cos(a) * 0.6, y)
+
+
+# Köşe duvarın içinde kalıyor mu
+func slot_walled(c: Vector2i, slot: String) -> bool:
+	return slot == "s1" and true in walls_of(c)
+
+
+# Fare altındaki yuva: süs köşesi, ortası için ""
+func corner_under(mouse: Vector2, c: Vector2i) -> String:
+	var o := cam.project_ray_origin(mouse)
+	var d := cam.project_ray_normal(mouse)
+	var p := o + d * ((0.12 - o.y) / d.y) - Shell.at(c)
+	return "s%d" % posmod(floori(atan2(-p.z, p.x) / (PI / 3.0)), 6)
+
+
+# Fare köşedeki eşyanın üstünde mi (ekranda gövdesinin ortasına yakın)
+func near_slot(mouse: Vector2, c: Vector2i, slot: String) -> bool:
+	var at := cam.unproject_position(Shell.at(c) + slot_at(c, slot) + Vector3(0, 0.18, 0))
+	return at.distance_to(mouse) < 0.3 * get_viewport().get_visible_rect().size.y / view_size
 
 
 # Uzun masa arka duvarın önünde yalnız duvara koşut durur (ic_parcalar.md)
@@ -420,7 +454,7 @@ func walls_of(c: Vector2i) -> Array:
 # Hücrede kapalı tabure açıları: duvara girenler ve dolu köşe yuvasına değenler
 func _closed(c: Vector2i) -> Array:
 	var out := [60, 120] if true in walls_of(c) else []
-	for k in corners.get(c, []):
+	for k in rules.corners(c, held.no if held != null else -1) + ([int(held.slot.substr(1))] if held != null and held.cell == c and held.slot.begins_with("s") else []):
 		out.append_array([posmod(60 * k, 360), posmod(60 * k + 60, 360)])
 	return out
 
@@ -486,6 +520,18 @@ func _empty(g: Group):
 
 
 func layout(g: Group, used := {}):
+	if g.id in Rules.DECOR:
+		if g != held:
+			var to := Shell.at(g.cell) + slot_at(g.cell, g.slot)
+			g.node.position = Vector3(to.x, g.node.position.y, to.z)
+		var now := "%s %d" % [g.id, g.turn]
+		if now != g.look:
+			g.look = now
+			_empty(g)
+			put(g.node, g.id, 0, 0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
+			if g.id == "samdan":
+				lamp(g.node, 0, 0, 0.95, 3)
+		return
 	var seats := _seats(g, used)
 	if g != held:
 		var at := Shell.at(g.cell)
@@ -528,9 +574,10 @@ func layout(g: Group, used := {}):
 
 # Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
 func wanted(s: Life.Sitter) -> bool:
-	for i in groups.size():
-		if groups[i].node == s.table:
-			return groups[i] == held or groups[i].no in ordering or float(i) / groups.size() < crowd \
+	var tables := groups.filter(func(g): return g.slot == "big")
+	for i in tables.size():
+		if tables[i].node == s.table:
+			return tables[i] == held or tables[i].no in ordering or float(i) / tables.size() < crowd \
 					or not GameManager.is_evening() and fposmod(GameManager.week_time / VISIT + i * 0.382, 1.0) < 0.62
 	return true
 
@@ -565,8 +612,11 @@ func route(to: Vector3) -> PackedVector3Array:
 		if group_at(c) == null and not c in [Rules.COUNTER, Rules.HEARTH]:
 			var mid := star.get_available_point_id()
 			star.add_point(mid, Shell.at(c))
-			for key in ring:
-				star.connect_points(mid, ids[key])
+			# köşede süs varsa o köşeden değil kenar ortasından geçilir
+			var bare := rules.corners(c).is_empty()
+			for i in 12:
+				if bare or i % 2 == 0:
+					star.connect_points(mid, ids[ring[i]])
 	var gate := Shell.at(Rules.entrance(rules.cells))
 	var goal := Vector3(to.x, 0, to.z)
 	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25)])

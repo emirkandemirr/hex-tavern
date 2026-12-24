@@ -48,3 +48,4 @@
 | 2026-12-24 | Müşteriler gündüz de gelir, oturur, gider (kullanıcı isteği). Gündüz turda taverna gücünün yarısı satılır, kalanı akşama; akşam fiyatı ×1,25 -> ×1,15. Bot, 6 tohum, gündüz/akşamdan önceki oyuna göre toplam gelir: usta -%3, acemi -%6, yığan -%3 | kullanıcı (kural), ekip lideri (sayılar) |
 | 2026-12-24 | Kullanıcı genişletmeyi bulamadı: düğme "Döşe ve büyüt" oldu, rafa "Salonu büyüt" kartı ve bir kerelik ipucu eklendi. Müzik 5-7 dB açıldı | kullanıcı bildirdi |
 | 2026-12-24 | Kullanıcı 0.6.0'ı oynadı ve yorumladı: 0.6.1 başladı | kullanıcı |
+| 2026-12-24 | 0.6.1 ilk parça, süsler: halı (zemin) ve 8 köşe süsü. İşlevleri yok, masa kuralını başlatmazlar. Masanın yanında en çok 2 süs, duvar dibinde 1. Kalan: misafir odası, kiler, yatak, fıçı istifi, büyük ocak, duvar süsleri, avize, nişan ve kupa | ekip lideri, onaylı tasarımla |
