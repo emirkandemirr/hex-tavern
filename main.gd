@@ -1296,6 +1296,9 @@ func place_orders_panel():
 		orders_panel.position.y = goal_panel.position.y + goal_panel.size.y + 10.0
 
 func set_goal_text(title: String, how: String, step: String, count: String, ratio: float):
+	var cut = how.rfind(" ")      # son iki kelime ayrılmasın: tek kelime alt satıra düşmesin
+	if cut > 0:
+		how = how.substr(0, cut) + "\u00a0" + how.substr(cut + 1)
 	if goal_label.text != title or goal_how.text != how:
 		goal_label.text = title
 		goal_how.text = how

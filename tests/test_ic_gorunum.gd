@@ -35,13 +35,14 @@ func _click(t, ui, c: Vector2i):
 	await t.frames(2)
 
 
-func _press(t, key: int, ctrl := false):
+func _press(t, key: int, ctrl := false, cmd := false):
 	for down in [true, false]:
 		var e := InputEventKey.new()
 		e.keycode = key
 		e.physical_keycode = key
 		e.pressed = down
 		e.ctrl_pressed = ctrl
+		e.meta_pressed = cmd
 		Input.parse_input_event(e)
 		await t.frames(2)
 
@@ -75,6 +76,11 @@ func test_esya_eldeyken_zaman_durur(t):
 	t.ok(ui.hold.is_empty() and not t.paused and ui.shelf_open, "Esc yalnız eldekini bırakır")
 	await _press(t, KEY_Z, true)
 	t.ok(t.gm().interior.item(1)["c"] == Vector2i(1, 1), "Ctrl+Z taşımayı geri alır")
+	if OS.get_name() == "macOS":
+		await _click(t, ui, Vector2i(1, 1))
+		await _click(t, ui, Vector2i(2, 2))
+		await _press(t, KEY_Z, false, true)
+		t.ok(t.gm().interior.item(1)["c"] == Vector2i(1, 1), "Mac'te Cmd+Z de geri alır")
 	await t.click("Dışarı çık")
 	await _wait(t, m)
 	t.ok(not m.inside and not t.gm().interior.drafting and m.get_node("View3D").visible and not ui.box.visible, "çıkış taslağı bitirir, harita döner")

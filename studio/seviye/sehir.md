@@ -107,6 +107,19 @@ Hesap `world_map.tscn`'den; 1920x1080 varsayıldı.
 - **Performans:** son CI kayıtlarında sahne 80-114 bin üçgen, 154-271 çizim çağrısı, 134-431 fps; geçme sınırı 90. En düşük kayıt sınırın 1,5 katı, pay geniş değil. Tavan önerisi: **200 bin üçgen, 350 çizim, 75 işçiyle en az 90 fps.** Bunun için ev, yol, fener ve sur MultiMesh ile çizilmeli; hazır evler 1116-1283 üçgen, 14 ev ~17 bin eder.
 - Asıl şüpheli evler değil, kalabalık: her işçi ~500 üçgen ve ayrı düğüm. Koda başlamadan 75 işçi + 34 bölge + 14 kutu evle ölçüm yapılmalı.
 
+**Ölçüldü (24 Aralık 2026, Apple M3, 1920x1080, bütün bölgeler açık, 75 işçi; `Scripts/Deneme/sehir_olcum.gd`, iki koşu):**
+
+| Sahne | Kare/sn | En yavaş %1 | Üçgen | Çizim |
+|---|---|---|---|---|
+| Bugün | 141-148 | 8,8-11,4 ms | 293 bin | ~1000 |
+| Şehir (74 parça), ayrı düğüm | 131-141 | 9,4-10,5 ms | 380 bin | ~1150 |
+| Şehir, MultiMesh | 132-140 | 9,8-10,8 ms | 382 bin | ~1145 |
+| Şehir + 54 kutu sur | 130-140 | 8,9-9,9 ms | 435 bin | ~1150 |
+
+- Şehir hızı %5-7 düşürüyor, 90 sınırı rahat geçiliyor. **MultiMesh burada ölçülebilir kazanç vermedi:** evler ayrı düğüm olarak yazılabilir, daha basit.
+- Yukarıdaki "200 bin üçgen, 350 çizim" tavanı bu yoğunlukta bugün bile aşılıyor; geçme ölçütü üçgen değil, 75 işçiyle en az 90 kare/sn olsun.
+- Ölçülmeyen: zayıf ekran kartı, Windows makinesi, duman ve ışık gibi şehir efektleri, sur geçitleri.
+
 ## 5. Sur ve kışla için baştan ayrılacak yer
 
 **Sur hücre kaplamaz.** 4. ve 5. halka arasındaki **kenar çizgisine** kurulur: tam çember 54 kenar parçası. Kazancı: hiçbir hücre rezerve edilmez, eski kayıtta o hatta ne varsa yerinde kalır. Bina yarıçapı ~0,68, hücre iç yarıçapı 0,87; aradaki ~0,18 birime ince sur sığar. Tam kaplayan buğday hex'iyle görüntüde denenmeli.

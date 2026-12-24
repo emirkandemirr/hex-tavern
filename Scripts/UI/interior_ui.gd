@@ -669,7 +669,7 @@ func _unhandled_input(e: InputEvent):
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_R and not hold.is_empty():
 			turn(1)
-		elif e.keycode == KEY_Z and e.ctrl_pressed:
+		elif e.keycode == KEY_Z and (e.ctrl_pressed or e.is_command_or_control_pressed()):      # Mac: Cmd+Z
 			undo()
 		elif e.keycode == KEY_ESCAPE:      # sırayla: eldeki, fiyat, raf, çıkış
 			if not hold.is_empty(): put_back()

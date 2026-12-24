@@ -41,3 +41,4 @@
 | 2026-12-23 | 0.6.0 bot ölçümü kabul: 24 haftada oturmuş gelir sıcak −%2, kuytu +%7, karışık −%1. Acemi hedefleri medyanda 3-4 dk erken bitebiliyor, gürültüden ayrılmadı; kullanıcının oynayışıyla bakılacak | ekip lideri, 10 tohum |
 | 2026-12-24 | Trailer eleştirisinden: ses paketi (kodla üretildi, `art-src/make_sfx.js`) yapıldı; gülme sesi şimdilik kalıyor | kullanıcı |
 | 2026-12-24 | Taverna canlılığı 0.6.2'den öne alındı: yudum, kadeh tokuşturma, sevinç, üzüntü, uçan altın, akşam sallanan müşteri (`interior_life.gd`). Yalnız görünüş, bot sonucu birebir aynı. Kavga eklenmedi: sakin kimliğe ters | kullanıcı "maddelerden devam", kapsam ekip lideri |
+| 2026-12-24 | 0.7 performans ölçümü geçti (M3: şehir ve surla 130-140 kare/sn, sınır 90). MultiMesh zorunluluğu kalktı, tablo `seviye/sehir.md` bölüm 4 | ekip lideri, ölçümle |

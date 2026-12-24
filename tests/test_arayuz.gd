@@ -342,3 +342,23 @@ func test_uzun_isci_bedeli(t):
 				t.ok(price.end.x <= edge + 270.0 and price.position.x >= end + 4.0, "%s, %d işçi: %s bedel %.0f-%.0f, yazı sonu %.0f" % [size, workers, b.text, price.position.x - edge, price.end.x - edge, end - edge])
 	t.root.size = Vector2i(1920, 1080)
 	m.fit_ui()
+
+
+# Hedef açıklamasında son satıra tek kelime düşmez
+func test_hedef_metni_tek_kelime_dusurmez(t):
+	var m = await t.open_game()
+	for g in t.gm().GOALS:
+		for w in [390, 330, 300]:
+			m.set_goal_text(g["text"], g["how"], "", "", 0.0)
+			m.goal_how.custom_minimum_size.x = w
+			m.goal_panel.reset_size()
+			await t.frames(2)
+			var l: Label = m.goal_how
+			if l.get_line_count() < 2: continue
+			var p := TextParagraph.new()
+			p.width = l.size.x
+			p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+			p.add_string(l.text, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
+			var r := p.get_line_range(p.get_line_count() - 1)
+			var last := l.text.substr(r.x, r.y - r.x).strip_edges()
+			t.ok("\u00a0" in last or " " in last, "son satırda tek kelime yok: '%s' (%d)" % [last, w])
