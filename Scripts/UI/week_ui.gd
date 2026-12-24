@@ -204,8 +204,8 @@ func show_summary():
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 4)
 	sum_box.add_child(grid)
-	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["beer", "Satılan bira", str(ws["beers"])],
-			["slip", "Teslim edilen sipariş", str(ws["orders"])], ["lost", "Kaçan sipariş", str(ws["failed"])],
+	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["grill", "Sunulan porsiyon", str(ws["served"])],
+			["slip", "Memnun masa", str(ws["orders"])], ["lost", "Kalkıp giden masa", str(ws["failed"])],
 			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]]:
 		grid.add_child(Art.Slip.new(r[0] == "lost") if r[0] in ["slip", "lost"] else UIStyle.icon(r[0], 36))
 		var l = UIStyle.text(r[1], 22)
@@ -235,7 +235,7 @@ func show_legend():
 	sum_box.add_child(Art.stars(5, 78))
 	sum_box.add_child(_lbl("Tavernan efsane oldu", 42, true))
 	sum_box.add_child(_lbl("%d yıldıza ulaştın. Artık herkes senin sofranı konuşuyor." % GameManager.FEAST_TARGET, 24))
-	sum_box.add_child(_lbl("%d haftada %d şölen verdin, %d bira sattın." % [GameManager.week, GameManager.feasts_done, GameManager.stats["beers_sold"]], 22))
+	sum_box.add_child(_lbl("%d haftada %d şölen verdin, %d porsiyon sundun." % [GameManager.week, GameManager.feasts_done, GameManager.stats["served"]], 22))
 	sum_box.add_child(_lbl("Tavernan açık kalıyor, istediğin kadar sürdürebilirsin.", 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		legend_seen = true

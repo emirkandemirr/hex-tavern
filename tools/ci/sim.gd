@@ -50,6 +50,7 @@ var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
 var feast_beer := 0       # şölene verilen bira
 var waiting := 0.0        # bekleyen sipariş x sn
+var traded := 0           # tüccardan gelen altın, toplam
 var no_quest := OS.get_environment("GOREV") == "0"
 # Hedef yerler, sırayla; açık sipariş en çok 3 olduğundan 4 masa yeter
 const TABLE_CELLS = {
@@ -183,6 +184,7 @@ func finish():
 	if last["income"] < l["income"][0] or last["income"] > l["income"][1]: fail("son hafta geliri aralık dışı: %d" % last["income"])
 	for t in bad: print("FAIL ", who, ": ", t)
 	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
+	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
 		("hafta %d" % legend_week) if legend_week > 0 else "yok", g.feast_stars, g.feasts_done, g.feasts_done + g.feasts_failed, first_beer, quests, earned, spent_favor])
 	paused = false
@@ -207,6 +209,7 @@ func act():
 	if not p.has("hoard") and not g.goals_done() and g.GOALS[g.goal_index]["id"] == "gold": return
 	if g.workers_total < 5: hire(); return
 	hang()
+	trade()
 	if m.unlocked.size() < 2 and g.resources["gold"] >= m.unlock_cost(): unlock(); return      # göl ve av yeri
 	if table(): return
 	for id in ["blacksmith", "windmill", "lumbermill"]:
@@ -289,6 +292,11 @@ func arrange() -> bool:
 func hang():
 	for id in ["stew", "grill", "beer"]:
 		if not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
+
+# Tüccara fazlası: elde 150 kalır (yapı, masa, mutfak)
+func trade():
+	for id in g.TRADER:
+		traded += g.trader_sell(id, maxi(0, g.resources[id] - 150))
 
 # Yeni masa: yeri olan ilk hücreye
 func table() -> bool:

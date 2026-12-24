@@ -38,17 +38,22 @@ const TRACE_MODELS := {
 	"wood": ["prop_tree", 0.62, 0.0],
 	"wheat": ["prop_carry_wheat", 2.2, PI / 2.0],
 	"stone": ["prop_carry_stone", 2.2, 0.0],
+	"fish": ["prop_carry_fish", 2.4, 0.0],
+	"game": ["prop_carry_game", 2.2, 0.0],
 }
 # Yerleştirme renkleri (palet: leaf2+, roof+, cream+)
 const PLACE_OK := Color("8ec355")
 const PLACE_BAD := Color("bc5b43")
 const PLACE_HINT := Color("fdecc5")
-const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "stone": "char_miner"}
+const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "stone": "char_miner",
+	"fish": "char_fisher", "game": "char_hunter", "garson": "char_waiter"}
+const HEX_MODELS := {"wheat": "tile_wheat", "stone": "tile_stone", "fish": "tile_lake", "game": "tile_hunt"}      # hücrenin tamamını kaplayan kaynaklar
 const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
 const GROW_TIME := 0.6        # taverna büyüme animasyonu
 const DICE_TIME := 0.5        # zar kulesi tepkisi
 const DELIVER_TIME := 0.35    # yük giren yapının esnemesi
-const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53")}
+const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53"),
+	"fish": Color("fdecc5"), "game": Color("bc5b43")}
 const SPIN_SPEED := 0.9
 
 # Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)
@@ -640,7 +645,7 @@ func sync_guests(tavern: Node2D):
 			var file := s.texture.resource_path.get_file()
 			if not file.begins_with("guest_"):
 				continue
-			var model := "char_" + file.get_basename()
+			var model: String = s.get_meta("model", "char_" + file.get_basename())
 			if not has_model(model):
 				sync_flat(s, 18.0, tavern)
 				continue
@@ -728,11 +733,8 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 				t.scale = Vector3.ONE * rng.randf_range(0.72, 1.0)
 				t.set_meta("phase", rng.randf() * TAU)
 				root.add_child(t)
-		"wheat":
-			root.add_child(model_scene("tile_wheat"))
-			root.scale = HEX_FIT
-		"stone":
-			root.add_child(model_scene("tile_stone"))
+		"wheat", "stone", "fish", "game":
+			root.add_child(model_scene(HEX_MODELS[k]))
 			root.scale = HEX_FIT
 		"old":
 			var s3 := new_flat(sp)
@@ -770,7 +772,7 @@ func update_view(n: Node2D, v: Dictionary):
 	if v["kind"] == "old":
 		place_flat(sp, v["flat"], v["base"], root.position)
 		v["flat"].modulate = sp.modulate * n.modulate * main.day_modulate.color
-	elif v["kind"] in ["wood", "wheat", "stone"]:
+	elif v["kind"] == "wood" or HEX_MODELS.has(v["kind"]):
 		# tükenen kaynak küçülür, yenilenince büyür (2D ölçek ve saydamlığı izler)
 		var full: Vector2 = n.base_scale
 		var k: float = clampf(sp.scale.x / full.x, 0.05, 1.5) * (0.55 if sp.modulate.a < 0.9 else 1.0)
@@ -780,7 +782,7 @@ func update_view(n: Node2D, v: Dictionary):
 			for t in root.get_children():
 				t.rotation.z = shake + sin(time * 1.3 + t.get_meta("phase")) * 0.025
 			root.scale = Vector3.ONE * k
-		else:
+		elif v["kind"] in ["wheat", "stone"]:
 			root.scale.y = k
 	for s in v["spins"]:
 		s[0].basis = s[2] * Basis(s[1], fmod(clock * SPIN_SPEED + n.position.x, TAU))
@@ -873,7 +875,7 @@ func rebuild_ground():
 		if v["ghost"] or main.current_ghost == n:
 			continue
 		var c := tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))
-		if v["kind"] in ["wheat", "stone"]:
+		if HEX_MODELS.has(v["kind"]):
 			full_hex[c] = true
 		else:
 			grass[c] = true

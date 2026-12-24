@@ -92,6 +92,7 @@ func test_esyaya_bagli_sozler(t):
 	m.inside = true
 	t.ok((Lines.INDOOR + Lines.INDOOR_WAIT.values().map(func(x): return x[0])).all(func(l): return l[0].length() <= 60), "balon boyu")
 	g.week_time = g.WEEK_LENGTH * 0.9
+	g.orders = [{"item": "beer", "qty": 2, "reward": 40, "left": 900.0, "total": 900.0, "table": 1, "kind": "hot", "round": 1}]      # konuşacak müşteri
 	for n in 100:
 		if not m.interior_ui.view.talkers().is_empty(): break
 		await t.create_timer(0.1).timeout

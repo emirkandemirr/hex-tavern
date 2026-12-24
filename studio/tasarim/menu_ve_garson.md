@@ -1,6 +1,6 @@
 # Menü, garson ve işe yarayan taverna (taslak, 24 Aralık 2026)
 
-Durum: **onaylandı** (24 Aralık 2026, "Başla"). Dilim 1 (0.6.3) yapıldı. Sayılar ölçülmedi.
+Durum: **onaylandı** (24 Aralık 2026, "Başla"). Dilim 1 (0.6.3) ve 2 (0.7.0) yapıldı. Geçerli sayılar ve ölçüm `KARARLAR.md` içinde. Tasarımdan ayrılan: müşteri yalnız malzemesi olan yemeği ister (tarif tahtadan düşmez).
 
 ## Kullanıcının istediği
 - Müşterinin buğday istemesi birayı aksatıyor, tersi de oluyor. Denge ya da **bizim kuracağımız menü** (bira, şarap, yahni).

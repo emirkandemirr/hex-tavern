@@ -75,19 +75,18 @@ func test_ugurlu_sayi(t):
 	t.ok(g.feast["goods_left"] == 0 and g.feast["beer_left"] == 25, "0'ın altına inmemeli")
 
 func test_bira_ayirma(t):
-	var m = await quiet(t)
+	await quiet(t)
 	var g = t.gm()
-	var tav = m.get_node("WorldMap/Tavern")
+	g.orders = []
+	var goal: int = g.beer_goal()
 	start(g)
 	g.resources["beer"] = 25
-	tav.satis_tek()
-	t.ok(g.resources["beer"] == 25, "ayrılan bira satılmamalı")
-	g.resources["beer"] = 26
-	tav.satis_tek()
-	t.ok(g.resources["beer"] == 25, "fazlası satılmalı")
+	t.ok(g.portions("beer") == 0 and g.new_order({"no": -1, "kind": "bar"}).is_empty(), "ayrılan birayı masa isteyemez")
+	t.ok(g.beer_goal() == goal + 25, "taverna şölen için fazla biriktirir")
+	g.resources["beer"] = 27
+	t.ok(g.new_order({"no": -1, "kind": "bar"})["qty"] == 2, "fazlasını ister")
 	g.set_feast_hold(false)
-	tav.satis_tek()
-	t.ok(g.resources["beer"] == 24, "ayırma kapalıyken satılmalı")
+	t.ok(g.portions("beer") == 27 and g.beer_goal() == goal + 25, "ayırma kapalıyken hepsi masaya")
 
 func test_nisan_etkileri(t):
 	var m = await quiet(t)
@@ -102,7 +101,8 @@ func test_nisan_etkileri(t):
 	g.zar_sonucu_islesin(7)
 	t.ok(g.resources["wheat"] == 1 and g.resources["stone"] == 1, "Yedi Nişanı her jetondan +1")
 	g.perk = ""
-	t.ok(g.new_order()["total"] == g.ORDER_TIME * 1.25, "Sadık Dostlar")
+	g.resources["beer"] = 20
+	t.ok(g.new_order({"no": -1, "kind": "bar"})["total"] == g.SEATS["bar"]["wait"] * 1.25, "Sadık Dostlar")
 	start(g)
 	var gold = g.resources["gold"]
 	g.resolve_feast()

@@ -11,14 +11,15 @@ const FADE = 0.2
 const EDGE = 12.0          # ekran altına ve menüye boşluk
 const MAX_ITEMS = 3        # ekrandaki dahil
 const TIPS = {
-	"hosgeldin": "Hoş geldin! Çiftçiler buğday getirir, taverna biraya çevirip satar.",
+	"hosgeldin": "Hoş geldin! Çiftçi buğday getirir, taverna bira yapar, müşteri masada ister.",
 	"kamera": "Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş.",
-	"siparis": "İlk müşterin sipariş verdi. Süresi dolmadan teslim et; kaçırırsan itibarın 1 düşer.",
-	"bira_ayrildi": "Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder.",
+	"siparis": "İlk masan sipariş verdi. Soldaki fişe bas ya da işçi menüsünden garson al, o götürsün. Geç kalırsan kalkar, itibarın düşer.",
+	"masa": "Çok masa, çok müşteri. Tavernaya tıkla, Döşe ve büyüt düğmesinden yeni masa koy.",
+	"yemek": "Haritanın kenarında göl ve av izi var. O bölgeyi aç, balıkçı ya da avcı al: menüye yemek eklenir.",
 	"tukendi": "Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner.",
 	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
 	"buyut": "Salonu büyütmek için sağ alttaki Döşe ve büyüt düğmesine bas.",
-	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteriler gelip bira alır.",
+	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteri kalabalıklaşır.",
 	"hafta": "Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin.",
 }
 
@@ -76,6 +77,11 @@ func tip(id: String):
 	_trim()
 	if current.is_empty(): _next()
 
+# Sürüm değişince bir kez, eski kayda: ipuçları kapalı olsa da görünür
+func news(metin: String):
+	queue.append({"text": metin, "kind": "bilgi", "id": "news", "left": TIP_TIME})
+	if current.is_empty() and label != null: _next()
+
 # Fazlası: önce en eski bekleyen bildirim, yoksa en son gelen ipucu düşer (ipucu görülmüş sayılmaz)
 func _trim():
 	while queue.size() + (0 if current.is_empty() else 1) > MAX_ITEMS:
@@ -87,7 +93,7 @@ func _next():
 		current = {}
 		return
 	current = queue.pop_front()
-	if current["id"] != "": GameManager.tips_seen[current["id"]] = true
+	if TIPS.has(current["id"]): GameManager.tips_seen[current["id"]] = true
 	label.text = ("! " if current["kind"] == "hata" else "") + current["text"]
 	if current["kind"] == "bilgi": label.remove_theme_font_override("font")
 	else: UIStyle.title(label)      # renkli yazı kalın, parşömende okunsun
@@ -118,8 +124,9 @@ func _process(delta: float):
 	if panel.visible:
 		if panel.size.y > panel.get_combined_minimum_size().y: panel.reset_size()
 		var bottom := size.y
-		var menu = get_tree().current_scene.get("menu_shelf")
-		if menu != null and menu.is_visible_in_tree(): bottom = minf(bottom, menu.global_position.y)
+		for shelf in ["menu_shelf", "worker_shelf"]:
+			var menu = get_tree().current_scene.get(shelf)
+			if menu != null and menu.is_visible_in_tree(): bottom = minf(bottom, menu.global_position.y)
 		panel.position = Vector2((size.x - panel.size.x) / 2.0, bottom - EDGE - panel.size.y).round()
 
 func _on_goal():
@@ -129,6 +136,6 @@ func _on_goal():
 	if not names.is_empty(): notify("Hedef tamam: " + ", ".join(names), "iyi")
 
 func _on_order(kind: String, order: Dictionary):
-	if kind != "new": return
-	tip("siparis")
-	if order["item"] == "beer": tip("bira_ayrildi")
+	if kind == "new": tip("siparis")
+	if kind == "done" and GameManager.stats["orders_done"] >= 4 and GameManager.interior.order_tables().size() <= 2: tip("masa")
+	if kind == "done" and GameManager.stats["orders_done"] >= 12 and GameManager.menu == ["beer"]: tip("yemek")

@@ -144,15 +144,15 @@ def fish(b, x, y, z, L, rz=0, tilt=0, c=("stone+", "cream", "stone2")):
 def lake():
     """Göl: kumlu kıyı, basamaklı su, iskele, saz, nilüfer ve sıçrayan balık"""
     rnd = random.Random(11); b = B().hexslab(top="grass", side="grass")
-    patch(b, hexring(.90, rnd, .05), 0, "wheat2-", .012)
-    patch(b, hexring(.80, rnd, .07), .004, "stone2-", .014)
-    patch(b, [(x * 1.0 + .02, y - .01) for x, y in hexring(.66, rnd, .08)], .010, "stone2", .016)
-    patch(b, oval(.06, -.04, .38, .30, .3, 9, rnd, .10), .016, "stone2+", .018)
-    for x, y, L, a in ((-.42, -.28, .20, .1), (.42, .20, .16, -.2), (-.05, .46, .15, .15)): b.box((x, y, .036), (L, .018, .008), "stone+", rot=(0, 0, a))      # parıltı
+    patch(b, hexring(.90, rnd, .05), 0, "cream-", .012)
+    patch(b, hexring(.80, rnd, .07), .004, "stone2", .014)
+    patch(b, [(x * 1.0 + .02, y - .01) for x, y in hexring(.68, rnd, .08)], .010, "stone2+", .016)
+    patch(b, oval(.06, -.04, .38, .30, .3, 9, rnd, .10), .016, "stone-", .018)
+    for x, y, L, a in ((-.42, -.28, .20, .1), (-.34, -.34, .11, .1), (.44, .16, .16, -.2), (.05, .47, .15, .15), (-.02, -.46, .17, 0), (.08, -.51, .09, 0), (-.46, .24, .12, 0)): b.box((x, y, .036), (L, .020, .008), "cream+", rot=(0, 0, a))      # parıltı
     # iskele
-    for i in range(5): b.box((-.20 + rnd.uniform(-.008, .008), .60 - i * .105, .105), (.25, .088, .024), ("wood", "wood+", "wood-")[i % 3], rot=(0, 0, rnd.uniform(-.03, .03)))
+    for i in range(6): b.box((-.20 + rnd.uniform(-.008, .008), .60 - i * .105, .105), (.25, .088, .024), ("wood", "wood+", "wood-")[i % 3], rot=(0, 0, rnd.uniform(-.03, .03)))
     for sx in (-1, 1):
-        for y in (.22, .58): b.frustum((-.20 + sx * .10, y, -.01), .022, .020, .17, "timber", n=6, top="timber+")
+        for y in (.10, .58): b.frustum((-.20 + sx * .10, y, -.01), .022, .020, .17, "timber", n=6, top="timber+")
     for cx, cy, k in ((.56, .36, 6), (-.62, -.10, 5), (.30, -.62, 5)):      # saz öbekleri
         for i in range(k):
             x, y, h = cx + rnd.uniform(-.09, .09), cy + rnd.uniform(-.07, .07), rnd.uniform(.20, .32)
@@ -163,7 +163,7 @@ def lake():
     for r in (.15,):                                       # halka ve sıçrayan balık
         P = oval(.14, -.08, r, r * .8, 0, 8)
         for p, q in zip(P, P[1:] + P[:1]): b.beam((*p, .040), (*q, .040), .016, "cream")
-    fish(b, .13, -.08, .20, .30, .25, .75)
+    fish(b, .13, -.08, .23, .38, .25, .75)
     pebble(b, .66, -.24, .05, rnd); pebble(b, -.66, .30, .045, rnd); pebble(b, .02, -.74, .04, rnd)
     return b
 

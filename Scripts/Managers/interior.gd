@@ -289,7 +289,7 @@ func beds() -> int:
 
 
 func bed_pay() -> int:
-	return BED_PAY[0] + BED_PAY[1] * bank.tavern_level
+	return roundi((BED_PAY[0] + BED_PAY[1] * bank.tavern_level) * (1.0 + comfort() / 100.0))
 
 
 # Satın alma bedeli; depoda varsa (store) ödenmez

@@ -14,6 +14,7 @@ var quest_ui: Node
 var speech_ui: Node
 var waiting := {}              # görev id -> kapıdaki düğüm
 var present := {}              # görev id -> kapıdaki ya da sözünü bitirmeyen düğüm; içeride bunlar oturur
+var trader: Sprite2D = null
 var idle := 0.0                # kapıda bekleyenin bir sonraki sözüne (sn)
 var acc := 0.0
 var held: Array = []           # konuşan sıradan misafirin durdurulan yürüyüşü
@@ -40,7 +41,23 @@ func _ready():
 	sync(false)      # kayıttan gelen misafirler zaten kapıda
 
 
+# Tüccar kapının solunda durur, vakti dolunca gider
+func _trader():
+	var here := GameManager.trader_here()
+	if here == (trader != null):
+		return
+	if here:
+		trader = _sprite("a", Vector2(-92, 14), GameManager.week_time < GameManager.TRADER_TIME[0] + 2.0)
+		trader.set_meta("model", "char_merchant")
+		if GameManager.week_time < GameManager.TRADER_TIME[0] + 2.0:
+			get_tree().call_group("tips", "notify", "Tüccar geldi. Fazla odunu, buğdayı ve taşı alır.")
+	else:
+		_leave(trader, 0.0)
+		trader = null
+
+
 func _process(delta):
+	_trader()
 	acc += delta
 	if acc >= 0.25:
 		acc = 0.0
@@ -108,13 +125,18 @@ func _say(who: Node2D, id: String, kind: String, result := {}, missed := false):
 
 
 func _spawn(id: String, walk: bool) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.texture = load("res://Assets/Art/Hi/guest_%s.png" % Lines.GUESTS[id]["guest"])
-	s.scale = Vector2(0.34, 0.34)
-	s.z_index = 2
+	var s := _sprite(Lines.GUESTS[id]["guest"], SPOTS[id], walk)
 	s.set_meta("quest", id)
 	present[id] = s
-	var spot: Vector2 = tavern.DOOR + SPOTS[id] + FEET
+	return s
+
+
+func _sprite(tex: String, at: Vector2, walk: bool) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load("res://Assets/Art/Hi/guest_%s.png" % tex)
+	s.scale = Vector2(0.34, 0.34)
+	s.z_index = 2
+	var spot: Vector2 = tavern.DOOR + at + FEET
 	s.position = spot
 	tavern.add_child(s)
 	if walk:
@@ -133,7 +155,7 @@ func _leave(s: Sprite2D, after: float):
 	var tw := s.create_tween()
 	tw.tween_interval(after)
 	tw.tween_callback(func():
-		var id: String = s.get_meta("quest")
+		var id: String = s.get_meta("quest", "")
 		if present.get(id) == s:
 			present.erase(id))
 	tw.tween_callback(_bob.bind(s))

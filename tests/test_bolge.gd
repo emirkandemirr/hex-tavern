@@ -69,12 +69,13 @@ func test_eski_kayit_tohumu(t):
 	t.change_scene_to_file("res://Scenes/UI/main.tscn")
 	await t.frames(6)
 	var m = t.current_scene
-	t.ok(m.unlocked.size() == 2 and m.unlocked[0][2] == "wood" and m.unlocked[1][2] == "", "açık bölgeler değişmemeli")
+	t.ok(m.unlocked.size() == 4 and m.unlocked[2][2] == "wood" and m.unlocked[3][2] == "" and m.unlock_cost() == 180, "açık bölgeler değişmemeli, hediye göl ve av fiyatı artırmaz: %d" % m.unlock_cost())
 	t.ok(m.luck_protected(), "boştan sonra koruma")
 	var s = m.map_seed
 	m.try_unlock(m.fog_layer.get_used_cells()[0])
-	t.ok(m.unlocked.size() == 3 and m.unlocked[2][2] != "", "sonraki bölge boş çıkmamalı")
+	t.ok(m.unlocked.size() == 5 and m.unlocked[4][2] != "", "sonraki bölge boş çıkmamalı")
 	m.save_now()
+	var m_wild: Dictionary = m.wild.duplicate()
 	t.change_scene_to_file("res://Scenes/UI/main.tscn")
 	await t.frames(6)
-	t.ok(t.current_scene.map_seed == s and t.current_scene.unlocked.size() == 3, "tohum kaydedilmeli")
+	t.ok(t.current_scene.map_seed == s and t.current_scene.unlocked.size() == 5 and t.current_scene.wild == m_wild, "tohum kaydedilmeli")

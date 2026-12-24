@@ -170,7 +170,7 @@ func test_eski_kayit_layout2(t):
 	for tur in 2:
 		t.paused = false
 		m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
-		t.ok(m.layout == 2 and g.resources["gold"] == 4404 and g.workers_total == 12 and m.unlocked.size() == 15, "tur %d: altın %d işçi %d bölge %d" % [tur, g.resources["gold"], g.workers_total, m.unlocked.size()])
+		t.ok(m.layout == 2 and g.resources["gold"] == 4404 and g.workers_total == 12 and m.unlocked.size() == 17, "tur %d: altın %d işçi %d bölge %d" % [tur, g.resources["gold"], g.workers_total, m.unlocked.size()])
 		t.ok(m.placed_buildings.size() == 7 and g.placed_tokens == 10 and g.tool_level == 3 and g.goal_index == 8, "tur %d: yapı %d jeton %d" % [tur, m.placed_buildings.size(), g.placed_tokens])
 		t.ok(m.global_to_cell(m.get_node("WorldMap/Tree/Sprite2D").global_position) == Vector2i(4, 5) and m.global_to_cell(m.get_node("WorldMap/WheatFarm2/Sprite2D").global_position) == Vector2i(6, 8), "kaynaklar yerinde")
 		t.ok(g.building_count == {"blacksmith": 3, "windmill": 2, "lumbermill": 2} and depots(m, "wood").size() == 2, "sayaçlar %s" % g.building_count)

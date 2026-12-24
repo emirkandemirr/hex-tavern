@@ -110,7 +110,7 @@ func test_aciklamalar(t):
 	await t.frames(2)
 	for id in ui.cards.keys() + ["salon", "misafir", "kiler", "ocak_kucuk", "ocak_buyuk"]:
 		var e = ui.effect(id)
-		t.ok(e.size() == 2 and e[0] != "" and e[1].length() > 8 and not "%" in e[1].replace("%25", "").replace("%1", ""), "%s: %s" % [id, e])
+		t.ok(e.size() == 2 and e[0] != "" and e[1].length() > 8 and not "%d" in e[1] and not "%s" in e[1] and not "%%" in e[1], "%s: %s" % [id, e])
 	ui.tip_card = ui.cards["masa_uzun"]["btn"]
 	await t.frames(2)
 	t.ok(ui.tip.visible and ui.tip_title.text == "Uzun masa" and not ui.tip.get_global_rect().intersects(ui.shelf.get_global_rect()), "kart açıklaması rafın üstünde")

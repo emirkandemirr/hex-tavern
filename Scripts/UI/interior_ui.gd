@@ -62,6 +62,7 @@ var near_corner := false
 var wall := []                # fare altındaki arka duvar yarısı (view.wall_under)
 var wall_slot := "w0"          # eldeki duvar süsünün yuvası
 var page := 0                  # raftaki sekme (PAGES)
+var comfort_label: Label         # toplam konfor ve bahşiş
 var tabs: HBoxContainer
 var tab_btns: Array = []
 var help_text: Label
@@ -70,7 +71,6 @@ var grow_cost: Control
 var room_cards: Array = []       # [düğme, bedel], ROOMS sırasıyla
 var hearth_card: Button          # "Büyük ocak": yerine geçer, ele gelmez
 var hearth_cost: Control
-var barrel_btn: Button           # fıçı istifi bira saklasın mı
 var hand_tag: Button             # zar masasının üstünde: bu haftanın eli bekliyor
 var hand_box: PanelContainer     # haftanın eli
 var hand_dice: Array = []        # iki Die
@@ -195,8 +195,6 @@ func _build():
 		if shelf_open: finish()
 		else: furnish())
 	side_btn = _button(box, "Geri al", "btn", _on_side)
-	barrel_btn = _button(box, "", "btn", _on_barrels)
-	barrel_btn.custom_minimum_size = Vector2(BTN.x, 52)
 	_build_price()
 	_build_hand()
 	sign_box = _paper()
@@ -291,6 +289,13 @@ func _build_shelf():
 			_refresh())
 		tab.custom_minimum_size = Vector2(126, 48)
 		tab_btns.append(tab)
+	var plate := PanelContainer.new()
+	UIStyle.panel(plate, "slip")
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tabs.add_child(plate)
+	comfort_label = UIStyle.text("", 18, true)
+	plate.add_child(comfort_label)
 
 
 func _build_price():
@@ -537,6 +542,7 @@ func _leave_layout():
 		if c != main.hint_label:
 			c.visible = true
 	hidden.clear()
+	main.orders_panel.set_inside(false)
 	main.place_orders_panel()
 	feast.position = Vector2(1900 - feast.size.x, 92)
 	week.hud.tooltip_text = ""
@@ -554,6 +560,7 @@ func _place():
 				hidden.append(c)
 	var s := get_viewport().get_visible_rect().size
 	var orders: Control = main.orders_panel
+	orders.set_inside(true)
 	orders.position = Vector2(EDGE, 16)
 	feast.position = Vector2(EDGE, 16 + orders.size.y + GAP)
 	var hud: Control = week.hud      # haftanın avantajı üstüne gelince okunur
@@ -582,8 +589,6 @@ func _place():
 	hearth_card.custom_minimum_size = Vector2(244, 100)
 	for id in Rules.PRIZES:
 		cards[id]["btn"].custom_minimum_size = Vector2(200, 100)
-	barrel_btn.reset_size()
-	barrel_btn.position = Vector2(s.x - EDGE - barrel_btn.size.x, low - GAP - barrel_btn.size.y)
 	shelf.reset_size()
 	# ortada dursun, sağdaki düğmelere değmesin
 	var right := fit_btn.position.x - GAP * 2 - BTN.x
@@ -630,10 +635,15 @@ func _process(dt: float):
 	if price.visible:
 		_put_above(price, Shell.at(picked) + Vector3(0, 0.15, 0))
 	for p in slips.get_children():
-		var g: View.Group = view.group_of(p.get_meta("table"))
-		p.visible = g != null and hold.is_empty()      # eldeyken hücreler açık görünsün
+		var no: int = p.get_meta("table")
+		var g: View.Group = view.group_of(no) if no >= 0 else null
+		p.visible = (g != null or no < 0) and hold.is_empty()      # eldeyken hücreler açık görünsün
 		if p.visible:
-			_put_above(p, view.above(g))
+			var o: Dictionary = p.get_meta("order")
+			var part: float = clampf(o["left"] / o["total"], 0.0, 1.0)
+			p.get_meta("bar").size = Vector2(54.0 * part, 6)
+			p.get_meta("bar").color = UIStyle.GREEN if part > 0.35 else UIStyle.RED
+			_put_above(p, view.above(g) if g != null else Shell.at(Rules.COUNTER) + Vector3(0, 0.95, 0))
 	_place_tip()
 
 
@@ -795,7 +805,7 @@ func _open_quests():
 # ---------- sipariş fişleri ----------
 # Teslimde masa sevinir, kaçınca üzülür; yalnız içerideyken görülür
 func _on_order(kind: String, order: Dictionary):
-	if kind == "new" or view == null or not main.inside or busy:
+	if not kind in ["done", "failed"] or view == null or not main.inside or busy:
 		return
 	var g := view.react(int(order.get("table", -1)), kind == "done")
 	if g == null or kind != "done":
@@ -821,19 +831,39 @@ func _fill_slips():
 		slips.remove_child(c)
 		c.queue_free()
 	for o in GameManager.orders:
-		if rules.item(o.get("table", -1)).is_empty():
-			continue
-		var p := PanelContainer.new()
-		UIStyle.panel(p, "slip")
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.set_meta("table", o["table"])
+		var p := Button.new()
+		UIStyle.button(p, 20)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			p.add_theme_stylebox_override(st, UIStyle.box("slip"))
+		p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		p.pressed.connect(main.orders_panel._deliver.bind(o))
+		p.tooltip_text = "%d %s, %d altın" % [o["qty"], GameManager.dish_lower(o["item"]), o["reward"]]
+		p.set_meta("table", int(o.get("table", -1)))
 		p.set_meta("order", o)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 4)
 		row.add_child(UIStyle.icon(o["item"], 30))
 		row.add_child(UIStyle.text(str(o["qty"]), 20, true, true))
-		p.add_child(row)
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 2)
+		col.add_child(row)
+		var bed := ColorRect.new()      # sabır çubuğu: süslü çubuk bu boya sığmıyor
+		bed.color = UIStyle.INK
+		bed.custom_minimum_size = Vector2(56, 8)
+		bed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bar := ColorRect.new()
+		bar.position = Vector2(1, 1)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bed.add_child(bar)
+		col.add_child(bed)
+		p.add_child(col)
+		p.set_meta("bar", bar)
+		p.size = col.get_combined_minimum_size() + Vector2(24, 20)
+		p.custom_minimum_size = p.size
+		col.position = Vector2(12, 9)
+		row.modulate.a = 1.0 if o.has("serve") or GameManager.can_fulfill(GameManager.orders.find(o)) else 0.5      # malzeme yetmiyor
 		slips.add_child(p)
 
 
@@ -857,7 +887,7 @@ func finish():
 		return
 	shelf_open = false
 	if rules.commit():
-		UIStyle.notify(box, "Siparişler artık masalardan geliyor", "iyi")
+		UIStyle.notify(box, "Masanın yeri, ne isteyeceğini belirler", "iyi")
 	_refresh()
 
 
@@ -892,6 +922,7 @@ func _refresh():
 	tabs.visible = shelf_open
 	for i in PAGES.size():
 		UIStyle.set_kind(tab_btns[i], "btn_main" if page == i else "btn", false)
+	comfort_label.text = "Konfor %d: müşteri %%%d fazla bırakır" % [rules.comfort(), rules.comfort()]
 	fit_btn.text = "Bitti" if shelf_open else "Döşe ve büyüt"
 	var moving: bool = not hold.is_empty() and hold["no"] > Rules.HEARTH_NO      # ocak depoya kalkmaz
 	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
@@ -907,8 +938,6 @@ func _refresh():
 			var cost := rules.room_cost(_room_left(i)[0])
 			room_cards[i][1].show_cost(cost, GameManager.resources)
 			UIStyle.set_kind(b, "card", _room_open(i).is_empty() or not GameManager.can_afford(cost))
-	barrel_btn.visible = not shelf_open and hold.is_empty() and rules.stacks() > 0
-	barrel_btn.text = "x"
 	if view != null and view.room_plots != shelf_open:
 		view.room_plots = shelf_open
 		view.rebuild_shell(false)
@@ -989,10 +1018,6 @@ func _on_hearth():
 	if rules.buy_hearth():
 		UIStyle.sfx(self, "build")
 		UIStyle.notify(box, "Büyük ocak iki hücre öteyi ısıtır")
-
-
-func _on_barrels():
-	UIStyle.sfx(self, "collect", -10.0)
 
 
 func _on_open_cell():

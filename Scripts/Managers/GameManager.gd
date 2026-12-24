@@ -165,6 +165,7 @@ func start_next_week(chosen: String):
 	week += 1
 	quest_due = quests_open()
 	week_time = 0.0
+	traded = {}
 	week_pending = false
 	for id in interior.HAND_UNIT:
 		made_last[id] = week_stats[id]
@@ -486,9 +487,9 @@ func load_quests(data: Dictionary):
 # Müşteri boş masaya oturur, tahtada asılı ve malzemesi olan bir tarif ister, yer, öder, kalkar. Başka satış yok.
 # Oyuncu masaya tıklayıp hemen verir ya da garson götürür. Bıkan masa kalkar, itibar düşer. İtibar = ne kadar müşteri gelir.
 const RECIPES = {
-	"beer": {"name": "Bira", "needs": {"beer": 1}, "price": 19, "drink": true},
-	"grill": {"name": "Izgara balık", "needs": {"fish": 2, "wood": 1}, "price": 23},
-	"stew": {"name": "Yahni", "needs": {"game": 2, "wheat": 2}, "price": 28},
+	"beer": {"name": "Bira", "needs": {"beer": 1}, "price": 18, "drink": true},
+	"grill": {"name": "Izgara balık", "needs": {"fish": 2, "wood": 1}, "price": 21},
+	"stew": {"name": "Yahni", "needs": {"game": 2, "wheat": 2}, "price": 26},
 }
 const PRICE_LEVEL = 0.1               # taverna seviyesi başına fiyat artışı
 const MENU_LEVELS = [0, 0, 2]         # tahtadaki k. yer bu taverna seviyesinde açılır
@@ -520,6 +521,33 @@ signal menu_changed
 
 func dish_name(item: String) -> String:       # eski kayıttaki ham mal siparişleri de geçer
 	return RECIPES[item]["name"] if RECIPES.has(item) else ORDER_NAMES.get(item, item)
+
+func dish_lower(item: String) -> String:      # cümle içinde; to_lower() Türkçe I'yı bilmez
+	return dish_name(item).replace("I", "ı").replace("İ", "i").to_lower()
+
+# -- TÜCCAR -- haftada bir uğrar, fazla ham malı alır
+const TRADER = {"wood": 1, "wheat": 1, "stone": 2}
+const TRADER_LIMIT = 100                # her maldan, haftada
+const TRADER_WEEK = 2                   # ilk geldiği hafta
+const TRADER_TIME = [40.0, 85.0]        # hafta içinde kapıda durduğu saniyeler
+var traded := {}                        # mal -> bu hafta satılan
+
+func trader_here() -> bool:
+	return week >= TRADER_WEEK and not week_pending and week_time >= TRADER_TIME[0] and week_time < TRADER_TIME[1]
+
+func trader_left(id: String) -> int:
+	return TRADER_LIMIT - int(traded.get(id, 0))
+
+func trader_room(id: String) -> int:    # siparişe ayrılan satılmaz
+	return clampi(resources[id] - reserved(id), 0, trader_left(id))
+
+func trader_sell(id: String, n: int) -> int:
+	n = mini(n, trader_room(id)) if trader_here() and TRADER.has(id) else 0
+	if n > 0:
+		traded[id] = int(traded.get(id, 0)) + n
+		spend({id: n})
+		add_resource("gold", n * TRADER[id])
+	return n * TRADER.get(id, 0)
 
 func order_needs(o: Dictionary) -> Dictionary:
 	if not RECIPES.has(o["item"]):
@@ -758,7 +786,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu,
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -848,6 +876,7 @@ func load_game() -> Dictionary:
 		if SEATS.has(e.get("kind", "")):
 			eating.append({"table": int(e["table"]), "kind": e["kind"], "round": int(e["round"]), "left": float(e["left"])})
 	happy = int(data.get("happy", 0))
+	traded = data.get("traded", {})
 	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
 	if menu.is_empty():
 		menu = ["beer"]

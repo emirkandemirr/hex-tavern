@@ -1,5 +1,5 @@
 extends RefCounted
-# Gündüz ve akşam: işçiler akşam tavernaya girer, sabah çıkar; bira akşam satılır; müşteriler yürüyüp masaya oturur.
+# Gündüz ve akşam: işçiler akşam tavernaya girer, sabah çıkar; akşam daha çok müşteri gelir; müşteriler yürüyüp masaya oturur.
 
 func _evening(t):
 	t.gm().week_time = t.gm().WEEK_LENGTH * 0.75
@@ -35,18 +35,18 @@ func test_isciler_aksam_tavernaya_girer_sabah_cikar(t):
 	t.ok(ws.filter(func(w): return w.assigned_job != "none").all(func(w): return w.current_state != w.State.RESTING), "sabah iş başladı")
 
 
-func test_bira_aksam_satilir(t):
+func test_aksam_kalabalik(t):
 	await t.open_game()
 	var g = t.gm()
-	for level in 7:
-		g.tavern_level = level
+	for rep in [0, 20, 80]:
+		g.reputation = rep
 		g.week_time = 0.0
-		var day: int = g.sale_batch()
-		var low: int = g.sale_price()
+		var day: float = g.crowd_gap()
 		_evening(t)
-		var week: float = day * g.EVENING + g.sale_batch() * (1.0 - g.EVENING)
-		t.ok(day == maxi(1, g.beer_batch() / 2) and g.sale_batch() > day and week >= g.beer_batch() and week < g.beer_batch() + 1, "sv.%d haftalık satış sınırı korunur: %.2f" % [level, week])
-		t.ok(g.sale_price() > low, "akşam bira daha pahalı")
+		var night: float = g.crowd_gap()
+		t.ok(night < day, "akşam daha sık gelirler")
+		var n: float = g.WEEK_LENGTH * (g.EVENING / day + (1.0 - g.EVENING) / night)
+		t.ok(absf(n - g.crowd()) < 0.5, "itibar %d: haftada %.1f, yazan %.1f" % [rep, n, g.crowd()])
 
 
 func test_musteriler_disaridan_gelir(t):
@@ -64,7 +64,11 @@ func test_iceride_yuruyup_otururlar(t):
 	for i in 600:
 		if not m.interior_ui.busy: break
 		await t.process_frame
-	t.gm().week_time = 24.0      # ikinci masanın müşterileri bu saatte dışarıda
+	var g = t.gm()
+	g.week_time = 24.0
+	g.order_cooldown = 1000.0
+	g.eating = []
+	g.orders = [{"item": "beer", "qty": 2, "reward": 40, "left": 900.0, "total": 900.0, "table": 1, "kind": "hot", "round": 1}]      # yalnız ilk masa dolu
 	m.interior_ui.enter()
 	for i in 600:
 		if not m.interior_ui.busy: break
@@ -73,7 +77,7 @@ func test_iceride_yuruyup_otururlar(t):
 	var life = v.life
 	var who: Array = life.sitters.filter(func(s): return s.mug != null)
 	var full: int = who.filter(func(s): return s.state == life.SEATED).size()
-	t.ok(full > 0 and full < who.size(), "gündüz salon yarı boş: %d/%d" % [full, who.size()])
+	t.ok(full > 0 and full < who.size(), "yalnız siparişi olan masa dolu: %d/%d" % [full, who.size()])
 	v.set_process(false)
 	life.expect(func(_s): return true)
 	var walk: Array = who.filter(func(s): return s.state == life.COMING)

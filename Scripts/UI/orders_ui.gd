@@ -7,6 +7,8 @@ var rep_label: Label
 var rep_next: Label
 var list: VBoxContainer
 const SHOWN := 5
+var menu_btn: Button
+var inside := false      # içeride siparişler masaların üstünde görünür (interior_ui.gd), burada yalnız özeti kalır
 var more: Label         # kaç masa daha bekliyor ya da neden kimse istemiyor
 var rows: Array = []   # {order, box, bar, time, btn}
 var acc := 0.0
@@ -28,6 +30,10 @@ func _ready():
 	head.add_child(rep_label)
 	rep_next = UIStyle.text("", 18)
 	head.add_child(rep_next)
+	menu_btn = Button.new()
+	menu_btn.text = "Menü"
+	UIStyle.button(menu_btn, 19, "btn_main", Vector4(14, 4, 14, 6))
+	head.add_child(menu_btn)
 	add_child(plate)
 	list = VBoxContainer.new()
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,6 +45,11 @@ func _ready():
 		GameManager.connect("order_event", _on_order_event)
 	rebuild()
 
+func set_inside(on: bool):
+	if inside != on:
+		inside = on
+		rebuild()
+
 func rebuild():
 	for c in list.get_children():
 		c.hide()      # silinene kadar yer tutmasın
@@ -46,9 +57,10 @@ func rebuild():
 	rows.clear()
 	var open = GameManager.orders.duplicate()
 	open.sort_custom(func(a, b): return a["left"] < b["left"])
-	for o in open.slice(0, SHOWN):
+	var shown = 0 if inside else SHOWN
+	for o in open.slice(0, shown):
 		list.add_child(make_slip(o))
-	if open.size() > SHOWN or open.is_empty():
+	if open.size() > shown or open.is_empty():
 		var slip = PanelContainer.new()
 		UIStyle.panel(slip, "slip")
 		slip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -111,7 +123,7 @@ func _on_order_event(kind: String, order: Dictionary):
 		show_fresh()
 	elif kind == "failed":
 		UIStyle.sfx(self, "error", -12.0)
-		var text = "Bir masa beklemekten kalktı: %d %s." % [order["qty"], GameManager.dish_name(order["item"]).to_lower()]
+		var text = "Bir masa beklemekten kalktı: %d %s." % [order["qty"], GameManager.dish_lower(order["item"])]
 		if int(order.get("rep_lost", 0)) > 0:
 			text += " İtibar -1"
 		UIStyle.notify(self, text, "hata")
@@ -142,10 +154,10 @@ func refresh_buttons():
 		var o = r["order"]
 		var ok = GameManager.can_fulfill(GameManager.orders.find(o))
 		UIStyle.set_kind(r["btn"], "card", not ok)
-		r["btn"].tooltip_text = "%d %s: servis et" % [o["qty"], GameManager.dish_name(o["item"]).to_lower()] if ok else GameManager.missing_text(GameManager.order_needs(o))
+		r["btn"].tooltip_text = "%d %s: servis et" % [o["qty"], GameManager.dish_lower(o["item"])] if ok else GameManager.missing_text(GameManager.order_needs(o))
 	if more != null:
 		var rest = GameManager.orders.size() - rows.size()
-		more.text = "%d masa daha bekliyor" % rest if rest > 0 else why_empty()
+		more.text = why_empty() if rest == 0 else "%d masa %sbekliyor" % [rest, "" if rows.is_empty() else "daha "]
 
 func why_empty() -> String:
 	if GameManager.menu.all(func(id): return GameManager.portions(id) < GameManager.ORDER_QTY[0]):

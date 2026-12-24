@@ -84,7 +84,7 @@ func test_oda_esyasi(t):
 	t.ok(i.why_place("kiler_rafi", Vector2i(-1, 0), -1, "w0") != "" and i.place("flama", Vector2i(-1, 0), 0, "w0"), "yatağın arkasına yalnız asılan süs")
 	t.ok(i.place("fici_istifi", Vector2i(4, 0), 0) and i.why_place("kasa", Vector2i(4, 0), -1, "s0") != "", "fıçı istifi")
 	i.commit()
-	t.ok(not i.arranged and i.order_tables().is_empty(), "oda eşyası masa kuralını başlatmaz")
+	t.ok(not i.arranged and i.order_tables().size() == 2, "oda eşyası masa sayılmaz")
 	i.arranged = true
 	t.ok(i.order_tables().size() == 2, "sipariş yataktan gelmez")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(i.to_save()))
@@ -95,23 +95,22 @@ func test_oda_esyasi(t):
 	t.ok(again.rooms.is_empty() and again.store.get("yatak", 0) == 2 and again.store.get("fici_istifi", 0) == 1, "odasız kalan eşya depoya")
 	d.erase("rooms"); d.erase("keep_beer")
 	again.from_save(d, 6)
-	t.ok(again.rooms.is_empty() and again.keep_beer, "odasız eski kayıt açılır")
+	t.ok(again.rooms.is_empty(), "odasız eski kayıt açılır")
 
 
-func test_fici_istifi_bira_saklar(t):
+func test_fici_istifi_stok(t):
 	var i = _rich(t)
 	var g = t.gm()
 	i.open_cell(Vector2i(4, 0)); i.open_cell(Vector2i(4, 1))
-	var before: int = g.beer_reserve()
-	i.place("fici_istifi", Vector2i(4, 0), 0)
-	t.ok(g.beer_reserve() == before, "Bitti denmeden saklamaz")
 	i.commit()
-	t.ok(g.beer_reserve() == before + 40, "bir istif 40 bira saklar")
-	i.set_keep_beer(false)
-	t.ok(g.beer_reserve() == before, "kapatınca satılır")
-	i.set_keep_beer(true)
+	i.begin()
+	var before: int = g.beer_goal()
+	i.place("fici_istifi", Vector2i(4, 0), 0)
+	t.ok(g.beer_goal() == before, "Bitti denmeden artmaz")
+	i.commit()
+	t.ok(g.beer_goal() == before + 40, "bir istif 40 bira ekler")
 	i.begin(); i.place("fici_istifi", Vector2i(4, 1), 0); i.commit()
-	t.ok(g.beer_reserve() == before + 80, "iki istif 80")
+	t.ok(g.beer_goal() == before + 80, "iki istif 80")
 
 
 func test_raftan_oda_acilir(t):
@@ -152,13 +151,9 @@ func test_raftan_oda_acilir(t):
 	ui.drop()
 	await t.frames(2)
 	t.ok(i.items.size() == 4 and ui.view.groups.size() == 5 and not t.paused, "yatak ve istif kondu")
-	t.ok(not ui.barrel_btn.visible, "raf açıkken fıçı düğmesi yok")
 	await t.click("Bitti")
 	await t.frames(3)
-	t.ok(ui.barrel_btn.visible and t.gm().beer_reserve() >= 40, "istif bira saklar: %s" % ui.barrel_btn.text)
-	t.ok(not ui.barrel_btn.get_global_rect().intersects(ui.fit_btn.get_global_rect()), "düğmeler üst üste binmez")
-	ui.barrel_btn.pressed.emit()
-	t.ok(not i.keep_beer, "düğme saklamayı kapatır")
+	t.ok(i.beer_kept() == 40, "istif stoku büyütür")
 	var out := []
 	for g in ui.view.groups:
 		if g.id in ["yatak", "fici_istifi"]:

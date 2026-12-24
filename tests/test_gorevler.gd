@@ -117,16 +117,18 @@ func test_kazan_kacir(t):
 			g.reputation = 25
 			g.start_next_week("gift")
 			g.skip_feast()
-			t.ok(g.order_slots() == (2 if id == "rival" and not ok else 3), "%s: yuva %d" % [ad, g.order_slots()])
+			var full: float = g.CROWD[0] + g.CROWD[1] * 25
+			var less: float = full * (g.CROWD_PENALTY if id == "rival" and not ok else 1.0)
+			g.reputation = 25
+			t.ok(is_equal_approx(g.crowd(), less), "%s: kalabalık %.1f" % [ad, g.crowd()])
 			t.ok(m.guests.speech_ui.is_talking() and m.guests.speech_ui.note.text == ("Görev tamam: +%d hatır" % gain if ok else "Görev tutmadı"), ad + ": sonuç sözü")
 			m = await reopen(t)
-			t.ok(g.order_slots() == (2 if id == "rival" and not ok else 3) and g.quest_last.is_empty() and g.favors == gain, ad + ": yeni hafta kaydı")
-			g.reputation = 0
-			t.ok(g.order_slots() == 1, "en az bir yuva kalır")
+			t.ok(is_equal_approx(g.crowd(), less) and g.quest_last.is_empty() and g.favors == gain, ad + ": yeni hafta kaydı")
 			g.reputation = 25
 			g.week_pending = true
 			g.start_next_week("gift")
-			t.ok(g.order_slots() == 3, "ceza bir hafta sürer")
+			g.reputation = 25
+			t.ok(is_equal_approx(g.crowd(), full), "ceza bir hafta sürer")
 			t.paused = false
 
 func test_soz_eksik_ve_onceki(t):
@@ -144,7 +146,7 @@ func test_soz_eksik_ve_onceki(t):
 func test_hanci_hedefi(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	for d in [[0, 0, 20], [40, 0, 40], [200, 0, 105], [500, 6, 420], [200, 6, 200]]:
+	for d in [[0, 0, 20], [40, 0, 40], [200, 0, 200], [500, 6, 500]]:
 		g.tavern_level = d[1]
 		t.ok(g.rival_target(d[0]) == d[2], "geçen hafta %d, sv.%d: hedef %d" % [d[0], d[1], g.rival_target(d[0])])
 	g.tavern_level = 1
@@ -235,7 +237,8 @@ func test_siradan_kosullar(t):
 	g.orders = []
 	var before: Array = gu.speech_lines()
 	g.tavern_level = 1; g.last_roll = 7; g.week_time = g.WEEK_LENGTH * 0.85; g.workers_total = 8
-	g.feast = g.make_feast(1, "wood", 6); g.orders = [g.new_order()]
+	g.feast = g.make_feast(1, "wood", 6); g.resources["beer"] = 60
+	g.orders = [g.new_order({"no": -1, "kind": "bar"})]
 	m.attach_token(m.get_node("WorldMap/Tree"), 12)
 	m.unlocked.append([0, 0, ""])
 	t.ok(gu.speech_lines().size() == 25 and before.size() == 15, "koşulsuz %d, hepsi %d" % [before.size(), gu.speech_lines().size()])

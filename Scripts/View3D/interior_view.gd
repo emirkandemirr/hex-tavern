@@ -59,7 +59,6 @@ var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duva
 var fires: Array = []          # [ışık, güç, faz]
 var life := Life.new()          # oturanların hareketi
 var night := 0.0
-var crowd := 0.3               # dolu masa payı
 var ordering: Array = []       # siparişi süren masaların numaraları
 var barkeep: Node3D            # tezgâhtaki; Rıza ile aynı model
 var helper: Node3D             # Rıza misafirken tezgâha bakan
@@ -707,7 +706,7 @@ func layout(g: Group, used := {}):
 		life.give_mug(person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel), put(n, "kupa", inner.x, inner.y, top, t))
 
 
-# Gündüz ilk masa doludur, öbürlerine müşteriler gelir, bir süre oturur, gider. Akşam masa masa dolar. Siparişi süren masa hep doludur.
+# Kim otursun: masadakiler gerçek müşteridir (GameManager.orders, eating)
 func wanted(s: Life.Sitter) -> bool:
 	if s.guest != "":
 		return s.guest in visiting
@@ -715,16 +714,17 @@ func wanted(s: Life.Sitter) -> bool:
 		return GameManager.is_evening()
 	if s.bed:      # biraz oturulduktan sonra odasına çıkar
 		return GameManager.week_progress() >= BEDTIME
-	var tables := groups.filter(func(g): return g.id in Rules.SEATED)
-	for i in tables.size():
-		if tables[i].node == s.table:
-			return tables[i] == held or tables[i].no in ordering or float(i) / tables.size() < crowd \
-					or not GameManager.is_evening() and fposmod(GameManager.week_time / VISIT + i * 0.382, 1.0) < 0.62
+	for g in groups:
+		if g.node == s.table:
+			if g.id in Rules.TABLES:      # sipariş veren ya da yiyen masa doludur, öbürü boştur
+				return g == held or g.no in ordering
+			return GameManager.is_evening() or fposmod(GameManager.week_time / VISIT, 1.0) < 0.62      # zar masası
 	return true
 
 
 # Kapıdan tabureye: hücrelerin kenarından dolaşır, masanın ve tezgâhın içinden geçmez
 func route(to: Vector3) -> PackedVector3Array:
+	var gate := Shell.at(Rules.entrance(rules.cells))
 	for c in rules.rooms:      # odanın içi: misafir kapısına kadar salondan, sonra hücreden hücreye
 		if c in Rules.GUEST and Vector2(to.x - Shell.at(c).x, to.z - Shell.at(c).z).length() < 1.0:
 			var gate_at := Shell.at(Rules.GUEST_GATE)
@@ -735,6 +735,13 @@ func route(to: Vector3) -> PackedVector3Array:
 			way.append(Vector3(to.x + 0.5, 0, to.z + 0.1))      # yatağın yanından
 			way.append(Vector3(to.x, 0, to.z))
 			return way
+	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25)])
+	out.append_array(path(gate + Vector3(0, 0, 1.0), to))
+	return out
+
+
+# Salonda iki yer arası: hücrelerin kenarından
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var star := AStar3D.new()
 	var ids := {}
 	var spots := {}            # köşe ve kenar ortası -> [toplam merkez, kaç hücre]
@@ -768,10 +775,9 @@ func route(to: Vector3) -> PackedVector3Array:
 			for i in 12:
 				if bare or i % 2 == 0:
 					star.connect_points(mid, ids[ring[i]])
-	var gate := Shell.at(Rules.entrance(rules.cells))
 	var goal := Vector3(to.x, 0, to.z)
-	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25)])
-	out.append_array(star.get_point_path(star.get_closest_point(gate + Vector3(0, 0, 1.0)), star.get_closest_point(goal)))
+	var out := PackedVector3Array()
+	out.append_array(star.get_point_path(star.get_closest_point(from), star.get_closest_point(goal)))
 	out.append(goal)
 	return out
 
@@ -849,12 +855,102 @@ func _process(dt: float):
 	for g in groups:
 		g.drop = move_toward(g.drop, 0.0, dt * 5.0)
 		g.node.position.y = g.lift + 0.16 * g.drop * g.drop
-	var p := GameManager.week_progress()
-	crowd = 0.3 if p < GameManager.EVENING else remap(clampf(p, GameManager.EVENING, 0.88), GameManager.EVENING, 0.88, 0.3, 1.0)
-	ordering = GameManager.orders.map(func(o): return int(o.get("table", -1)))
+	ordering = (GameManager.orders + GameManager.eating).map(func(o): return int(o.get("table", -1)))
+	_serve(dt)
 	life.expect(wanted, not seen)
 	seen = true
 	life.tick(dt, night, held.node if held != null else null)
+
+
+# ---------- garsonlar ----------
+# Kural sipariş başına kalan süreyi verir (order["serve"]); garson o sürede tezgâhtan masaya varır, sonra döner. Yalnız görünüş.
+class Waiter:
+	var body: Node3D
+	var legs: Array = []
+	var load := {}                         # yemek adı -> tepsideki model
+	var order := {}                        # taşıdığı sipariş; {} = boşta
+	var path := PackedVector3Array()
+	var gone := 0.0
+	var home := Vector3.ZERO
+
+
+const TRAY := {"beer": "kupa", "grill": "tabak", "stew": "tabak"}
+var staff: Array[Waiter] = []
+
+
+func _hire() -> Waiter:
+	var w := Waiter.new()
+	w.body = model("char_waiter")
+	add_child(w.body)
+	for d in ["leg_l", "leg_r"]:
+		w.legs.append(w.body.find_child(d, true, false))
+	var tray := w.body.find_child("tray", true, false) as Node3D
+	for id in TRAY:
+		w.load[id] = _child(tray)
+		for x in ([-0.045, 0.045] if id == "beer" else [0.0]):
+			put(w.load[id], TRAY[id], x, 0, 0.014, 0, 0.8)
+		w.load[id].visible = false
+	w.home = Shell.at(Rules.COUNTER) + to3(0.75 - 0.3 * (staff.size() % 3), -0.72 - 0.24 * (staff.size() / 3))
+	w.body.position = w.home
+	staff.append(w)
+	return w
+
+
+func _serve(dt: float):
+	while staff.size() < mini(GameManager.waiters, 6):
+		_hire()
+	while staff.size() > mini(GameManager.waiters, 6):
+		var w: Waiter = staff.pop_back()
+		w.body.queue_free()
+	var live := GameManager.orders.filter(func(o): return o.has("serve"))
+	for w in staff:
+		if not w.order.is_empty() and not live.any(func(o): return is_same(o, w.order)):      # verdi ya da oyuncu önce davrandı
+			w.order = {}
+			w.path = path(w.body.position, w.home)
+			w.gone = 0.0
+			for id in w.load: w.load[id].visible = false
+	for o in live:
+		if staff.any(func(w): return is_same(w.order, o)):
+			continue
+		for w in staff:
+			if w.order.is_empty():
+				w.order = o
+				var g := group_of(int(o["table"]))
+				var to: Vector3 = Shell.at(g.cell) if g != null else Shell.at(Rules.COUNTER) + to3(0.3, -0.9)
+				w.path = path(w.body.position, to)
+				if g != null and w.path.size() > 1:      # masanın içine girmez, kenarında durur
+					w.path[-1] = to + (w.path[-2] - to).limit_length(0.72)
+				w.gone = 0.0
+				for id in w.load: w.load[id].visible = id == o["item"]
+				break
+	for w in staff:
+		_step_waiter(w, dt)
+
+
+func _step_waiter(w: Waiter, dt: float):
+	var full := Life._length(w.path)
+	if w.path.size() < 2 or w.gone >= full:
+		for l in w.legs: l.rotation.x = 0.0
+		if w.order.is_empty():
+			w.body.rotation.y = lerp_angle(w.body.rotation.y, 0.0, 1.0 - exp(-8.0 * dt))
+		return
+	var pace := 1.7 if w.order.is_empty() else maxf(0.9, (full - w.gone) / maxf(0.05, w.order.get("serve", 0.0)))
+	w.gone += dt * minf(pace, 4.0)
+	var left := w.gone
+	for i in range(1, w.path.size()):
+		var a := w.path[i - 1]
+		var step := a.distance_to(w.path[i])
+		if left > step and i < w.path.size() - 1:
+			left -= step
+			continue
+		var way := w.path[i] - a
+		if way.length() > 0.01:
+			w.body.rotation.y = lerp_angle(w.body.rotation.y, atan2(way.x, way.z), 1.0 - exp(-12.0 * dt))
+		var swing := sin(w.gone * 11.0)
+		w.body.position = a + way * minf(1.0, left / maxf(step, 0.001)) + Vector3(0, 0.025 * absf(swing), 0)
+		w.legs[0].rotation.x = swing * 0.5
+		w.legs[1].rotation.x = -swing * 0.5
+		return
 
 
 # ---------- görev misafirleri ----------

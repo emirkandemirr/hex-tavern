@@ -8,6 +8,8 @@ const WORK := {      # iş -> [ses, dB]
 	"wood": [preload(DIR + "chop.wav"), -13.0],
 	"stone": [preload(DIR + "pick.wav"), -17.0],
 	"wheat": [preload(DIR + "scythe.wav"), -17.0],
+	"fish": [preload(DIR + "scythe.wav"), -22.0],
+	"game": [preload(DIR + "scythe.wav"), -22.0],
 }
 const LAUGHS := [preload(DIR + "laugh1.wav"), preload(DIR + "laugh2.wav"), preload(DIR + "laugh3.wav")]
 const CLINK := preload(DIR + "clink.wav")

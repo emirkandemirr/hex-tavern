@@ -113,11 +113,14 @@ func test_taverna_yukseltme(t):
 		g.resources["stone"] += 1
 		m.upgrade_tavern()
 		t.ok(g.tavern_level == n and g.resources["gold"] == 0 and g.resources["wood"] == 0 and g.resources["stone"] == 0, "sv.%d maliyeti" % n)
-	g.resources.merge({"gold": 9999, "wood": 9999, "stone": 9999, "beer": 1}, true)
+	g.resources.merge({"gold": 9999, "wood": 9999, "stone": 9999, "beer": 5}, true)
 	m.upgrade_tavern()
 	t.ok(g.tavern_level == g.MAX_TAVERN_LEVEL and g.resources["gold"] == 9999, "en üst seviyede harcamamalı")
-	m.get_node("WorldMap/Tavern").satis_tek()
-	t.ok(g.resources["gold"] == 9999 + 10 + 3 * g.MAX_TAVERN_LEVEL and g.resources["beer"] == 0, "bira fiyatı seviyeyle artmalı")
+	t.ok(absf(g.dish_price("beer") - 18.0 * (1.0 + 0.1 * g.MAX_TAVERN_LEVEL)) < 0.01, "fiyat seviyeyle artmalı")
+	g.orders = []; g.eating = []
+	var tav = m.get_node("WorldMap/Tavern")
+	for i in 200: tav._process(0.1)
+	t.ok(g.resources["beer"] >= 5 and g.resources["gold"] == 9999, "bira kendiliğinden satılmaz")
 
 func test_siparis_suresi(t):
 	await quiet(t)
@@ -126,12 +129,12 @@ func test_siparis_suresi(t):
 	for i in 2:
 		g.orders = [{"item": "beer", "qty": 2, "reward": 50, "left": 0.5}]
 		g.resources["beer"] = 5
-		t.ok(g.beer_reserve() == 2, "bira siparişe ayrılmalı")
+		t.ok(g.reserved("beer") == 2 and g.portions("beer") == 3, "bira siparişe ayrılmalı")
 		g.tick_orders(0.4)
 		t.ok(g.orders.size() == 1, "süre dolmadan silinmemeli")
 		g.tick_orders(0.2)
 		t.ok(g.orders.is_empty() and g.reputation == 0 and g.week_stats["failed"] == i + 1, "süresi dolan sipariş (%d)" % i)
-	t.ok(g.resources["beer"] == 5 and g.beer_reserve() == 0 and not g.fulfill_order(0), "dolan sipariş kaynak almamalı")
+	t.ok(g.resources["beer"] == 5 and g.reserved("beer") == 0 and not g.fulfill_order(0), "dolan sipariş kaynak almamalı")
 
 # Yüklü işçiye tıklamayla yeni emir verilince taşıdığı mal kaybolmamalı
 func test_isci_yuku_kaybolmaz(t):

@@ -201,7 +201,7 @@ func test_menu_duzeni(t):
 		m.set_menu_info(id)
 		t.ok(m.menu_info_label.text != "" and m.menu_info_label.get_minimum_size().x < 1340, "bilgi metni: " + id)
 	g.tavern_level = 0
-	t.ok(m.info_text("tavern") == "Bira fiyatı 10 yerine 13 altın, turda işlenen bira 2 yerine 3", m.info_text("tavern"))
+	t.ok(m.info_text("tavern") == "Yeni masaya yer açar. Bütün fiyatlar %10 artar, turda işlenen bira 2 yerine 3", m.info_text("tavern"))
 	var r: Rect2 = m.token_button.get_global_rect()
 	await click(t, Vector2(r.end.x - 5, r.get_center().y))
 	t.ok(g.token_hand != 0 and g.tokens_bought == 1, "jeton düğmesinin sağ kenarı jeton almalı")
@@ -269,9 +269,10 @@ func test_siparis_olayi(t):
 	var got = []
 	var on = func(k, o): got.append([k, o.get("rep_lost", -1), o.get("total", 0)])
 	g.order_event.connect(on)
+	g.resources["beer"] = 20
 	g.order_cooldown = 0.0
 	g.tick_orders(0.01)
-	t.ok(got.size() == 1 and got[0][0] == "new" and got[0][2] == g.ORDER_TIME, "yeni sipariş olayı")
+	t.ok(got.size() == 1 and got[0][0] == "new" and got[0][2] in [50.0, 70.0, 110.0], "yeni sipariş olayı")
 	g.order_cooldown = 1000.0
 	g.reputation = 1
 	g.tick_orders(200.0)

@@ -168,6 +168,7 @@ func pick_wild(gift: bool):
 		wild[k] = near.pop_front()
 		if gift:
 			do_unlock(wild[k], k)
+			unlocked.push_front(unlocked.pop_back())      # hediye son bölge sayılmaz: boştan sonraki koruma bozulmasın
 			gift_cells += 1
 
 # Görünüm ve ipucu bunu kullanır: sisli hücrenin izi, gösterilecek bir şey yoksa ""
@@ -242,6 +243,7 @@ var goal_step: Label         # "Hedef 3/8"
 var goal_count: Label        # "0/2"
 var goal_panel: PanelContainer
 var orders_panel: Control
+var menu_board: Control      # Scripts/UI/menu_ui.gd: tahtadaki tarifler
 var guests: Node             # Scripts/Managers/guests.gd: görev misafirleri ve sözler
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
 var new_game_panel: PanelContainer
@@ -278,6 +280,7 @@ func _ready():
 	
 	update_ui_all()
 	update_worker_counts()
+	setup_food_labels()
 	for l in [gold_label, wood_label, wheat_label, stone_label, beer_label]:
 		if l:
 			l.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03))
@@ -289,6 +292,10 @@ func _ready():
 	tips = preload("res://Scripts/UI/tips_ui.gd").new()
 	restore_from_save(save)
 	pick_wild(not save.is_empty())
+	if not save.is_empty() and not save.has("wild"):
+		tips.news("Yenilik: bira artık kendi kendine satılmıyor. Müşteri masada ister; soldaki fişe basar ya da garson alırsın. Tarifleri Menü düğmesinden seç.")
+		if gift_cells > 0:
+			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
 	win_seen = GameManager.goals_done()   # kayıt zaten bitmişse tebrik paneli açılmaz
 	setup_audio()
 	setup_goal_ui()
@@ -296,6 +303,13 @@ func _ready():
 	var ou = preload("res://Scripts/UI/orders_ui.gd").new()
 	$CanvasLayer.add_child(ou)
 	orders_panel = ou
+	menu_board = preload("res://Scripts/UI/menu_ui.gd").new()
+	menu_board.setup(self)
+	$CanvasLayer.add_child(menu_board)
+	ou.menu_btn.pressed.connect(menu_board.toggle)
+	var trader = preload("res://Scripts/UI/trader_ui.gd").new()
+	trader.setup(self)
+	$CanvasLayer.add_child(trader)
 	place_orders_panel()
 	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())
@@ -317,6 +331,7 @@ func _ready():
 		update_goal_ui()
 		save_now.call_deferred())
 	GameManager.quest_changed.connect(func(): save_now.call_deferred())
+	GameManager.dish_learned.connect(func(id): tips.notify("Menüye asıldı: %s. Artık masalar isteyebilir." % GameManager.dish_lower(id), "iyi"))
 	GameManager.beds_paid.connect(func(n, gold): tips.notify("Misafir odası: gece kalan %d kişi %d altın bıraktı." % [n, gold], "iyi"))
 	setup_view3d()
 	setup_interior()
@@ -1104,6 +1119,8 @@ func _on_resource_changed(type, amount):
 		if stone_label: stone_label.text = str(amount)
 	elif type == "beer":
 		if beer_label: beer_label.text = str(amount)
+	elif food_labels.has(type):
+		food_labels[type].text = str(amount)
 
 # Taverna ve zar turunda kaynak bir karede onlarca kez değişir; kart, hedef ve kiriş kare başına bir kez yenilenir
 var ui_stale = false
@@ -1120,6 +1137,7 @@ func update_ui_all():
 	if wheat_label: wheat_label.text = str(GameManager.resources["wheat"])
 	if stone_label: stone_label.text = str(GameManager.resources["stone"])
 	if beer_label: beer_label.text = str(GameManager.resources["beer"])
+	for type in food_labels: food_labels[type].text = str(GameManager.resources[type])
 
 func update_worker_counts():
 	var count = {}
@@ -1210,7 +1228,21 @@ func setup_grade():
 # ---------------- UI TEMASI ----------------
 var beam: Panel              # kaynak kirişi
 var worker_info = {}         # işçi düğmesi -> {cost, count}
-const BEAM_ICON = 58.0
+const BEAM_ICON = 48.0
+var food_labels = {}         # "fish", "game" -> Label
+
+# Balık ve av eti: sahnedeki beş ikonun eşi, buğdaydan sonra
+func setup_food_labels():
+	for type in ["game", "fish"]:
+		var icon = TextureRect.new()
+		icon.texture = load(KIT_UI + "icon_%s.png" % type)
+		var l = Label.new()
+		l.text = str(GameManager.resources[type])
+		icon.add_child(l)
+		var row = $CanvasLayer/ResourcePanel
+		row.add_child(icon)
+		row.move_child(icon, wheat_label.get_parent().get_index() + 1)
+		food_labels[type] = l
 
 func setup_ui_theme():
 	var layer = $CanvasLayer
@@ -1296,7 +1328,8 @@ func setup_beam():
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	row.custom_minimum_size = Vector2.ZERO
 	var tip_texts = {stone_label: "Taş", wood_label: "Odun", wheat_label: "Buğday: 4 tanesi 1 bira eder", gold_label: "Altın",
-		beer_label: "Bira: siparişe ayrılmayanı kendiliğinden satılır"}
+		beer_label: "Bira: müşteri masada ister", food_labels["fish"]: "Balık: 2 tanesi ve 1 odun bir ızgara eder",
+		food_labels["game"]: "Av eti: 2 tanesi ve 2 buğday bir yahni eder"}
 	for l in tip_texts:
 		var icon: TextureRect = l.get_parent()
 		icon.texture = UIStyle.art(icon.texture.resource_path, int(BEAM_ICON))
@@ -1305,34 +1338,34 @@ func setup_beam():
 		icon.custom_minimum_size = Vector2(BEAM_ICON, BEAM_ICON)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		icon.tooltip_text = tip_texts[l]
-		UIStyle.label(l, 34)
+		UIStyle.label(l, 30)
 		UIStyle.title(l)
 		l.add_theme_constant_override("outline_size", 8)
 		l.scale = Vector2.ONE
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.position = Vector2(BEAM_ICON + 8, 0)
+		l.position = Vector2(BEAM_ICON + 6, 0)
 		l.size = Vector2(0, BEAM_ICON)
 	fit_beam()
 
 func fit_beam():
 	if beam == null:
 		return
-	var labels = [stone_label, wood_label, wheat_label, gold_label, beer_label]
-	var widest = 58.0            # üç basamak; kiriş her sayıda oynamasın
+	var labels = [stone_label, wood_label, wheat_label, gold_label, beer_label] + food_labels.values()
+	var widest = 50.0            # üç basamak; kiriş her sayıda oynamasın
 	for l in labels:
 		widest = maxf(widest, l.get_minimum_size().x)
 	if beam.get_meta("widest", 0.0) == widest:
 		return
 	beam.set_meta("widest", widest)
-	var step = BEAM_ICON + 8 + widest + 22
-	var w = step * labels.size() - 22 + 100
-	beam.position = Vector2(roundf((1920 - w) / 2.0), 12)
-	beam.size = Vector2(w, 88)
+	var step = BEAM_ICON + 6 + widest + 16
+	var w = step * labels.size() - 16 + 84
+	beam.position = Vector2(maxf(roundf((1920 - w) / 2.0), 476.0), 12)      # soldaki hedef panosuna değmesin
+	beam.size = Vector2(w, 80)
 	var row = $CanvasLayer/ResourcePanel
 	row.add_theme_constant_override("separation", roundi(step - BEAM_ICON))
-	row.position = beam.position + Vector2(48, 13)
+	row.position = beam.position + Vector2(42, 15)
 	row.reset_size()
 
 # ---------------- HEDEF UI ----------------

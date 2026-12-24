@@ -44,7 +44,7 @@ func test_eski_kayitlar(t):
 		write_save(g, d)
 		t.ok(not g.load_game().is_empty(), "sv.%d açılmadı" % n)
 		t.ok(g.tavern_level == n and g.interior.cells == Interior.GROW.slice(0, n), "sv.%d hücreler %s" % [n, g.interior.cells])
-		t.ok(g.resources["gold"] == 270 and g.beer_base_price() == 10 + 3 * n and g.beer_batch() == 2 + n and g.week == 7, "sv.%d altın, fiyat, tur" % n)
+		t.ok(g.resources["gold"] == 270 and absf(g.dish_price("beer") - 18 * (1 + 0.1 * n)) < 0.01 and g.beer_batch() == 2 + n and g.week == 7, "sv.%d altın, fiyat, tur" % n)
 		t.ok(g.orders.size() == 2 and g.orders[0]["reward"] == 303 and g.orders[1]["left"] == 150.0 and g.orders[0]["table"] == -1, "sv.%d siparişler" % n)
 		t.ok(at(g.interior) == [[1, "masa_altigen", C], [2, "masa_altigen", Q]] and not g.interior.arranged and g.interior.store.is_empty(), "sv.%d hediye masalar" % n)
 	t.ok(g.interior.table_kind(C) == "hot" and g.interior.table_kind(Q) == "quiet", "biri sıcak, biri kuytu")
@@ -87,7 +87,8 @@ func test_kaydet_yukle(t):
 	i.place("masa_fici", Vector2i(0, 1), 1)
 	i.put_away(2)
 	i.commit()
-	for k in 3: g.orders.append(g.new_order())
+	g.resources["beer"] = 50
+	for seat in i.order_tables(): g.orders.append(g.new_order(seat))
 	var tables = g.orders.map(func(o): return o["table"])
 	var sorted = tables.duplicate(); sorted.sort()
 	t.ok(sorted == [1, 3, 4], "her masadan bir sipariş %s" % [tables])
@@ -260,91 +261,73 @@ func test_bitti(t):
 	g.tavern_grew.connect(on)
 	i.begin()
 	i.open_next(); i.open_next()
-	t.ok(g.tavern_level == 0 and g.beer_base_price() == 10 and g.beer_batch() == 2 and grew == [] and i.next_cost() == g.tavern_cost(3), "Bitti'ye dek seviye aynı, bedel sırası ilerler")
+	t.ok(g.tavern_level == 0 and absf(g.dish_price("beer") - 18) < 0.01 and g.beer_batch() == 2 and grew == [] and i.next_cost() == g.tavern_cost(3), "Bitti'ye dek seviye aynı, bedel sırası ilerler")
 	t.ok(not i.commit() and g.tavern_level == 2 and grew == [2] and not i.arranged, "hücre açmak kuralı başlatmaz")
 	i.begin(); i.move(1, C, 3)
 	t.ok(not i.commit() and not i.arranged, "yalnız dönüş başlatmaz")
 	i.begin(); i.move(1, Vector2i(1, 0), 3)
-	t.ok(i.order_tables().is_empty() and i.commit() and i.arranged and grew == [2], "taşımak başlatır")
+	t.ok(i.order_tables().size() == 2 and i.commit() and i.arranged and grew == [2], "taşımak başlatır")
 	i.begin(); i.put_away(1)
 	t.ok(i.order_tables().size() == 2 and not i.commit() and i.order_tables() == [{"no": 2, "kind": "quiet"}], "taslakta siparişler eski masalardan")
 	g.tavern_grew.disconnect(on)
 	g.reset_game()
 
 # ---------- 5: siparişler ----------
-# 0.5.x'teki new_order(): bilerek donmuş kopya, oyundaki değişince buna dokunma
-func order_05(g) -> Dictionary:
-	var items = ["beer", "beer", "wheat", "wood", "stone"]
-	var item = items[randi() % items.size()]
-	var qty = randi_range(2, 3) + mini(g.reputation / 5, 3)
-	if item != "beer":
-		qty *= 3
-	var reward = int(qty * {"beer": 18, "wheat": 7, "wood": 7, "stone": 9}[item] * 1.5 * (1.25 if g.perk == "patient" else 1.0))
-	var time = 100.0 * (1.5 if g.perk == "patient" else 1.0) * (1.25 if "loyal" in g.medals else 1.0)
-	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": -1}
-
-func test_dosemeyen_ayni(t):
-	var g = t.gm()
-	for s in 60:
-		g.reset_game()
-		g.tavern_level = s % 7
-		g.interior.from_save({}, g.tavern_level)
-		g.reputation = s
-		g.perk = ["", "patient", "crowd"][s % 3]
-		if s % 2: g.medals = ["loyal"]
-		seed(s)
-		var old = range(5).map(func(_k): return order_05(g))
-		seed(s)
-		var fresh = range(5).map(func(_k): return g.new_order())
-		t.ok(old == fresh, "tohum %d: %s yerine %s" % [s, old, fresh])
-	g.reset_game()
-
 func test_masa_siparisleri(t):
 	var g = t.gm()
-	for lv in 7:
-		g.reset_game()
-		g.tavern_level = lv
-		g.interior.from_save({}, lv)
-		g.interior.arranged = true
-		g.interior.items.pop_back()      # yalnız sıcak
-		var unit = [27, 27, 32, 38, 44, 50, 56][lv]
+	g.reset_game()
+	g.resources.merge({"beer": 500, "fish": 500, "game": 500, "wood": 500, "wheat": 500}, true)
+	g.tavern_level = 2
+	g.menu = ["beer", "grill", "stew"]
+	seed(4)
+	for kind in g.SEATS:
+		var s = g.SEATS[kind]
+		var seen := {}
 		for perk in ["", "crowd", "patient"]:
 			g.perk = perk
-			for k in 10:
-				var o = g.new_order()
-				t.ok(o["item"] == "beer" and o["table"] == 1 and o["reward"] == int(o["qty"] * unit * (1.25 if perk == "patient" else 1.0)) and o["total"] == (150.0 if perk == "patient" else 100.0), "sıcak sv.%d %s: %s" % [lv, perk, o])
-	# ödül doğarken yazılır
+			for k in 60:
+				var o = g.new_order({"no": 7, "kind": kind})
+				seen[o["item"]] = true
+				var pay: float = o["qty"] * g.dish_price(o["item"]) * s["pay"] * g.perk_mult("price") * g.perk_mult("order_reward")
+				if o["table"] != 7 or o["qty"] < 2 or o["qty"] > 4 or o["reward"] != roundi(pay) or o["total"] != s["wait"] * (1.5 if perk == "patient" else 1.0): t.ok(false, "%s %s: %s" % [kind, perk, o])
+		var want: Array = {"hot": ["grill", "stew"], "merry": ["beer"]}.get(kind, ["beer", "grill", "stew"])
+		t.ok(seen.size() == want.size() and want.all(func(w): return seen.has(w)), "%s ne ister: %s" % [kind, seen.keys()])
 	g.perk = ""
-	g.orders = [g.new_order()]
-	var was = g.orders[0]["reward"]
-	g.tavern_level = 0
-	t.ok(g.orders[0]["reward"] == was, "sonradan değişmez")
-	# o masanın açık siparişi var: yeni sipariş masasız, bugünkü kuralla
-	seed(3)
-	var old = order_05(g)
-	seed(3)
-	t.ok(g.new_order() == old, "boş masa yoksa eski kural")
-	# yalnız kuytu
+	g.menu = ["beer"]
+	t.ok(g.new_order({"no": 7, "kind": "hot"})["item"] == "beer", "yemek yoksa sıcak masa da bira ister")
+	g.resources["beer"] = 1
+	t.ok(g.new_order({"no": 7, "kind": "bar"}).is_empty(), "malzeme yoksa kimse istemez")
 	g.reset_game()
-	g.interior.arranged = true
-	g.interior.items.pop_front()
-	var seen := {}
-	for k in 300:
-		var o = g.new_order()
-		seen[o["item"]] = seen.get(o["item"], 0) + 1
-		if o["table"] != 2 or o["total"] != 150.0 or o["reward"] != int(o["qty"] * {"wheat": 7.875, "wood": 7.875, "stone": 10.125}[o["item"]]): t.ok(false, "kuytu %s" % o)
-	t.ok(seen.size() == 3 and not seen.has("beer") and seen.values().min() > 70, "eşit dağılım %s" % seen)
-	g.medals = ["loyal"]; g.perk = "patient"
-	var late = g.new_order()
-	t.ok(late["total"] == 150.0 * 1.5 * 1.25 and late["reward"] == int(late["qty"] * (10.125 if late["item"] == "stone" else 7.875) * 1.25), "süre ve ödül çarpanları")
-	# iki masa: ikisinden de gelir, biri doluysa öteki
+
+# Sipariş yalnız boş yere gelir, yiyen masa boşalınca döner; kuytu ikinci kez ister; her beş masada bir itibar
+func test_masa_dongusu(t):
+	var g = t.gm()
 	g.reset_game()
-	g.interior.arranged = true
-	var from := {}
-	for k in 60: from[g.new_order()["table"]] = true
-	t.ok(from.size() == 2 and from.has(1) and from.has(2), "rastgele masa %s" % from)
-	g.orders = [{"item": "beer", "qty": 1, "reward": 1, "left": 9.0, "total": 9.0, "table": 1}]
-	t.ok(range(20).all(func(_k): return g.new_order()["table"] == 2), "açık siparişi olan masadan gelmez")
+	g.resources["beer"] = 400
+	seed(2)
+	g.order_cooldown = 0.0
+	for k in 3:
+		g.order_cooldown = 0.0
+		g.tick_orders(0.01)
+	var seats: Array = g.orders.map(func(o): return o["table"])
+	t.ok(seats.size() == 3 and seats.has(-1) and seats.has(1) and seats.has(2), "tezgâh ve iki masa: %s" % [seats])
+	g.order_cooldown = 0.0
+	g.tick_orders(0.01)
+	t.ok(g.orders.size() == 3, "dolu masaya yeni müşteri oturmaz")
+	var quiet: Dictionary = g.orders.filter(func(o): return o["table"] == 2)[0]
+	t.ok(g.fulfill_order(g.orders.find(quiet)) and g.eating.size() == 1, "servis edilince yer içer")
+	g.order_cooldown = 1000.0
+	g.tick_orders(g.SEATS["quiet"]["eat"] + 0.1)
+	var again: Array = g.orders.filter(func(o): return o["table"] == 2)
+	t.ok(g.eating.is_empty() and again.size() == 1 and again[0]["round"] == 2, "kuytu masa ikinci kez ister")
+	g.fulfill_order(g.orders.find(again[0]))
+	g.tick_orders(g.SEATS["quiet"]["eat"] + 0.1)
+	t.ok(not g.orders.any(func(o): return o["table"] == 2) and g.eating.is_empty(), "sonra kalkar")
+	g.reputation = 0; g.happy = 0
+	for k in 5:
+		g.orders = [{"item": "beer", "qty": 2, "reward": 10, "left": 9.0, "total": 9.0, "table": -1, "kind": "bar", "round": 1}]
+		g.fulfill_order(0)
+	t.ok(g.reputation == 1, "beş masa bir itibar")
 	g.reset_game()
 
 # ---------- main.gd kapıları ----------

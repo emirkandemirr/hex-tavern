@@ -23,16 +23,15 @@ func test_sen_masa_kurali(t):
 	t.ok(i.table_kind(Vector2i(1, 1)) == "both" and i.table_kind(Vector2i(0, 2)) == "merry", "sahnenin yanı şen")
 	t.ok(i.why_place("sahne", Vector2i(1, 0)) != "", "ikinci sahne konmaz")
 	t.ok(i.place("zar_masasi", Vector2i(2, 2), 0) and g.resources["gold"] == 4450 and g.resources["stone"] == 4900, "zar masası bedeli")
-	t.ok(i.order_tables().is_empty() and i.commit() and i.order_tables().size() == 2, "Bitti kuralı başlatır, zar masasından sipariş gelmez")
-	var seen := {"both": {}, "merry": {}}
+	t.ok(i.commit() and i.order_tables().size() == 2, "zar masasından sipariş gelmez")
+	g.resources.merge({"beer": 50, "fish": 50, "wood": 5000}, true)
+	g.menu = ["beer", "grill"]
+	var seen := {}
 	seed(5)
-	for n in 400:
-		var o: Dictionary = g.new_order()
-		var kind: String = i.table_kind(i.item(o["table"])["c"])
-		seen[kind]["%s %d" % [o["item"], o["total"]]] = true
-		if kind == "merry" and o["reward"] != int(o["qty"] * g.ORDER_UNIT[o["item"]] * 1.5 * 1.25): t.ok(false, "şen ödül %s" % o)
-	t.ok(seen["merry"].size() == 4 and seen["merry"].keys().all(func(k): return k.ends_with(" 60")), "şen masa: dört mal, 60 sn")
-	t.ok(seen["both"].has("beer 100") and seen["both"].has("wood 60") and not seen["both"].has("wood 100"), "iki tür birden: bazen sıcak bazen şen")
+	for n in 100:
+		var o: Dictionary = g.new_order({"no": 1, "kind": "both"})
+		seen["%s %s" % [o["kind"], o["item"]]] = true
+	t.ok(seen.size() == 2 and seen.has("hot grill") and seen.has("merry beer"), "iki tür birden: bazen yemek bazen içki %s" % [seen.keys()])
 	i.begin()
 	i.put_away(i.item_at(Vector2i(0, 1))["no"])
 	t.ok(i.order_tables().any(func(x): return x["kind"] == "merry"), "taslakta eski düzen geçer")
