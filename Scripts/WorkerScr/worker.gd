@@ -3,11 +3,11 @@ const FXLib = preload("res://Scripts/FX/fx.gd")
 const FloatText = preload("res://Scripts/WorkerScr/float_text.gd")
 
 # -- DURUMLAR --
-enum State { IDLE, MOVING, HARVESTING, RETURNING }
+enum State { IDLE, MOVING, HARVESTING, RETURNING, HOMING, RESTING }      # akşam: tavernaya yürür, içeride kalır
 var current_state = State.IDLE
 
 # -- AYARLAR --
-var speed = 100
+var speed = 150
 var target_position = Vector2.ZERO
 var target_tree = null # Hedeflenen kaynak (Ağaç, Taş vb.)
 var home_base = null   # Ev (Taverna)
@@ -51,9 +51,24 @@ func _physics_process(delta):
 	# --- DURUM MAKİNESİ (Mantık) ---
 	match current_state:
 		State.IDLE:
-			pass
-			
+			if GameManager.is_evening():
+				eve_don()
+
+		State.HOMING:
+			if not GameManager.is_evening():
+				sabah()
+			else:
+				move_and_check_arrival(teslim_noktasi(home_base), delta, "home")
+
+		State.RESTING:
+			# hepsi aynı anda kapıdan çıkmasın
+			if not GameManager.is_evening() and GameManager.week_time >= get_index() % 24 * 0.12:
+				sabah()
+
 		State.MOVING:
+			if GameManager.is_evening() and tasinan_miktar == 0:
+				eve_don()
+				return
 			move_and_check_arrival(target_position, delta, "target")
 
 		State.RETURNING:
@@ -69,7 +84,7 @@ func _physics_process(delta):
 
 	# --- GÖRSEL CİLA (Sallanma Animasyonu) ---
 	# Eğer yürüyorsa sağa sola yatsın (Waddle effect)
-	if current_state == State.MOVING or current_state == State.RETURNING:
+	if current_state in [State.MOVING, State.RETURNING, State.HOMING]:
 		var sallanma_acisi = sin(Time.get_ticks_msec() * 0.015) * 10
 		if has_node("Sprite2D"):
 			$Sprite2D.rotation_degrees = sallanma_acisi
@@ -90,7 +105,10 @@ func move_and_check_arrival(target, delta, destination_type):
 
 # Varış Mantığı
 func on_arrival(place):
-	if place == "target" and tasinan_miktar > 0:
+	if place == "home":
+		current_state = State.RESTING
+		visible = false
+	elif place == "target" and tasinan_miktar > 0:
 		current_state = State.RETURNING   # eli dolu yürütüldü: yükü kaybetmeden eve
 	elif place == "target":
 		# Kaynağa vardık
@@ -124,13 +142,29 @@ func on_arrival(place):
 		tasinan_miktar = 0
 		
 		# Döngü: Mesleğim varsa tekrar işe dön
-		if is_instance_valid(bekleyen_kaynak):
+		if GameManager.is_evening():
+			eve_don()
+		elif is_instance_valid(bekleyen_kaynak):
 			go_harvest(bekleyen_kaynak)
 			bekleyen_kaynak = null
 		elif assigned_job != "none":
 			find_and_go_to_resource()
 		else:
 			current_state = State.IDLE
+
+# Akşam: iş biter, işçi tavernaya girer
+func eve_don():
+	if home_base == null:
+		return
+	target_tree = null
+	bekleyen_kaynak = null
+	current_state = State.HOMING
+
+func sabah():
+	visible = true
+	current_state = State.IDLE
+	if assigned_job != "none":
+		find_and_go_to_resource()
 
 func yuku_al():
 	tasinan_kaynak_turu = target_tree.resource_type
@@ -157,6 +191,9 @@ func teslim_noktasi(yapi: Node2D) -> Vector2:
 
 # -- ZEKA: En Yakın Kaynağı Bul --
 func find_and_go_to_resource():
+	if GameManager.is_evening():
+		eve_don()
+		return
 	var kaynaklar = get_tree().get_nodes_in_group("resources")
 	var en_yakin_kaynak = null
 	var en_kisa_mesafe = 999999.0
@@ -186,10 +223,13 @@ func yuk_ver(tur: String, miktar: int):
 	tasinan_kaynak_turu = tur
 	tasinan_miktar = miktar
 	carried_item_sprite.visible = true
+	visible = true
 	current_state = State.RETURNING
 
 # -- EMİRLER --
 func go_harvest(resource_node):
+	if GameManager.is_evening():
+		return
 	if current_state == State.HARVESTING:   # yarım iş bitsin, ayrılan miktar kaybolmasın
 		yuku_al()
 	if tasinan_miktar > 0:
@@ -202,6 +242,8 @@ func go_harvest(resource_node):
 	current_state = State.MOVING
 
 func move_to(pos: Vector2):
+	if GameManager.is_evening():
+		return
 	if current_state == State.HARVESTING:
 		yuku_al()
 	target_position = pos

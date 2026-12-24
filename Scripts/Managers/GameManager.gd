@@ -35,7 +35,7 @@ const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7}
 const HARVEST_TOOL = [1.0, 0.65, 0.4, 0.3]
 
 func harvest_time(kind: String) -> float:
-	return HARVEST_TIME[kind] * HARVEST_TOOL[clampi(tool_level, 0, HARVEST_TOOL.size() - 1)]
+	return DAY_HARVEST * HARVEST_TIME[kind] * HARVEST_TOOL[clampi(tool_level, 0, HARVEST_TOOL.size() - 1)]
 
 # Demirci sayisi kadar isciler seferde fazla tasir (en fazla 3)
 var tool_level: int = 0
@@ -105,6 +105,22 @@ const PERKS = {
 	"gift": {"name": "Cömert bir misafir", "desc": "Hemen +200 altın"},
 	"fame": {"name": "Ünlü bir ozan", "desc": "Hemen +2 itibar"},
 }
+
+# Gündüz işçiler toplar, taverna sakindir. Akşam işçiler tavernaya döner, müşteriler gelir ve biranın çoğu satılır.
+const EVENING = 0.7
+const EVENING_PRICE = 1.25      # akşam müşterisi cömerttir
+# Toplama günün %70'ine sığar: iş hızlanır ki haftalık üretim eskisi gibi kalsın (sim.sh ile ölçüldü)
+const DAY_HARVEST = 0.45
+
+func is_evening() -> bool:
+	return week_progress() >= EVENING
+
+# Tavernanın bir turda sattığı bira. Hafta boyu toplamı beer_batch() ile aynı kalır, yalnız akşama kayar.
+func sale_batch() -> int:
+	return ceili((beer_batch() - EVENING) / (1.0 - EVENING)) if is_evening() else 1
+
+func sale_price() -> int:
+	return int(beer_base_price() * perk_mult("beer_price") * (EVENING_PRICE if is_evening() else 1.0))
 
 func week_progress() -> float:
 	return clampf(week_time / WEEK_LENGTH, 0.0, 1.0)

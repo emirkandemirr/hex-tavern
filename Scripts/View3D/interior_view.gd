@@ -50,6 +50,9 @@ var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duva
 var fires: Array = []          # [ışık, güç, faz]
 var life := Life.new()          # oturanların hareketi
 var night := 0.0
+var crowd := 0.3               # dolu masa payı
+var ordering: Array = []       # siparişi süren masaların numaraları
+var seen := false              # geçen karede içerisi görünüyordu
 var rng := RandomNumberGenerator.new()
 var clock := 0.0
 var zoom := 1.0
@@ -82,6 +85,7 @@ func _ready():
 	glow.emission_energy_multiplier = 1.5
 	add_child(life)
 	life.rng.seed = 8
+	life.route = route
 	_light()
 	shell_root = _child(self)
 	loose = _child(self)
@@ -207,7 +211,12 @@ func person(parent: Node3D, who: String, x: float, y: float, rz := 0.0, z := 0.0
 	var tool := m.find_child("tool", true, false) as Node3D
 	if tool != null:
 		tool.visible = false   # içeride el boş
-	return life.add(m, arms, rng.randf() * 20.0, sit, parent)
+	var s := life.add(m, arms, rng.randf() * 20.0, sit, parent)
+	for d in ["leg_l", "leg_r"]:
+		var leg := m.find_child(d, true, false) as Node3D
+		if leg != null:
+			s.legs.append([leg, leg.rotation.x])
+	return s
 
 
 # ---------- sabit eşya ----------
@@ -273,8 +282,13 @@ func sync(animate := true):
 
 func layout_all():
 	var used := {}
+	var built := false
 	for g in groups:
+		var was := g.look
 		layout(g, used)
+		built = built or was != g.look
+	if built:
+		life.expect(wanted, true)
 
 
 func _add_group(no: int, id: String) -> Group:
@@ -511,6 +525,54 @@ func layout(g: Group, used := {}):
 		life.give_mug(person(n, s[1], p.x, p.y, t - PI / 2, 0.0, not barrel), put(n, "kupa", inner.x, inner.y, top, t))
 
 
+# Gündüz ilk masa doludur, akşam masa masa dolar. Siparişi süren masa hep doludur.
+func wanted(s: Life.Sitter) -> bool:
+	for i in groups.size():
+		if groups[i].node == s.table:
+			return groups[i] == held or groups[i].no in ordering or float(i) / groups.size() < crowd
+	return true
+
+
+# Kapıdan tabureye: hücrelerin kenarından dolaşır, masanın ve tezgâhın içinden geçmez
+func route(to: Vector3) -> PackedVector3Array:
+	var star := AStar3D.new()
+	var ids := {}
+	var spots := {}            # köşe ve kenar ortası -> [toplam merkez, kaç hücre]
+	var rings := {}
+	for c in Rules.START + rules.cells:
+		var o := Shell.at(c)
+		var ring := []
+		for i in 12:
+			var a := i * PI / 6.0
+			var p := o + Vector3(cos(a), 0, -sin(a)) * (1.0 if i % 2 == 1 else W)
+			var key := Vector2i(roundi(p.x * 20.0), roundi(p.z * 20.0))
+			var e: Array = spots.get(key, [p, Vector3.ZERO, 0, 3 if i % 2 == 1 else 2])      # köşeyi üç, kenarı iki hücre paylaşır
+			spots[key] = [p, e[1] + o, e[2] + 1, e[3]]
+			ring.append(key)
+		rings[c] = ring
+	for key in spots:
+		var e: Array = spots[key]
+		var inner: bool = e[2] == e[3]
+		ids[key] = ids.size()
+		# duvar dibindeki nokta içeri çekilir ve uzak sayılır
+		star.add_point(ids[key], e[0] if inner else (e[0] as Vector3).lerp(e[1] / e[2], 0.16), 1.0 if inner else 1.6)
+	for c in rings:
+		var ring: Array = rings[c]
+		for i in 12:
+			star.connect_points(ids[ring[i]], ids[ring[(i + 1) % 12]])
+		if group_at(c) == null and not c in [Rules.COUNTER, Rules.HEARTH]:
+			var mid := star.get_available_point_id()
+			star.add_point(mid, Shell.at(c))
+			for key in ring:
+				star.connect_points(mid, ids[key])
+	var gate := Shell.at(Rules.entrance(rules.cells))
+	var goal := Vector3(to.x, 0, to.z)
+	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25)])
+	out.append_array(star.get_point_path(star.get_closest_point(gate + Vector3(0, 0, 1.0)), star.get_closest_point(goal)))
+	out.append(goal)
+	return out
+
+
 # ---------- kamera ----------
 # Bütün hücreler (arsalar dahil) arayüzün arasında kalan boşluğa sığar: [ekran merkezi, yükseklik]
 func fit() -> Array:
@@ -575,6 +637,7 @@ func cell_under(mouse: Vector2) -> Vector2i:
 # ---------- her kare ----------
 func _process(dt: float):
 	if not is_visible_in_tree():
+		seen = false
 		return
 	clock += dt
 	_aim(dt)
@@ -583,6 +646,11 @@ func _process(dt: float):
 	for g in groups:
 		g.drop = move_toward(g.drop, 0.0, dt * 5.0)
 		g.node.position.y = g.lift + 0.16 * g.drop * g.drop
+	var p := GameManager.week_progress()
+	crowd = 0.3 if p < GameManager.EVENING else remap(clampf(p, GameManager.EVENING, 0.88), GameManager.EVENING, 0.88, 0.3, 1.0)
+	ordering = GameManager.orders.map(func(o): return int(o.get("table", -1)))
+	life.expect(wanted, not seen)
+	seen = true
 	life.tick(dt, night, held.node if held != null else null)
 
 

@@ -8,6 +8,9 @@ func _enter(t) -> Node:
 			if not m.interior_ui.busy: break
 			await t.process_frame
 		if on == 0: m.interior_ui.enter()
+	t.gm().week_time = t.gm().WEEK_LENGTH * 0.9      # akşam: bütün masalar dolu
+	m.interior_ui.view.set_process(false)
+	m.interior_ui.view.life.expect(func(_s): return true, true)
 	return m
 
 

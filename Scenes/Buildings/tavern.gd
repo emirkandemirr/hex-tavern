@@ -9,6 +9,7 @@ var production_speed = GameManager.TAVERN_TURN # Kaç saniyede bir üretim/satı
 const GUEST_TEX = ["res://Assets/Art/Hi/guest_a.png", "res://Assets/Art/Hi/guest_b.png", "res://Assets/Art/Hi/guest_c.png"]
 const DOOR = Vector2(73, 136)      # kapı önü (yerel, ayak konumu)
 const WINDOWS = [Vector2(56, 91), Vector2(86, 91)]
+const EVENING_GUESTS = 8
 var guests_alive := 0
 var glows: Array = []
 var arrive_next := true
@@ -52,10 +53,12 @@ func _process(_delta):
 	for g in glows:
 		g.modulate.a = (0.12 + 0.75 * night) * flick
 
-# Satışta bir müşteri gelir ya da gider (en fazla 3 kişi aynı anda)
-func spawn_guest():
-	if guests_alive >= 3:
+# Gündüz satışta bir müşteri gelir ya da gider. Akşam hep gelirler: uzaktan, iki yandan yürüyüp kapıdan girerler.
+func spawn_guest(evening := false):
+	if guests_alive >= (EVENING_GUESTS if evening else 3):
 		return
+	if evening:
+		arrive_next = true
 	guests_alive += 1
 	var s = Sprite2D.new()
 	s.texture = load(GUEST_TEX[randi() % GUEST_TEX.size()])
@@ -63,6 +66,8 @@ func spawn_guest():
 	s.z_index = 2
 	var feet_to_center = Vector2(0, -18)
 	var far = DOOR + Vector2(randf_range(-190, -110), randf_range(70, 120))
+	if evening:
+		far = DOOR + Vector2(randf_range(240, 420) * (1 if randf() < 0.5 else -1), randf_range(60, 170))
 	var walk: Tween
 	if arrive_next:
 		s.position = far + feet_to_center
@@ -133,10 +138,21 @@ func uretim_tek():
 		pass
 
 func satis_yap():
-	for i in batch_size():
-		satis_tek()
+	var sold = 0
+	for i in GameManager.sale_batch():
+		if satis_tek():
+			sold += 1
+	if sold > 0:
+		FXLib.burst(self, Vector2(83, 50), Color(1.0, 0.85, 0.3, 0.95), mini(5 + sold, 14), 70.0, 0.2)
+	if GameManager.is_evening():
+		# sabaha az kala yeni müşteri yola çıkmaz
+		if GameManager.week_progress() < 0.93:
+			for i in 1 + int(GameManager.tavern_level >= 3):
+				spawn_guest(true)
+	elif sold > 0 and randf() < 0.7:
+		spawn_guest()
 
-func satis_tek():
+func satis_tek() -> bool:
 	# Eğer depoda bira varsa sat
 	# Aktif bira siparişleri için stok ayrılır (satılmaz)
 	if GameManager.resources["beer"] > GameManager.beer_reserve():
@@ -145,8 +161,6 @@ func satis_tek():
 		GameManager.stats["beers_sold"] += 1
 		
 		# Altın kazan
-		GameManager.add_resource("gold", int(GameManager.beer_base_price() * GameManager.perk_mult("beer_price")))
-		
-		FXLib.burst(self, Vector2(83, 50), Color(1.0, 0.85, 0.3, 0.95), 6, 70.0, 0.2)
-		if randf() < 0.7:
-			spawn_guest()
+		GameManager.add_resource("gold", GameManager.sale_price())
+		return true
+	return false

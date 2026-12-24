@@ -119,7 +119,7 @@ func test_toplama_suresi(t):
 	var sure := 0.0
 	while w.current_state == w.State.HARVESTING and sure < 20.0:
 		w._physics_process(0.05); sure += 0.05
-	t.ok(absf(sure - g.HARVEST_TIME["wood"]) < 0.11 and w.tasinan_miktar == 1, "toplama %f sn" % sure)
+	t.ok(absf(sure - g.DAY_HARVEST * g.HARVEST_TIME["wood"]) < 0.11 and w.tasinan_miktar == 1, "toplama %f sn" % sure)
 	# toplarken gelen emir ayrılan miktarı yutmaz
 	w.tasinan_miktar = 0; w.tasinan_kaynak_turu = ""
 	w.go_harvest(r); w.global_position = w.target_position; w._physics_process(0.01)
@@ -134,10 +134,10 @@ func test_toplama_suresi(t):
 		sure = 0.0
 		while w.current_state == w.State.HARVESTING and sure < 20.0:
 			w._physics_process(0.05); sure += 0.05
-		t.ok(absf(sure - g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[lv]) < 0.11 and sure < once and w.tasinan_miktar == 1 + lv, "alet %d: %.2f sn, %d yük" % [lv, sure, w.tasinan_miktar])
+		t.ok(absf(sure - g.DAY_HARVEST * g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[lv]) < 0.11 and sure < once and w.tasinan_miktar == 1 + lv, "alet %d: %.2f sn, %d yük" % [lv, sure, w.tasinan_miktar])
 		once = sure
 	g.tool_level = 7
-	t.ok(g.harvest_time("wood") == g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[-1], "alet üst sınırı")
+	t.ok(g.harvest_time("wood") == g.DAY_HARVEST * g.HARVEST_TIME["wood"] * g.HARVEST_TOOL[-1], "alet üst sınırı")
 	g.tool_level = 0
 	t.ok("daha hızlı toplar" in m.info_text("blacksmith"), "demirci açıklaması")
 

@@ -8,7 +8,7 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
   - Kuytu masa ödülü ×0,75 yapıldı (`QUIET_PAY`). Tam ödülde usta bot hedefleri 793 yerine 281 sn'de bitiriyordu.
   - Sıcak masa ×2 (kullanıcı onayı). 24 haftalık ölçüm sonucu: oturmuş gelir döşemeyenle aynı (19-24. hafta −%2 ±4), kabul edildi. Hepsi sıcak düzende buğday bitebilir; çare buğdaya işçi.
   - Kalan: sürüm paketi, kullanıcının oynaması. **Kullanıcı 0.6.0'ı oynamadan 0.6.1'e geçilmez.**
-  - 24 Aralık'ta eklendi: ses paketi ve içerinin canlılığı (`KARARLAR.md`). Oyunda müzik yok, istenirse ayrı iş.
+  - 24 Aralık'ta eklendi: ses paketi ve içerinin canlılığı (`KARARLAR.md`). Sonra müzik ve gündüz/akşam düzeni (`GameManager.EVENING`, `tests/test_aksam.gd`). Kullanıcının müzik ve tempo yorumu bekleniyor.
 - **Trailer eleştirisinden kalan:** yeni trailer (30-40 sn; buğday, bira, altın, büyüyen salon zinciri; savaş kararı çıkana dek savaşsız), kararların sonucunu daha görünür yapmak.
 - **Sonra:** 0.6.1 odalar ve süsler, 0.6.2 sahne ve zar masası, 0.7 şehir (modeller hazır), 0.8 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.

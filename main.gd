@@ -408,7 +408,9 @@ func _unhandled_input(event):
 			place_token_on(tiklanan_kaynak)
 			return
 		if tiklanan_kaynak != null:
-			if is_instance_valid(manual_worker):
+			if GameManager.is_evening():
+				get_tree().call_group("tips", "notify", "Akşam oldu, işçiler tavernada. Sabah iş sürer.")
+			elif is_instance_valid(manual_worker):
 				manual_worker.go_harvest(tiklanan_kaynak)
 		else:
 			if is_instance_valid(manual_worker):

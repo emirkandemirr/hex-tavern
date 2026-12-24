@@ -17,6 +17,7 @@ const TIPS = {
 	"bira_ayrildi": "Siparişteki kadar bira satılmaz, müşteri için ayrılır. Fazlası satılmaya devam eder.",
 	"tukendi": "Bu kaynak tükendi. 5 saniyede yenilenir, işçin bekleyip geri döner.",
 	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
+	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteriler gelip bira alır.",
 	"hafta": "Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin.",
 }
 
@@ -98,6 +99,7 @@ func _process(delta: float):
 	if get_tree().paused:
 		if GameManager.week_flow_pending(): panel.visible = false
 		return
+	if GameManager.is_evening(): tip("aksam")
 	if GameManager.week == 1 and GameManager.week_progress() >= 0.8: tip("hafta")
 	if not current.is_empty():
 		current["left"] -= delta
