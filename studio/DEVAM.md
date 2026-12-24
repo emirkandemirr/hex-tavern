@@ -21,13 +21,13 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - Yeni renk, dış varlık, indirme, silme, %25'i aşan denge değişikliği: önce sor.
 
 ## Mac kurulumu
-1. Godot **4.8** → `/Applications/Godot.app`, Blender **5.2** → `/Applications/Blender.app`. Başka yerdeyse `GODOT` ve `BLENDER` değişkenleriyle göster. Projede `.blend` olduğu için Blender olmadan komut satırından içe aktarma çalışmaz.
+1. Godot **4.8** → `/Applications/Godot-4.8.app` (yoksa `Godot.app`'e bakılır), Blender **5.2** → `/Applications/Blender.app`. Başka yerdeyse `GODOT` ve `BLENDER` değişkenleriyle göster. Projede `.blend` olduğu için Blender olmadan komut satırından içe aktarma çalışmaz.
 2. `brew install bash coreutils node` (Mac'in kendi bash'i bu betikler için eski).
 3. Depoyu klonla, Godot'da `project.godot`'u aç, ilk içe aktarmayı bekle. Oynamak: F5.
 4. `git config core.hooksPath tools/hooks` : her kayıttan önce testleri koşar.
-5. Sınama: `bash tools/ci/ci.sh`. **Betiklerin Mac kolu Mac'te hiç denenmedi**; ilk iş bunu çalıştır, takılırsa `tools/ci/env.sh`'ye bak.
+5. Sınama: `bash tools/ci/ci.sh`. 24 Aralık 2026'da Mac'te (M3) yeşil: hızlı CI, denge botu, görüntüler (`EKRAN=0`). `release.sh` Mac'te denenmedi.
 
-- `.mcp.json` içindeki Blender yolu Windows'undur; Mac'te Blender bağlantısı istenirse yerel yolla değiştir.
+- `.mcp.json` içindeki Blender yolu Windows'undur; dosyayı değiştirme. Mac'te yerel kapsamda ekle: `claude mcp add --scope local blender -- <blender-mcp yolu>`.
 - Oyun kaydı depoda değildir. Windows: `%APPDATA%/Godot/app_userdata/`, Mac: `~/Library/Application Support/Godot/app_userdata/`. Oradaki `economy_save_v1.json` taşınırsa oyun kaldığı yerden sürer.
 - Tanıtım videosu (25 MB) ve sürüm paketleri depoda yok; videonun betikleri `studio/tanitim/` içinde.
 
