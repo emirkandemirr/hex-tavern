@@ -15,7 +15,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **24 Aralık, yeni yön onaylandı:** `tasarim/menu_ve_garson.md` (menü, yalnız siparişle satış, garson, balık/av). **0.6.3 kodu bitti:** işçi menüsü ve iş değiştirme, eşya açıklamaları, yatakta gece misafiri (`tests/test_isciler.gd`). Kullanıcı savaş denemesine henüz girmedi.
 - **0.7.0 kodu bitti:** menü tahtası (`menu_ui.gd`), bira yalnız masa siparişiyle satılır, garson, göl ve av yeri, balıkçı ve avcı, konfor, haftalık tüccar (`trader_ui.gd`), masaların üstünde tıklanır fiş (`tests/test_menu.gd`). **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.7.1 kodu bitti:** bağ (haritada asma izi), bağcı, üzüm; kilerdeki fıçı istifi üzümü şaraba çevirir, menüde dördüncü yer sv.4 (`GameManager` ŞARAP bölümü, `tests/test_menu.gd`). Bot şarabı yalnız `ODA=1` ile dener, `SARAPSIZ=1` kapatır. **Kalan:** kullanıcının oynaması, sürüm paketi.
-- **Sonra:** 0.8 şehir (modeller hazır), 0.9 ordu. Hepsinin tasarımı onaylı.
+- **0.8.0 kodu bitti, şehrin ilk dilimi Köy:** ilk hedefler bitince itibar plakasında "Köy" düğmesi (`village_ui.gd`), yapı rafında ikinci sıra (taş yol, ev), kuruluş şöleni. Yer kuralı `village.gd`, sayılar `GameManager` KÖY bölümü, sınama `tests/test_koy.gd`; botta `KOYSUZ=1` kapatır. **Kalan:** kullanıcının oynaması, sürüm paketi.
+- **Sonra:** 0.8 Kasaba (meydan, pazar, mahalleler) ve Şehir (kapı, büyüyen harita) dilimleri, 0.9 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 

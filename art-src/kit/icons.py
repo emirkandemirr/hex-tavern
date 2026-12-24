@@ -113,7 +113,7 @@ def hammer():
 KITS = {"icon_stone": (stone, 0, 28), "icon_wood": (wood, -58, 24), "icon_wheat": (wheat, 0, 12),
         "icon_beer": (beer, -12, 22), "icon_fish": (fish, 0, 4), "icon_game": (game, 0, 10), "icon_grill": (grill, 0, 38), "icon_stew": (stew, 0, 34), "icon_grape": (grape, 0, 8), "icon_wine": (wine, 0, 16), "icon_gold": (gold, 0, 30), "icon_hammer": (hammer, 12, 8)}
 WORKERS = {"worker_wood": ("char_lumberjack", 24, 12), "worker_wheat": ("char_farmer", 24, 6), "worker_stone": ("char_miner", 24, 10), "worker_fish": ("char_fisher", 24, 6), "worker_game": ("char_hunter", 24, 8), "worker_grape": ("char_vintner", 24, 6), "worker_garson": ("char_waiter", -20, 10)}
-BUILDS = {"icon_tavern": ("building_tavern", 28, 26), "icon_tavern_l2": ("building_tavern_l2", 28, 26), "icon_tavern_l3": ("building_tavern_l3", 28, 26),
+BUILDS = {"icon_house": ("building_house_a", 28, 24), "icon_road": ("prop_road_03", 30, 40), "icon_tavern": ("building_tavern", 28, 26), "icon_tavern_l2": ("building_tavern_l2", 28, 26), "icon_tavern_l3": ("building_tavern_l3", 28, 26),
           "icon_blacksmith": ("building_blacksmith", 28, 28), "icon_lumbermill": ("building_lumbermill", 28, 28),
           "icon_windmill": ("building_mill", 22, 22), "icon_dice_tower": ("building_dice_tower", 28, 24)}
 

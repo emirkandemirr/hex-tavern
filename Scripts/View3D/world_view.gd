@@ -115,14 +115,14 @@ func _ready():
 		has_model(n)
 	var dirt_fallback: Mesh = null
 	var kinds: Array = ["grass", "fog"] + DIRT_MODELS.keys()
-	for n in MEADOW_MODELS.values():
+	for n in MEADOW_MODELS.values() + ["tile_plain"]:
 		if has_model(n):
 			kinds.append(n)
 	for k in kinds:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = MultiMesh.new()
 		mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		if MEADOW_MODELS.values().has(k):
+		if k is String and k.begins_with("tile_"):
 			mi.multimesh.mesh = model_mesh(k)
 		elif not DIRT_MODELS.has(k):
 			mi.multimesh.mesh = model_mesh("tile_grass")
@@ -140,6 +140,7 @@ func _ready():
 	setup_lawn()
 	setup_traces()
 	setup_placement()
+	setup_roads()
 	# 2D zemini gizle (veri olarak kalır)
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
@@ -399,6 +400,52 @@ func rebuild_traces():
 		for i in lists[k].size():
 			mm.set_instance_transform(i, Transform3D(b, cell_pos(lists[k][i])))
 
+# ---------- taş yol ----------
+# Parça adı kolların yönleridir (0 doğu, saat yönünün tersine 60 derece): studio/tasarim/yol_parcalari.md
+const ROAD_PARTS := ["x", "0", "01", "02", "03", "012", "013", "014", "024", "0123", "0124", "0134", "01234", "012345"]
+var roads := {}          # parça -> MultiMeshInstance3D
+var road_pick := {}      # kol kümesi (bit) -> [parça, dönüş]
+
+func setup_roads():
+	for p in ROAD_PARTS:
+		var mi := new_multi(model_mesh("prop_road_" + p), mat_palette)
+		roads[p] = mi
+		for r in 6:
+			var bits := 0
+			if p != "x":
+				for ch in p:
+					bits |= 1 << ((int(ch) + r) % 6)
+			road_pick.get_or_add(bits, [p, r])
+	main.village.changed.connect(func(): ground_dirty = true)
+
+# Yol komşu yola kol uzatır; taverna, işlik ve ev, tavernaya en yakın tek yol hücresinden kapı yolu alır
+func rebuild_roads():
+	var doors := {}      # yol hücresi -> kol uzattığı yapıların hücreleri
+	for g in ["buildings", "base"]:
+		for b in get_tree().get_nodes_in_group(g):
+			if b != main.current_ghost and b.has_node("Sprite2D"):
+				var at := tile_map.local_to_map(tile_map.to_local(b.get_node("Sprite2D").global_position))
+				var near := tile_map.get_surrounding_cells(at).filter(func(n): return main.village.roads.has(n))
+				if not near.is_empty():
+					near.sort_custom(func(x, y): return main.village.linked.get(x, 99) < main.village.linked.get(y, 99))
+					doors.get_or_add(near[0], []).append(at)
+	var lists := {}
+	for p in roads:
+		lists[p] = []
+	for c in main.village.roads:
+		var bits := 0
+		for n in tile_map.get_surrounding_cells(c):
+			if main.village.roads.has(n) or n in doors.get(c, []):
+				var d := cell_pos(n) - cell_pos(c)
+				bits |= 1 << posmod(roundi(atan2(-d.z, d.x) / (PI / 3.0)), 6)
+		var pick: Array = road_pick[bits]
+		lists[pick[0]].append(Transform3D(Basis(Vector3.UP, pick[1] * PI / 3.0).scaled(HEX_FIT), cell_pos(c)))
+	for p in roads:
+		var mm: MultiMesh = roads[p].multimesh
+		mm.instance_count = lists[p].size()
+		for i in lists[p].size():
+			mm.set_instance_transform(i, lists[p][i])
+
 # ---------- yapı yerleştirme ----------
 func setup_placement():
 	mat_ghost = StandardMaterial3D.new()
@@ -452,7 +499,7 @@ func sync_placement():
 		ghost_cell = Vector2i(-999, -999)
 		var cells := []
 		for c in tile_map.get_used_cells():
-			if main.is_tile_free(main.cell_to_world(c)):
+			if main.can_place(main.cell_to_world(c)):
 				cells.append(c)
 		free_cells.multimesh.instance_count = cells.size()
 		for i in cells.size():
@@ -460,7 +507,7 @@ func sync_placement():
 	var cell: Vector2i = main.world_to_cell(g.position)
 	if cell != ghost_cell:
 		ghost_cell = cell
-		var ok: bool = main.is_tile_free(g.position)
+		var ok: bool = main.can_place(g.position)
 		var col := PLACE_OK if ok else PLACE_BAD
 		# dolu hücrede hayalet oradaki yapının içinde kalır: üstüne çiz
 		mat_ghost.no_depth_test = not ok
@@ -488,6 +535,7 @@ func sync():
 		ground_dirty = false
 		rebuild_ground()
 		rebuild_traces()
+		rebuild_roads()
 	sync_light()
 
 func sync_camera():
@@ -517,6 +565,8 @@ func over_tavern(screen: Vector2) -> bool:
 func kind_of(n: Node) -> String:
 	if "resource_type" in n and n.is_in_group("resources"):
 		return n.resource_type
+	if n.has_meta("model"):      # ev ya da yol hayaleti
+		return n.get_meta("model")
 	if BUILDING_MODELS.has(n.scene_file_path) and has_model(BUILDING_MODELS[n.scene_file_path]):
 		return BUILDING_MODELS[n.scene_file_path]
 	if OLD_SPRITES.has(n.scene_file_path):
@@ -746,6 +796,12 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 				n.get_node("Ground").visible = false
 		_:
 			set_model(v, tavern_model() if k == "building_tavern" else k)
+			if k.begins_with("prop_road"):
+				root.scale = HEX_FIT
+			elif k.begins_with("building_house"):
+				var p := FXLib.smoke(n, sp.position + to2(model_top(v["model_node"])))
+				p.amount = 8
+				p.modulate.a = 0.6
 			if k == "building_blacksmith":
 				align_smoke(n, v["model_node"])
 			elif k == "building_tavern":
@@ -880,10 +936,14 @@ func rebuild_ground():
 			full_hex[c] = true
 		else:
 			grass[c] = true
+	var plain := {}       # yol hücreleri
 	var empties := {}     # boş çıkan yeni bölgeler
 	for u in main.unlocked:
 		if str(u[2]) == "":
 			empties[Vector2i(int(u[0]), int(u[1]))] = true
+	for c in main.village.roads:      # çiçek ve taşlar yoldan çıkmasın
+		if grounds.has("tile_plain"):
+			plain[c] = true
 	var lists := {}
 	for k in grounds:
 		lists[k] = []
@@ -891,6 +951,9 @@ func rebuild_ground():
 		if full_hex.has(c):
 			continue
 		var src := tile_map.get_cell_source_id(c)
+		if plain.has(c):
+			lists[8 if src != 1 and grounds.has(8) else "tile_plain"].append(c)
+			continue
 		if empties.has(c) and not grass.has(c):
 			var kind: String = MEADOW_MODELS.get(absi(c.x * 5 + c.y * 11) % 7, "grass")
 			for near in tile_map.get_surrounding_cells(c):

@@ -1,0 +1,229 @@
+extends Node
+# Tavernanın çevresindeki köy (studio/seviye/sehir.md): oyuncunun döşediği taş yol ve yerleştirdiği evler.
+# Yer kuralı buradadır; bedel, nüfus ve aşama GameManager'da (KÖY bölümü). Çizim: world_view.gd.
+
+const FXLib = preload("res://Scripts/FX/fx.gd")
+const FloatText = preload("res://Scripts/WorkerScr/float_text.gd")
+const UIStyle = preload("res://Scripts/UI/ui_style.gd")
+const HOUSE := "res://Scenes/Buildings/House.tscn"
+const KINDS := ["building_house_a", "building_house_b", "building_house_c"]
+const NAMES := {"road": "Taş yol", "house": "Ev"}
+
+signal changed                 # yol ya da ev değişti: görünüm yeniden kurulur
+
+var main: Node
+var roads := {}                # hücre -> true
+var houses: Array = []         # {cell, kind, node}
+var linked := {}               # tavernaya kesintisiz bağlı yol hücresi -> tavernaya uzaklığı
+var moving := {}               # taşınan ev; yerleşene dek eski hücresi kayıtta kalır
+
+
+func setup(p_main: Node):
+	main = p_main
+
+
+func home() -> Vector2i:
+	return main.global_to_cell(main.get_node("WorldMap/Tavern/Sprite2D").global_position)
+
+
+func near(c: Vector2i) -> Array:
+	return main.tile_map.get_surrounding_cells(c)
+
+
+func house_at(c: Vector2i) -> Dictionary:
+	for h in houses:
+		if h["cell"] == c:
+			return h
+	return {}
+
+
+# Bu iş oraya neden konamaz; "" = konur. Boş yer denetimi main.is_tile_free'de.
+func why(id: String, c: Vector2i) -> String:
+	if id == "road":
+		return "" if near(c).any(func(n): return n == home() or roads.has(n)) else "Yol tavernanın yanından başlar, kesilmeden uzar."
+	if id == "house":
+		var ok := near(c).any(func(n): return roads.has(n) or not (house_at(n).is_empty() or house_at(n) == moving))
+		return "" if ok else "Ev bir yolun ya da başka bir evin yanına kurulur."
+	return ""
+
+
+func cost(id: String) -> Dictionary:
+	if id == "house" and not moving.is_empty():
+		return {}
+	return GameManager.ROAD_COST if id == "road" else GameManager.house_cost()
+
+
+# ---------- yerleştirme ----------
+func start(id: String):
+	if main.current_ghost != null:
+		return
+	if id == "house" and GameManager.houses >= GameManager.house_limit():
+		main.error("Önce kuruluş şölenini ver, sonra yeni aileler gelir." if GameManager.stage == 0 else "Köy şimdilik bu kadar ev alır.")
+		return
+	if not GameManager.can_afford(cost(id)):
+		main.error(main.missing_text(cost(id)))
+		return
+	if main.is_menu_open:
+		main.toggle_build_menu()
+	_ghost(id)
+
+
+func _ghost(id: String):
+	main.placing_id = id
+	var n: Node2D = load(HOUSE).instantiate()
+	n.set_meta("model", "prop_road_03" if id == "road" else KINDS[houses.size() % KINDS.size()])
+	main.current_ghost = n
+	n.position = main.cell_to_world(main.global_to_cell(main.get_global_mouse_position()))
+	main.world_map.add_child(n)
+
+
+# Hayaletin durduğu yere koyar. Yol eli bırakmaz: arka arkaya döşenir.
+func place():
+	var id: String = main.placing_id
+	var c: Vector2i = main.world_to_cell(main.current_ghost.position)
+	var bad := why(id, c) if main.is_tile_free(main.current_ghost.position) else "Burası dolu. Boş bir hex seç."
+	if bad != "":
+		main.error(bad)
+		return
+	if not GameManager.can_afford(cost(id)):
+		main.error(main.missing_text(cost(id)))
+		cancel()
+		return
+	GameManager.spend(cost(id))
+	if id == "road":
+		roads[c] = true
+		main.current_ghost.free()
+		main.current_ghost = null
+		main.play_sfx("build", -8.0)
+		if GameManager.can_afford(GameManager.ROAD_COST):
+			_ghost("road")
+		else:
+			main.placing_id = ""
+	else:
+		var n: Node2D = main.current_ghost
+		main.current_ghost = null
+		main.placing_id = ""
+		n.position = main.cell_to_world(c)
+		if moving.is_empty():
+			_add_house(c, n.get_meta("model"), n)
+			FloatText.show(main.world_map, n.position, "+%d kişi" % GameManager.HOUSE_FOLK, UIStyle.CREAM)
+		else:
+			moving["cell"] = c
+			moving = {}
+		main.play_sfx("build", -3.0)
+	refresh()
+	main.save_now.call_deferred()
+
+
+func cancel():
+	if not moving.is_empty():      # ev eski yerine döner
+		moving["node"].position = main.cell_to_world(moving["cell"])
+		moving = {}
+	elif main.current_ghost != null:
+		main.current_ghost.free()      # hemen: beklerse altındaki hücreyi dolu gösterir
+	main.current_ghost = null
+	main.placing_id = ""
+	changed.emit()
+
+
+# Yol elindeyken döşeli hücreye tık: taş geri gelir
+func lift_road(c: Vector2i):
+	roads.erase(c)
+	for k in GameManager.ROAD_COST:
+		GameManager.add_resource(k, GameManager.ROAD_COST[k])
+	main.play_sfx("collect", -8.0)
+	var g = main.current_ghost      # kurulabilir hücreler yenilensin
+	if g != null:
+		g.free()
+		_ghost("road")
+	refresh()
+	main.save_now.call_deferred()
+
+
+func pick_house(h: Dictionary):
+	moving = h
+	main.placing_id = "house"
+	main.current_ghost = h["node"]
+	main.play_sfx("collect", -8.0)
+
+
+func _add_house(c: Vector2i, kind: String, n: Node2D):
+	houses.append({"cell": c, "kind": kind, "node": n})
+
+
+# Bağlı yolu, ev sayısını ve köy işinin durumunu yeniden hesaplar
+func refresh():
+	linked = {}
+	var queue: Array = near(home()).filter(func(n): return roads.has(n))
+	for c in queue:
+		linked[c] = 1
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for n in near(c):
+			if roads.has(n) and not linked.has(n):
+				linked[n] = linked[c] + 1
+				queue.append(n)
+	GameManager.houses = houses.size()
+	GameManager.road_ready = linked.size() >= GameManager.ROAD_NEED and _reaches_work()
+	GameManager.village_changed.emit()
+	changed.emit()
+
+
+func _reaches_work() -> bool:
+	for b in get_tree().get_nodes_in_group("buildings"):
+		if b.has_meta("cell") and near(b.get_meta("cell")).any(func(n): return linked.has(n)):
+			return true
+	return false
+
+
+# Yolun en uzak ucundan tavernaya, WorldMap'e göre noktalar. Taverna önden girilir: arkadan gelen yolda yürünmez.
+func walk() -> Array:
+	if linked.is_empty():
+		return []
+	var c: Vector2i = linked.keys().reduce(func(a, b): return b if linked[b] > linked[a] else a)
+	var out := [main.cell_to_world(c)]
+	while linked[c] > 1:
+		for n in near(c):
+			if linked.get(n, 99) == linked[c] - 1:
+				c = n
+				break
+		out.append(main.cell_to_world(c))
+	return out if out[-1].y >= main.cell_to_world(home()).y - 1.0 else []
+
+
+# ---------- şölen ----------
+func found():
+	main.play_sfx("chime")
+	var t: Node2D = main.get_node("WorldMap/Tavern")
+	for dx in [-55.0, 55.0]:
+		FXLib.confetti(t, t.get_node("Sprite2D").position + Vector2(dx, -70.0))
+	for h in houses:
+		FXLib.confetti(h["node"], Vector2(0, -40))
+	main.tips.notify("Kuruluş şöleni verildi. Tavernanın çevresi artık bir köy!", "iyi")
+	var cam: Camera2D = main.get_node("Camera2D")
+	if main.inside or cam.zoom.x <= 1.0:
+		return
+	var z := cam.zoom
+	var tw := cam.create_tween()      # köyün tamamı bir an görünsün
+	tw.tween_property(cam, "zoom", Vector2.ONE, 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(1.6)
+	tw.tween_property(cam, "zoom", z, 0.9).set_trans(Tween.TRANS_SINE)
+
+
+# ---------- kayıt ----------
+func to_save() -> Dictionary:
+	return {"roads": roads.keys().map(func(c): return [c.x, c.y]), "houses": houses.map(func(h): return [h["cell"].x, h["cell"].y, KINDS.find(h["kind"])])}
+
+
+func from_save(d: Dictionary):
+	for r in d.get("roads", []):
+		roads[Vector2i(int(r[0]), int(r[1]))] = true
+	for h in d.get("houses", []):
+		var c := Vector2i(int(h[0]), int(h[1]))
+		var kind: String = KINDS[clampi(int(h[2]), 0, KINDS.size() - 1)]
+		var n: Node2D = load(HOUSE).instantiate()
+		n.set_meta("model", kind)
+		n.position = main.cell_to_world(c)
+		main.world_map.add_child(n)
+		_add_house(c, kind, n)
+	refresh()

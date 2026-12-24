@@ -43,6 +43,7 @@ var last_gold := 0
 var income := 0
 var spent := 0
 var goals_at := -1.0
+var stage_week := 0       # köy işlerinin bittiği hafta
 var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}
 var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
 var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
@@ -149,6 +150,7 @@ func end_week():
 			if "assigned_job" in w and j.has(w.assigned_job):
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
+		print("  koy asama %d ev %d yol %d isler bitti hafta %d" % [g.stage, g.houses, m.village.roads.size(), stage_week])
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
 		sold = {}
 	# şölen haftasında bütün bira sofraya gidebilir; o hafta gelirsiz geçmesi arıza değildir
@@ -211,6 +213,7 @@ func act():
 	hang()
 	trade()
 	if wine(): return
+	if OS.get_environment("KOYSUZ") == "" and village(): return
 	if m.unlocked.size() < 2 and g.resources["gold"] >= m.unlock_cost(): unlock(); return      # göl ve av yeri
 	if table(): return
 	for id in ["blacksmith", "windmill", "lumbermill"]:
@@ -294,6 +297,35 @@ func arrange() -> bool:
 func hang():
 	for id in ["wine", "stew", "grill", "beer"]:
 		if not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
+
+# Köy: en yakın işliğe değen yol, üç ev, kuruluş şöleni; sonra odun ve taş arttıkça ev
+func village() -> bool:
+	var v = m.village
+	if not g.village_open(): return false
+	if g.can_found(): return g.give_founding() > 0
+	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
+	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
+	return put_village("house", g.house_cost())
+
+func put_village(id: String, cost: Dictionary) -> bool:
+	if not g.can_afford(cost): return false
+	var v = m.village
+	var best = null; var score := INF
+	for c in m.tile_map.get_used_cells():
+		if not m.is_tile_free(m.cell_to_world(c)) or v.why(id, c) != "": continue
+		var s: float = m.cell_to_world(c).distance_to(m.cell_to_world(v.home()))
+		if id == "road":      # uçtan uzasın, işliğe yönelsin
+			s = -float(v.near(c).map(func(n): return v.linked.get(n, 0)).max()) * 1000.0
+			for b in get_nodes_in_group("buildings"):
+				if b.has_meta("cell"): s += m.cell_to_world(c).distance_to(b.position) * 0.1
+		if s < score: score = s; best = c
+	if best == null: return false
+	v.start(id)
+	m.current_ghost.position = m.cell_to_world(best)
+	m.place_building()
+	if m.current_ghost != null: m.cancel_building()
+	if stage_week == 0 and g.houses >= 3 and g.road_ready: stage_week = g.week
+	return true
 
 # Kilerde istif olunca: bağı aç, istif başına bir çiftçi bağcı olsun
 func wine() -> bool:

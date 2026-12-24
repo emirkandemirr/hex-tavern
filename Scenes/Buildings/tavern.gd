@@ -69,25 +69,29 @@ func spawn_guest(evening := false):
 	var feet_to_center = Vector2(0, -18)
 	var far = DOOR + Vector2(randf_range(240, 420) * (1 if randf() < 0.5 else -1), randf_range(60, 170))
 	var walk: Tween
+	var way = [far]              # yolun ucundan kapıya; yol yoksa düz gelir
+	var village = get_tree().current_scene.get("village") if get_tree().current_scene != null else null
+	var road = village.walk() if village != null else []
+	if road.size() >= 3 and randf() < 0.7:
+		way = road.map(func(p): return to_local(get_parent().to_global(p)) + Vector2(randf_range(-6, 6), 0))
+		far = way[0]
 	if arrive_next:
 		s.position = far + feet_to_center
 		add_child(s)
-		var dur = far.distance_to(DOOR) / 55.0
 		var tw = create_tween()
 		walk = tw
-		tw.tween_property(s, "position", DOOR + feet_to_center, dur)
+		_along(tw, s, way + [DOOR], feet_to_center)
 		tw.tween_property(s, "modulate:a", 0.0, 0.35)
 		tw.tween_callback(_guest_done.bind(s))
 	else:
 		s.position = DOOR + feet_to_center
 		s.modulate.a = 0.0
 		add_child(s)
-		var far2 = far
-		var dur2 = far2.distance_to(DOOR) / 55.0
 		var tw2 = create_tween()
 		walk = tw2
 		tw2.tween_property(s, "modulate:a", 1.0, 0.3)
-		tw2.tween_property(s, "position", far2 + feet_to_center, dur2)
+		way.reverse()
+		_along(tw2, s, [DOOR] + way, feet_to_center)
 		tw2.tween_property(s, "modulate:a", 0.0, 0.4)
 		tw2.tween_callback(_guest_done.bind(s))
 	arrive_next = not arrive_next
@@ -98,6 +102,10 @@ func spawn_guest(evening := false):
 	# konuşurken durur, sözü bitince yürür (Scripts/Managers/guests.gd)
 	s.add_to_group("guests")
 	s.set_meta("walk", [walk, bob])
+
+func _along(tw: Tween, s: Sprite2D, points: Array, lift: Vector2):
+	for i in range(1, points.size()):
+		tw.tween_property(s, "position", points[i] + lift, points[i - 1].distance_to(points[i]) / 55.0)
 
 func _guest_done(s: Sprite2D):
 	guests_alive -= 1

@@ -8,6 +8,7 @@ var rep_next: Label
 var list: VBoxContainer
 const SHOWN := 5
 var menu_btn: Button
+var village_btn: Button      # köy işleri başlayınca görünür
 var inside := false      # içeride siparişler masaların üstünde görünür (interior_ui.gd), burada yalnız özeti kalır
 var more: Label         # kaç masa daha bekliyor ya da neden kimse istemiyor
 var rows: Array = []   # {order, box, bar, time, btn}
@@ -34,6 +35,11 @@ func _ready():
 	menu_btn.text = "Menü"
 	UIStyle.button(menu_btn, 19, "btn_main", Vector4(14, 4, 14, 6))
 	head.add_child(menu_btn)
+	village_btn = Button.new()
+	village_btn.text = "Köy"
+	village_btn.visible = false
+	UIStyle.button(village_btn, 19, "btn_main", Vector4(14, 4, 14, 6))
+	head.add_child(village_btn)
 	add_child(plate)
 	list = VBoxContainer.new()
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,6 +178,11 @@ func _process(delta):
 	refresh_times()
 	if more != null:
 		refresh_buttons()
+	var show_village: bool = GameManager.village_open() and not inside
+	if village_btn.visible != show_village:
+		village_btn.visible = show_village
+		if show_village and GameManager.stage == 0:
+			get_tree().call_group("tips", "tip", "koy")
 	if last_rep != GameManager.reputation:
 		last_rep = GameManager.reputation
 		update_rep()

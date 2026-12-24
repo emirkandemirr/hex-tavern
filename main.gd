@@ -258,6 +258,10 @@ var goal_step: Label         # "Hedef 3/8"
 var goal_count: Label        # "0/2"
 var goal_panel: PanelContainer
 var orders_panel: Control
+var village: Node           # Scripts/Managers/village.gd: taş yol ve evler
+var village_board: Control   # Scripts/UI/village_ui.gd
+var road_button: Button
+var house_button: Button
 var menu_board: Control      # Scripts/UI/menu_ui.gd: tahtadaki tarifler
 var guests: Node             # Scripts/Managers/guests.gd: görev misafirleri ve sözler
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
@@ -305,7 +309,12 @@ func _ready():
 	setup_fog()
 	setup_wild(save)
 	tips = preload("res://Scripts/UI/tips_ui.gd").new()
+	village = preload("res://Scripts/Managers/village.gd").new()
+	village.setup(self)
+	add_child(village)
 	restore_from_save(save)
+	village.from_save(save.get("village", {}))
+	GameManager.founded.connect(village.found)
 	pick_wild(not save.is_empty())
 	if not save.is_empty() and not save.has("wild"):
 		tips.news("Yenilik: bira artık kendi kendine satılmıyor. Müşteri masada ister; soldaki fişe basar ya da garson alırsın. Tarifleri Menü düğmesinden seç.")
@@ -323,7 +332,13 @@ func _ready():
 	menu_board = preload("res://Scripts/UI/menu_ui.gd").new()
 	menu_board.setup(self)
 	$CanvasLayer.add_child(menu_board)
-	ou.menu_btn.pressed.connect(menu_board.toggle)
+	ou.menu_btn.pressed.connect(func():
+		if village_board.visible: village_board.toggle()
+		menu_board.toggle())
+	village_board = preload("res://Scripts/UI/village_ui.gd").new()
+	village_board.setup(self)
+	$CanvasLayer.add_child(village_board)
+	ou.village_btn.pressed.connect(village_board.toggle)
 	var trader = preload("res://Scripts/UI/trader_ui.gd").new()
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
@@ -354,6 +369,7 @@ func _ready():
 	setup_interior()
 	
 	if build_menu:
+		build_menu.position.y += MENU_RISE - 210.0
 		build_menu_start_pos = build_menu.position
 	
 	if btn_toggle_menu:
@@ -378,7 +394,7 @@ func _process(delta):
 		
 		current_ghost.position = world_pos
 		
-		if is_tile_free(world_pos):
+		if can_place(world_pos):
 			current_ghost.modulate = Color(0.5, 1, 0.5, 0.6)
 		else:
 			current_ghost.modulate = Color(1, 0.3, 0.3, 0.6)
@@ -402,6 +418,10 @@ func update_hint():
 	hint_label.position = (get_viewport().get_mouse_position() + Vector2(28, 28)).min(area - hint_label.size - Vector2(8, 8)).max(Vector2(8, 8))
 
 func hint_text(cell: Vector2i, res) -> String:
+	if current_ghost != null and placing_id == "road":
+		if village.roads.has(cell):
+			return "Sol tık: yolu sök, taşı geri al"
+		return "Sol tık: %d taşa yol döşe\nDöşeli yola tık: sök\nSağ tık veya Esc: bitir" % GameManager.ROAD_COST["stone"]
 	if current_ghost != null:
 		return "Sol tık: kur\nSağ tık veya Esc: vazgeç\nWASD: haritayı kaydır"
 	if GameManager.token_hand != 0:
@@ -413,7 +433,7 @@ func hint_text(cell: Vector2i, res) -> String:
 			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
 	if res == null:
-		return ""
+		return "" if village.house_at(cell).is_empty() else "Ev: %d kişi\nTıkla: bedava taşı" % GameManager.HOUSE_FOLK
 	var s = "%s: %d/%d" % [GameManager.ORDER_NAMES[res.resource_type], maxi(res.amount_left, 0), res.max_amount]
 	var tk = token_of(res)
 	if tk != null:
@@ -434,7 +454,9 @@ func _unhandled_input(event):
 		if event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				var gc = world_to_cell(current_ghost.position)
-				if is_tile_free(current_ghost.position):
+				if placing_id == "road" and village.roads.has(gc):
+					village.lift_road(gc)
+				elif is_tile_free(current_ghost.position):
 					place_building()
 				elif fog_layer.get_cell_source_id(gc) != -1:
 					error("Önce elindekini yerleştir.")
@@ -464,6 +486,10 @@ func _unhandled_input(event):
 			return
 		if over_tavern(event.position):      # kaynak aramasından önce: oduncu tavernaya yürümesin
 			interior_ui.enter()
+			return
+		var ev = village.house_at(tc)
+		if not ev.is_empty() and GameManager.token_hand == 0:
+			village.pick_house(ev)
 			return
 		var tiklanan_kaynak = null
 		var kaynaklar = get_tree().get_nodes_in_group("resources")
@@ -599,6 +625,9 @@ func is_tile_free(target_pos: Vector2) -> bool:
 	if tile_map.get_cell_source_id(target_grid_pos) == -1:
 		return false
 
+	if village != null and village.roads.has(target_grid_pos):
+		return false
+
 	# 2. Haritadaki tüm engelleri toplayalım
 	var obstacles = []
 	obstacles.append_array(get_tree().get_nodes_in_group("resources")) # Ağaçlar, Taşlar
@@ -622,7 +651,11 @@ func is_tile_free(target_pos: Vector2) -> bool:
 	
 	return true # YER BOŞ
 
-const MENU_RISE = 210.0      # menünün ekrana çıktığı yol
+# Boş ve elindeki yapının kuralına uygun
+func can_place(pos: Vector2) -> bool:
+	return is_tile_free(pos) and (village == null or village.why(placing_id, world_to_cell(pos)) == "")
+
+const MENU_RISE = 330.0      # menünün ekrana çıktığı yol: iki sıra kart
 
 func toggle_build_menu():
 	if not is_menu_open and is_worker_open:      # iki raf üst üste binmesin
@@ -642,7 +675,7 @@ func _on_btn_build_blacksmith_pressed():
 	try_start_building("blacksmith")
 
 func at_limit(id: String) -> bool:
-	return GameManager.building_count[id] >= GameManager.MAX_BUILDINGS
+	return GameManager.building_count.get(id, 0) >= GameManager.MAX_BUILDINGS
 
 # ---- yerleşim bonusu (studio/tasarim/v05_sozlesme.md) ----
 # Yapının komşu 6 hücresindeki kendi kaynağı kadar, en çok 3; tükenmiş kaynak da sayılır
@@ -672,6 +705,8 @@ func register_building(id: String, bina: Node2D):
 	placed_buildings.append({"id": id, "x": bina.position.x, "y": bina.position.y})
 	GameManager.building_count[id] += 1
 	refresh_bonuses()
+	if village != null:
+		village.refresh()
 
 func add_building(id: String, pos: Vector2):
 	var bina = load(BUILDINGS[id]["scene"]).instantiate()
@@ -720,6 +755,8 @@ func setup_menu_info():
 	var all = build_buttons.duplicate()
 	all["tavern"] = tavern_button
 	all["token"] = token_button
+	all["road"] = road_button
+	all["house"] = house_button
 	for id in all:
 		all[id].mouse_entered.connect(set_menu_info.bind(id))
 		all[id].mouse_exited.connect(set_menu_info.bind(""))
@@ -743,7 +780,12 @@ func info_text(id: String) -> String:
 				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. Taverna en üst seviyede." % [price * lv, tav.batch_size()]
 			return "Yeni masaya yer açar. Bütün fiyatlar %%%d artar, turda işlenen bira %d yerine %d" % [price, tav.batch_size(), tav.batch_size() + 1]
 		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
+	match id:
+		"road": return "Tavernadan başlar, istediğin yere uzar. Yol hücresine yapı kurulmaz. Döşeliye tıklarsan taşın geri gelir."
+		"house": return "3 kişi yerleşir, işçi alma bedeli düşer. Yola ya da başka eve komşu olur. Kurulu: %d/%d" % [GameManager.houses, GameManager.house_limit()]
 	return "Bir yapının üstüne gel, ne işe yaradığını gör."
+
+var village_row: HBoxContainer
 
 func setup_build_buttons():
 	var box = btn_build_blacksmith.get_parent()
@@ -761,6 +803,16 @@ func setup_build_buttons():
 	token_button = Button.new()
 	box.add_child(token_button)
 	token_button.pressed.connect(buy_token)
+	village_row = HBoxContainer.new()      # yol ve ev: köy işleri başlayınca rafa ikinci sıra eklenir
+	village_row.add_theme_constant_override("separation", 3)
+	village_row.set_anchors_preset(Control.PRESET_CENTER)
+	build_menu.add_child(village_row)
+	road_button = Button.new()
+	house_button = Button.new()
+	for d in [[road_button, "road", [["stone"]]], [house_button, "house", [["wood", "stone"]]]]:
+		village_row.add_child(d[0])
+		d[0].pressed.connect(func(): village.start(d[1]))
+		setup_card(d[0], {"road": "Taş yol", "house": "Ev"}[d[1]], d[1], d[2])
 	for id in build_buttons:
 		setup_card(build_buttons[id], BUILDINGS[id]["name"], id, [["gold"], ["wood", "stone"]])
 	setup_card(tavern_button, "Taverna", "tavern", [["gold"], ["wood", "stone"]])
@@ -895,6 +947,11 @@ func refresh_build_buttons():
 		UIStyle.set_kind(tavern_button, "card", false)      # para yetmese de içeri girilir
 	for id in build_buttons:
 		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
+	refresh_card(road_button, GameManager.ROAD_COST, "")
+	refresh_card(house_button, GameManager.house_cost(), limit_text(GameManager.house_limit()) if GameManager.houses >= GameManager.house_limit() else "")
+	if village_row.visible != GameManager.village_open():
+		village_row.visible = GameManager.village_open()
+		if menu_shelf != null and is_inside_tree(): fit_ui()
 	var fee = GameManager.worker_cost()
 	for b in worker_info:
 		var info = worker_info[b]
@@ -919,6 +976,10 @@ func start_placing_building(building_scene):
 	world_map.add_child(current_ghost)
 
 func place_building():
+	if placing_id in ["road", "house"]:
+		village.place()
+		refresh_build_buttons()
+		return
 	# Hayalet açıkken para başka yere harcanmış olabilir: kaynak eksiye düşmesin
 	if not GameManager.can_afford(BUILDINGS[placing_id]["cost"]):
 		error(missing_text(BUILDINGS[placing_id]["cost"]))
@@ -948,6 +1009,9 @@ func place_building():
 	play_sfx("build", -3.0)
 
 func cancel_building():
+	if placing_id in ["road", "house"]:
+		village.cancel()
+		return
 	if current_ghost:
 		current_ghost.queue_free()
 		current_ghost = null
@@ -1307,9 +1371,14 @@ func setup_ui_theme():
 func fit_ui():
 	UIStyle.fit_window(get_window())
 	var t = UIStyle.small
-	menu_shelf.offset_top = 314 - 14 * t
+	var up = 118 + 14 * t if village_row.visible else 0.0
+	menu_shelf.offset_top = 314 - 14 * t - up
+	village_row.offset_left = -633
+	village_row.offset_right = 699
+	village_row.offset_top = 336 - 14 * t - up
+	village_row.offset_bottom = 444 - up
 	btn_build_blacksmith.get_parent().offset_top = 336 - 14 * t
-	for b in build_buttons.values() + [tavern_button, token_button]:
+	for b in build_buttons.values() + [tavern_button, token_button, road_button, house_button]:
 		b.custom_minimum_size.y = 108 + 14 * t
 		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
 		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
@@ -1642,7 +1711,7 @@ func save_now():
 	for k in wild:
 		wild_save[k] = [wild[k].x, wild[k].y]
 	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed,
-		"wild": wild_save, "gift_cells": gift_cells})
+		"wild": wild_save, "gift_cells": gift_cells, "village": village.to_save()})
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

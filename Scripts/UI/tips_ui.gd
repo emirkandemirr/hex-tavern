@@ -18,6 +18,7 @@ const TIPS = {
 	"yemek": "Haritanın kenarında göl ve av izi var. O bölgeyi aç, balıkçı ya da avcı al: menüye yemek eklenir.",
 	"tukendi": "Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner.",
 	"uzum": "Üzüm fıçıda bekleyip şarap olur. Taverna seviyesi 3 olunca Döşe ve büyüt, Odalar: kiler aç, fıçı istifi koy.",
+	"koy": "Yolcular köy kurmak istiyor. Soldaki Köy düğmesine bas: yol döşe, üç ev kur, kuruluş şöleni ver.",
 	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
 	"buyut": "Salonu büyütmek için sağ alttaki Döşe ve büyüt düğmesine bas.",
 	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteri kalabalıklaşır.",

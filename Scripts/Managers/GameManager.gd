@@ -778,8 +778,57 @@ const WORKER_COST = 50
 const WORKER_FLAT = 5
 const WORKER_GROWTH = 1.07
 
-func worker_cost() -> int:
-	return roundi(WORKER_COST * pow(WORKER_GROWTH, maxi(0, workers_total - WORKER_FLAT)) / 5.0) * 5
+func worker_cost(homes := houses) -> int:
+	return roundi(WORKER_COST * pow(WORKER_GROWTH, maxi(0, workers_total - WORKER_FLAT - mini(homes, HOUSE_HELP))) / 5.0) * 5
+
+# -- KÖY -- (studio/seviye/sehir.md) yol + üç ev + kuruluş şöleni = köy. Yerleri Scripts/Managers/village.gd bilir.
+const ROAD_COST = {"stone": 20}
+const ROAD_NEED = 3                     # tavernaya bağlı en az bu kadar yol hücresi, biri işliğe değer
+const HOUSE_COST = {"wood": 150, "stone": 60}
+const HOUSE_FLAT = 3                    # ilk evler aynı fiyat
+const HOUSE_GROWTH = 1.12
+const HOUSE_FOLK = 3                    # bir evdeki kişi
+const HOUSE_HELP = 10                   # işçi bedelini en çok bu kadar ev düşürür
+const HOUSE_LIMIT = [3, 10]             # aşamaya göre
+const FOUND_BEER = 60
+const STAGE_NAMES = ["", "Köy"]
+var stage: int = 0                      # 0 = han, 1 = köy
+var houses: int = 0                     # village.gd yazar
+var road_ready := false                 # village.gd yazar
+var founding: int = 0                   # şölene verilen bira
+signal village_changed
+signal founded
+
+func village_open() -> bool:
+	return stage > 0 or quests_open()
+
+func population() -> int:
+	return houses * HOUSE_FOLK
+
+func house_limit() -> int:
+	return HOUSE_LIMIT[stage]
+
+func house_cost() -> Dictionary:
+	var k = pow(HOUSE_GROWTH, maxi(0, houses - HOUSE_FLAT + 1))
+	return {"wood": roundi(HOUSE_COST["wood"] * k), "stone": roundi(HOUSE_COST["stone"] * k)}
+
+func can_found() -> bool:
+	return stage == 0 and road_ready and houses >= HOUSE_LIMIT[0]
+
+# Eldeki birayı şölene verir; masaların beklediği bira kalır
+func give_founding() -> int:
+	if not can_found():
+		return 0
+	var n = clampi(resources["beer"] - reserved("beer"), 0, FOUND_BEER - founding)
+	if n > 0:
+		founding += n
+		add_resource("beer", -n)
+		week_stats["feast_beers"] += n
+		if founding >= FOUND_BEER:
+			stage = 1
+			founded.emit()
+		village_changed.emit()
+	return n
 
 func goal_progress(id: String) -> int:
 	match id:
@@ -816,7 +865,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks,
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -910,6 +959,8 @@ func load_game() -> Dictionary:
 	casks = []
 	for c in data.get("casks", []):
 		casks.append({"qty": int(c["qty"]), "left": float(c["left"])})
+	stage = clampi(int(data.get("stage", 0)), 0, HOUSE_LIMIT.size() - 1)
+	founding = int(data.get("founding", 0))
 	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
 	if menu.is_empty():
 		menu = ["beer"]
@@ -949,6 +1000,10 @@ func reset_game():
 	eating = []
 	happy = 0
 	casks = []
+	stage = 0
+	houses = 0
+	road_ready = false
+	founding = 0
 	traded = {}
 	menu = ["beer"]
 	waiters = 0
