@@ -109,14 +109,14 @@ def fisher():
     return figure(b, leg("dirt2", "timber-"), arm(1, "stone2", "wood+"), ar, tool=tl)
 
 def vintner():
-    """Bağcı: koyu kırmızı yelek, yeşil önlük, geniş hasır şapka, sırtta küfe, elde budama bıçağı"""
+    """Bağcı: mor yelek, yeşil önlük, geniş hasır şapka, sırtta küfe, elde budama bıçağı"""
     b = B(); torso(b, "cream", "timber"); head(b, "wood+")
-    b.box((0, -.066, .30), (.125, .026, .085), "roof-"); b.box((0, -.072, .21), (.13, .024, .12), "leaf-")
+    b.box((0, -.066, .30), (.125, .026, .085), "grape-"); b.box((0, -.072, .21), (.13, .024, .12), "leaf-")
     b.box((0, -.092, .40), (.075, .028, .018), "timber")     # bıyık
     loft(b, [(.488, .165, .160), (.502, .160, .155), (.516, .110, .104)], "wheat2+", n=9)
-    loft(b, [(.508, .106, .102), (.555, .092, .088), (.585, .050, .048)], ["roof-", "wheat2+"], n=9)
+    loft(b, [(.508, .106, .102), (.555, .092, .088), (.585, .050, .048)], ["grape-", "wheat2+"], n=9)
     b.frustum((0, .125, .15), .060, .088, .16, "wheat2-", n=8, top="timber-")     # küfe
-    for i, (x, y) in enumerate(((0, .10), (.04, .14), (-.04, .14), (0, .165), (.02, .12))): b.blob((x, y, .325), .030, "roof", seed=i, sub=0, colors=["roof-", "roof"])
+    for i, (x, y) in enumerate(((0, .10), (.04, .14), (-.04, .14), (0, .165), (.02, .12))): b.blob((x, y, .325), .030, "grape", seed=i, sub=0, colors=["grape-", "grape"])
     ar, tl = arm(-1, "cream", "wood+"), B()
     tl.beam((0, 0, -.03), (0, -.045, .03), .024, "wood"); tl.beam((0, -.045, .03), (0, -.105, .075), .020, "stone+", .012); tl.beam((0, -.105, .075), (0, -.105, .125), .015, "stone+", .010)
     return figure(b, leg("dirt2", "timber"), arm(1, "cream", "wood+"), ar, tool=tl)

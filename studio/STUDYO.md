@@ -46,7 +46,7 @@ Diğer her şeyde ekip kendi karar verir ve `KARARLAR.md`'ye yazar.
 - Ölçmediğini "çalışıyor" diye yazma.
 
 ## Görsel kurallar
-- `art-src/kit/kit.py`: `box, beam, frustum, blob, gable, hexslab`; dışa aktarma `export`. 16 renk x 3 ton, ayrıca `water` (24 Aralık), yalnız HT_Palette ve HT_Glow. Düz gölgeleme, doku yok.
+- `art-src/kit/kit.py`: `box, beam, frustum, blob, gable, hexslab`; dışa aktarma `export`. 16 renk x 3 ton, ayrıca `water` ve `grape` (24 Aralık), yalnız HT_Palette ve HT_Glow. Düz gölgeleme, doku yok.
 - Bütçe (üçgen): tile 1500, building 3500, char 800, prop 500. Denetim: `node tools/ci/check_assets.mjs`
 - Bina kökeni taban ortasında, ön yüz Blender'da -Y. Bina zemini olmadan ayrı dosya; yarıçapı yaklaşık 0.68'i, hex içini aşmaz.
 - Taş zemin kat, sıva + ahşap üst kat, kiremit çatı, sıcak pencere. Binalar renkle değil **siluetle** ayrışır.

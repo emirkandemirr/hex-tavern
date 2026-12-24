@@ -308,7 +308,7 @@ def mum(b): b.frustum((0, 0, 0), .05, .05, .014, "wheat-", n=6); b.box((0, 0, .0
 def kupa(b):
     b.frustum((0, 0, 0), .04, .036, .075, "wheat", n=7); b.blob((0, 0, .08), .04, "plaster+", seed=2, sub=0, squash=(1, 1, .5)); b.box((.05, 0, .04), (.028, .014, .05), "wheat-")
 def kadeh(b):
-    b.frustum((0, 0, 0), .030, .026, .010, "stone+", n=7); b.frustum((0, 0, .010), .009, .009, .030, "stone+", n=6); b.frustum((0, 0, .038), .018, .036, .042, "stone+", n=7, top="roof-")
+    b.frustum((0, 0, 0), .030, .026, .010, "stone+", n=7); b.frustum((0, 0, .010), .009, .009, .030, "stone+", n=6); b.frustum((0, 0, .038), .018, .036, .042, "stone+", n=7, top="grape")
 def tabak(b):
     b.frustum((0, 0, 0), .06, .085, .014, "plaster+", n=8); b.blob((-.015, 0, .035), .042, "wheat2", seed=4, sub=0, squash=(1.2, .8, .7)); b.box((.045, .015, .025), (.03, .04, .025), "leaf2")
 @shift(0.55)

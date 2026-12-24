@@ -73,7 +73,7 @@ def stew():
 def grape():
     b = B()
     for z, r, n in ((.62, .20, 6), (.48, .25, 7), (.33, .19, 6), (.19, .11, 4), (.07, 0, 1)):
-        for i in range(n): a = i * TAU / n + z * 7; b.blob((math.cos(a) * r, math.sin(a) * r, z), .115, "roof-", seed=i, sub=1, jitter=.03, colors=["roof-", "roof-", "roof"])
+        for i in range(n): a = i * TAU / n + z * 7; b.blob((math.cos(a) * r, math.sin(a) * r, z), .115, "grape", seed=i, sub=1, jitter=.03, colors=["grape", "grape", "grape+"])
     b.beam((0, 0, .68), (.05, 0, .92), .06, "timber+")
     for x, a in ((-.22, .5), (.26, -.4)): b.blob((x, -.02, .80), .20, "leaf2", seed=4, sub=0, jitter=.08, squash=(1.2, .8, .30), colors=["leaf2", "leaf+"])
     return b
@@ -81,10 +81,10 @@ def grape():
 def wine():
     """Toprak sürahi ve dolu kadeh"""
     b = B()
-    for z, r0, r1, h, c in ((0, .19, .28, .16, "wood"), (.16, .28, .27, .18, "wood+"), (.34, .27, .13, .22, "wood"), (.56, .13, .12, .10, "wood-"), (.66, .13, .18, .08, "wood+")): b.frustum((-.20, .06, z), r0, r1, h, c, n=10, top="roof-")
+    for z, r0, r1, h, c in ((0, .19, .28, .16, "wood"), (.16, .28, .27, .18, "wood+"), (.34, .27, .13, .22, "wood"), (.56, .13, .12, .10, "wood-"), (.66, .13, .18, .08, "wood+")): b.frustum((-.20, .06, z), r0, r1, h, c, n=10, top="grape")
     b.beam((-.42, .06, .60), (-.54, .06, .46), .055, "wood-"); b.beam((-.54, .06, .47), (-.45, .06, .28), .055, "wood-")
     x, y = .28, -.16; b.frustum((x, y, 0), .15, .13, .04, "stone+", n=10); b.frustum((x, y, .04), .035, .035, .18, "stone+", n=8)
-    b.frustum((x, y, .21), .07, .19, .13, "stone+", n=10); b.frustum((x, y, .34), .19, .175, .13, "stone+", n=10, top="roof"); return b
+    b.frustum((x, y, .21), .07, .19, .13, "stone+", n=10); b.frustum((x, y, .34), .19, .175, .13, "stone+", n=10, top="grape"); return b
 
 def coin(b, m_loc, rot, r=.27, h=.085):
     c = B(); c.frustum((0, 0, 0), r, r, h, "wheat2+", n=12, top="wheat+")

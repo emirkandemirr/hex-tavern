@@ -198,7 +198,7 @@ func yuku_al():
 	toplanan = 0
 	carried_item_sprite.visible = true
 	var fx_col = {"wood": Color(0.62, 0.42, 0.22, 0.9), "stone": Color(0.72, 0.72, 0.75, 0.9), "wheat": Color(0.98, 0.84, 0.35, 0.9),
-		"fish": Color(0.72, 0.8, 0.85, 0.9), "game": Color(0.62, 0.36, 0.24, 0.9), "grape": Color(0.5, 0.2, 0.2, 0.9)}[tasinan_kaynak_turu]
+		"fish": Color(0.72, 0.8, 0.85, 0.9), "game": Color(0.62, 0.36, 0.24, 0.9), "grape": Color(0.47, 0.27, 0.51, 0.9)}[tasinan_kaynak_turu]
 	FXLib.burst(get_parent(), position + Vector2(70, 95), fx_col, 7)
 	depo_sec(target_tree.global_position)
 	current_state = State.RETURNING

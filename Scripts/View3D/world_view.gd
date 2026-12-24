@@ -54,7 +54,7 @@ const GROW_TIME := 0.6        # taverna büyüme animasyonu
 const DICE_TIME := 0.5        # zar kulesi tepkisi
 const DELIVER_TIME := 0.35    # yük giren yapının esnemesi
 const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53"),
-	"fish": Color("fdecc5"), "game": Color("bc5b43"), "grape": Color("9a3f2b")}
+	"fish": Color("fdecc5"), "game": Color("bc5b43"), "grape": Color("784682")}
 const SPIN_SPEED := 0.9
 
 # Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)

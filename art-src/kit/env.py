@@ -218,15 +218,15 @@ def haunch(b, k=1.0, c="roof"):
 def carry_game(): return haunch(B(), 1.05)
 
 def grapes(b, x, y, z, seed=1):
-    """Salkım: aşağı incelen iki koyu kırmızı topak (palette mor yok)"""
-    b.blob((x, y, z), .056, "roof-", seed=seed, sub=0, jitter=.14, colors=["roof-", "roof-", "roof"]); b.blob((x + .004, y, z - .062), .036, "roof-", seed=seed + 5, sub=0, jitter=.12, colors=["roof-", "roof"])
+    """Salkım: aşağı incelen iki mor topak"""
+    b.blob((x, y, z), .056, "grape-", seed=seed, sub=0, jitter=.14, colors=["grape-", "grape-", "grape"]); b.blob((x + .004, y, z - .062), .036, "grape-", seed=seed + 5, sub=0, jitter=.12, colors=["grape-", "grape"])
     return b
 
 def carry_grape(n=13):
     """Üzüm dolu hasır sepet"""
     b = B(); b.frustum((0, 0, 0), .070, .098, .085, "wheat2", n=8, top="timber"); b.frustum((0, 0, .072), .104, .104, .020, "wheat2-", n=8, top="timber")
     rnd = random.Random(5)
-    for i in range(n): a = i * 2.4; r = .018 * math.sqrt(i * 13 / n) * 1.15; b.blob((math.cos(a) * r, math.sin(a) * r, .118 - r * .35), .030 * math.sqrt(13 / n), "roof-", seed=i, sub=0, jitter=.05, colors=["roof-", "roof"])
+    for i in range(n): a = i * 2.4; r = .018 * math.sqrt(i * 13 / n) * 1.15; b.blob((math.cos(a) * r, math.sin(a) * r, .118 - r * .35), .030 * math.sqrt(13 / n), "grape-", seed=i, sub=0, jitter=.05, colors=["grape-", "grape"])
     b.box((.05, -.03, .150), (.07, .05, .010), "leaf+", rot=(.2, .3, .4)); b.beam((0, 0, .13), (.01, 0, .175), .012, "timber+")
     return b
 
