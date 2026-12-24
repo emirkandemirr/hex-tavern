@@ -16,7 +16,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.7.0 kodu bitti:** menü tahtası (`menu_ui.gd`), bira yalnız masa siparişiyle satılır, garson, göl ve av yeri, balıkçı ve avcı, konfor, haftalık tüccar (`trader_ui.gd`), masaların üstünde tıklanır fiş (`tests/test_menu.gd`). **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.7.1 kodu bitti:** bağ (haritada asma izi), bağcı, üzüm; kilerdeki fıçı istifi üzümü şaraba çevirir, menüde dördüncü yer sv.4 (`GameManager` ŞARAP bölümü, `tests/test_menu.gd`). Bot şarabı yalnız `ODA=1` ile dener, `SARAPSIZ=1` kapatır. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.0 kodu bitti, şehrin ilk dilimi Köy:** ilk hedefler bitince itibar plakasında "Köy" düğmesi (`village_ui.gd`), yapı rafında ikinci sıra (taş yol, ev), kuruluş şöleni. Yer kuralı `village.gd`, sayılar `GameManager` KÖY bölümü, sınama `tests/test_koy.gd`; botta `KOYSUZ=1` kapatır. **Kalan:** kullanıcının oynaması, sürüm paketi.
-- **Sonra:** 0.8 Kasaba (meydan, pazar, mahalleler) ve Şehir (kapı, büyüyen harita) dilimleri, 0.9 ordu. Hepsinin tasarımı onaylı.
+- **0.8.1 kodu bitti, ikinci dilim Kasaba:** pazar (öne çıkan yemek), 150 biralık şölen, meydan, iki katlı evler, beş mahalleden ikisi, ekmek. Pazar ve şölen satırındaki "Biriktir" malı masalardan saklar. Sayılar `GameManager` KASABA bölümü, sınama `tests/test_kasaba.gd`; botta `KASABA=1 MAHALLE=bakers` bedava kasabayla mahalle ölçer. **Kalan:** kullanıcının oynaması, sürüm paketi.
+- **Sonra:** 0.8 Şehir dilimi (üçüncü mahalle, kapı, büyüyen harita), 0.9 ordu. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 

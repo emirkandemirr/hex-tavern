@@ -267,7 +267,7 @@ func next_cost() -> Dictionary:
 func room_cost(c: Vector2i) -> Dictionary:
 	var k := rooms.size() + 2
 	var cellar := c in CELLAR
-	return {"gold": 350 * k, "wood": (100 if cellar else 250) * k, "stone": (250 if cellar else 100) * k}
+	return bank.carved({"gold": 350 * k, "wood": (100 if cellar else 250) * k, "stone": (250 if cellar else 100) * k})
 
 
 func cell_cost(c: Vector2i) -> Dictionary:
@@ -294,7 +294,7 @@ func bed_pay() -> int:
 
 # Satın alma bedeli; depoda varsa (store) ödenmez
 func item_cost(id: String) -> Dictionary:
-	return TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, FUN.get(id, {})))
+	return bank.carved(TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, FUN.get(id, {}))))
 
 
 # ---------- taslak ----------

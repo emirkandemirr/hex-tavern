@@ -54,7 +54,7 @@ func tavern_upgrade_cost() -> Dictionary:
 	return tavern_cost(tavern_level + 1)
 
 func tavern_cost(n: int) -> Dictionary:
-	return {"gold": 120 * n, "wood": 48 * n, "stone": 12 * n}
+	return carved({"gold": 120 * n, "wood": 48 * n, "stone": 12 * n})
 
 # Kurulu yapı sayıları (main.gd yazar). Teslim bonusu yapının yerinden gelir: main.gd building_bonus.
 var building_count = {"blacksmith": 0, "windmill": 0, "lumbermill": 0}
@@ -135,6 +135,7 @@ func tick_week(delta: float):
 	if week_time >= WEEK_LENGTH:
 		week_time = WEEK_LENGTH
 		week_pending = true
+		minstrel_used = false
 		week_stats["beers"] = stats["beers_sold"] - week_stats["beers_start"]
 		week_stats["served"] = stats["served"] - week_stats["served_start"]
 		week_stats["orders"] = stats["orders_done"] - week_stats["orders_start"]
@@ -177,6 +178,11 @@ func start_next_week(chosen: String):
 		add_resource("gold", 200)
 	elif chosen == "fame":
 		reputation += 2
+	aged = aged_next
+	aged_next = 0
+	if aged > 0:
+		add_resource("beer", aged)
+		aged_ready.emit(aged)
 	var beds = interior.beds()      # gece kalanlar sabah öder
 	if beds > 0:
 		add_resource("gold", beds * interior.bed_pay())
@@ -429,13 +435,16 @@ func resolve_quest():
 	quest_changed.emit()
 
 func can_reroll() -> bool:
-	return favors > 0 and (week_pending or not feast_offers.is_empty())
+	return (favors > 0 or free_reroll()) and (week_pending or not feast_offers.is_empty())
 
 # Özetteyken avantajları, sonrasında şölen davetlerini değiştirir. Aynısı yeniden gelmez.
 func reroll() -> bool:
 	if not can_reroll():
 		return false
-	favors -= 1
+	if free_reroll():
+		minstrel_used = true
+	else:
+		favors -= 1
 	if week_pending:
 		var old = pick_perks().duplicate()
 		old.sort()
@@ -493,6 +502,7 @@ const RECIPES = {
 	"grill": {"name": "Izgara balık", "needs": {"fish": 2, "wood": 1}, "price": 21},
 	"stew": {"name": "Yahni", "needs": {"game": 2, "wheat": 2}, "price": 26},
 	"wine": {"name": "Şarap", "needs": {"wine": 1}, "price": 28, "drink": true},
+	"bread": {"name": "Ekmek", "needs": {"wheat": 4}, "price": 14},      # yalnız fırıncılarla
 }
 const PRICE_LEVEL = 0.1               # taverna seviyesi başına fiyat artışı
 const MENU_LEVELS = [0, 0, 2, 4]         # tahtadaki k. yer bu taverna seviyesinde açılır
@@ -561,10 +571,13 @@ func order_needs(o: Dictionary) -> Dictionary:
 	return out
 
 func menu_slots() -> int:
-	return MENU_LEVELS.filter(func(l): return tavern_level >= l).size()
+	return MENU_LEVELS.filter(func(l): return tavern_level >= l).size() + int("bakers" in districts)
+
+func knows(id: String) -> bool:
+	return RECIPES.has(id) and (id != "bread" or "bakers" in districts)
 
 func can_hang(id: String) -> bool:
-	return RECIPES.has(id) and (id in menu or menu.size() < menu_slots())
+	return knows(id) and (id in menu or menu.size() < menu_slots())
 
 # Tahtaya asar ya da indirir; son tarif inmez
 func toggle_menu(id: String) -> bool:
@@ -595,6 +608,10 @@ func reserved(res: String) -> int:
 		n += order_needs(o).get(res, 0)
 	if res == "beer" and feast.get("hold", false):
 		n += feast["beer_left"]
+	if res == "beer":
+		n += founding_held()
+	if market_hold and not market:      # pazarın malı biriksin
+		n += MARKET_COST.get(res, 0)
 	return n
 
 func portions(id: String) -> int:             # ayrılmamış malzemeyle kaç porsiyon çıkar
@@ -609,7 +626,7 @@ func beer_goal() -> int:
 			+ (0 if feast.get("hold", true) else feast["beer_left"])
 
 func can_brew(wheat: int) -> bool:
-	return resources["wheat"] - reserved("wheat") >= wheat and resources["beer"] < beer_goal()
+	return resources["wheat"] - reserved("wheat") - (BREAD_WHEAT if "bread" in menu else 0) >= wheat and resources["beer"] < beer_goal()
 
 func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türünden önce
 	return RECIPES[id]["price"] * (1.0 + PRICE_LEVEL * tavern_level)
@@ -623,7 +640,7 @@ func free_seats() -> Array:
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
 
 func crowd() -> float:
-	return (CROWD[0] + CROWD[1] * reputation) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
+	return (CROWD[0] + CROWD[1] * reputation + (TOWN_CROWD if stage >= 2 else 0.0)) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
 
 func crowd_gap() -> float:                    # iki müşteri arası, sn
 	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
@@ -655,6 +672,8 @@ func next_wine() -> float:              # sıradaki partiye kalan sn; -1 = fıç
 # Masanın isteyeceği yemek: tahtadakilerden en az 2 porsiyonu çıkan. Sıcak yemek, şen içki, kuytu şarap seçer; yoksa ne varsa.
 func pick_dish(kind: String) -> String:
 	var can = menu.filter(func(id): return portions(id) >= ORDER_QTY[0])
+	if market and featured in can and randf() < MARKET_PULL:
+		return featured
 	var like = can
 	if kind in ["hot", "merry"]:
 		like = can.filter(func(id): return RECIPES[id].get("drink", false) == (kind == "merry"))
@@ -673,9 +692,11 @@ func new_order(seat: Dictionary, round := 1) -> Dictionary:
 		return {}
 	var s = SEATS[kind]
 	var qty = mini(randi_range(ORDER_QTY[0], ORDER_QTY[1]), portions(item))
-	var reward = roundi(qty * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
+	var old = mini(qty, aged) if item == "beer" else 0      # fıçıda dinlenmiş bira önce gider
+	aged -= old
+	var reward = roundi((qty + old * (AGED_PRICE - 1.0)) * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
 	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
-	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round}
+	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round, "aged": old}
 
 func add_order(o: Dictionary):
 	orders.append(o)
@@ -692,6 +713,7 @@ func tick_orders(delta: float):
 			orders.remove_at(i)
 			o["rep_lost"] = mini(reputation, 1)
 			reputation -= o["rep_lost"]
+			aged += o.get("aged", 0)
 			week_stats["failed"] += 1
 			changed = true
 			order_event.emit("failed", o)
@@ -789,13 +811,15 @@ const HOUSE_FLAT = 3                    # ilk evler aynı fiyat
 const HOUSE_GROWTH = 1.12
 const HOUSE_FOLK = 3                    # bir evdeki kişi
 const HOUSE_HELP = 10                   # işçi bedelini en çok bu kadar ev düşürür
-const HOUSE_LIMIT = [3, 10]             # aşamaya göre
-const FOUND_BEER = 60
-const STAGE_NAMES = ["", "Köy"]
-var stage: int = 0                      # 0 = han, 1 = köy
+const HOUSE_LIMIT = [3, 10, 14]         # aşamaya göre
+const FOUND_BEER = [60, 150]            # sıradaki aşamanın şöleni
+const FOUND_HOUSES = [3, 7]             # ve istediği ev
+const STAGE_NAMES = ["", "Köy", "Kasaba"]
+var stage: int = 0                      # 0 = han, 1 = köy, 2 = kasaba
 var houses: int = 0                     # village.gd yazar
 var road_ready := false                 # village.gd yazar
 var founding: int = 0                   # şölene verilen bira
+var founding_hold := false              # çıkan bira masaya gitmesin, şölene kalsın
 signal village_changed
 signal founded
 
@@ -810,25 +834,138 @@ func house_limit() -> int:
 
 func house_cost() -> Dictionary:
 	var k = pow(HOUSE_GROWTH, maxi(0, houses - HOUSE_FLAT + 1))
-	return {"wood": roundi(HOUSE_COST["wood"] * k), "stone": roundi(HOUSE_COST["stone"] * k)}
+	return carved({"wood": roundi(HOUSE_COST["wood"] * k), "stone": roundi(HOUSE_COST["stone"] * k)})
+
+func found_beer() -> int:
+	return FOUND_BEER[mini(stage, FOUND_BEER.size() - 1)]
+
+func founding_room() -> int:           # şimdi verilebilecek bira
+	return resources["beer"] - reserved("beer") + founding_held()
 
 func can_found() -> bool:
-	return stage == 0 and road_ready and houses >= HOUSE_LIMIT[0]
+	return stage < FOUND_BEER.size() and houses >= FOUND_HOUSES[stage] and (road_ready if stage == 0 else market)
+
+# Kuruluş şöleni için masalardan saklanan bira
+func founding_held() -> int:
+	return found_beer() - founding if founding_hold and can_found() else 0
 
 # Eldeki birayı şölene verir; masaların beklediği bira kalır
 func give_founding() -> int:
 	if not can_found():
 		return 0
-	var n = clampi(resources["beer"] - reserved("beer"), 0, FOUND_BEER - founding)
+	var n = clampi(founding_room(), 0, found_beer() - founding)
 	if n > 0:
 		founding += n
 		add_resource("beer", -n)
 		week_stats["feast_beers"] += n
-		if founding >= FOUND_BEER:
-			stage = 1
+		if founding >= found_beer():
+			stage += 1
+			founding = 0
+			founding_hold = false
+			draw_districts()
 			founded.emit()
 		village_changed.emit()
 	return n
+
+# -- KASABA -- pazar bir yemeği öne çıkarır; beş mahalleden ikisi kurulur, haftada en çok biri, dönüşü yok (sehir.md).
+const MARKET_COST = {"beer": 20, "wheat": 60, "wood": 120, "stone": 80}
+const MARKET_PULL = 0.4                 # masaların bu kadarı öne çıkan yemeği ister
+const BREAD_WHEAT = 10                  # ekmek asılıyken bira bu kadar buğdaya dokunmaz
+const TOWN_CROWD = 5.0                  # kasabada haftada gelen fazladan masa
+const DISTRICTS = {
+	"bakers": {"name": "Fırıncılar", "text": "Tahtada bir yer daha açılır, menüye ekmek gelir: buğdaydan, beklemeden."},
+	"coopers": {"name": "Fıçıcılar", "text": "Haftada bir 30 bira ayır. Gelecek hafta %60 pahalı satılır."},
+	"carpenters": {"name": "Marangozlar", "text": "Evde, işlikte ve tavernada altın ve odun bedeli %25 düşer."},
+	"dicers": {"name": "Zarcılar", "text": "Haftada bir jetonun sayısını 6 ya da 8 yap: kulede en sık gelenler."},
+	"minstrels": {"name": "Çalgıcılar", "text": "Her hafta sonu avantajı ya da daveti bir kez bedava yeniden çek."},
+}
+const DISTRICT_COST = [{"gold": 2500, "wood": 400, "stone": 200}, {"gold": 3750, "wood": 600, "stone": 300}]
+const DISTRICT_MAX = [0, 0, 2]          # aşamaya göre
+const CARVED = 0.75                     # marangozların altın ve odun bedeli
+const AGED_BEER = 30
+const AGED_PRICE = 1.6
+var market := false                     # village.gd yazar
+var market_hold := false                # pazar için buğday ve bira ayrılıyor
+var featured := ""                      # pazarın öne çıkardığı yemek
+var districts: Array = []               # kurulan mahalleler, sırayla
+var district_offer: Array = []          # kalanlardan önerilen ikisi; kapat-aç yenisini çektirmez
+var district_week: int = 0              # son mahallenin kurulduğu hafta
+var dice_week: int = 0                  # zarcıların son çalıştığı hafta
+var aged_next: int = 0                  # fıçıda bekleyen bira
+var aged: int = 0                       # bu hafta pahalı satılacak bira
+var minstrel_used := false              # bu hafta sonunun bedava çekmesi
+signal aged_ready(n: int)
+
+func carved(cost: Dictionary) -> Dictionary:
+	if not "carpenters" in districts:
+		return cost
+	var out = cost.duplicate()
+	for k in ["gold", "wood"]:
+		if out.has(k):
+			out[k] = roundi(out[k] * CARVED)
+	return out
+
+func draw_districts():
+	district_offer = []
+	if districts.size() < DISTRICT_MAX[stage]:
+		var left = DISTRICTS.keys().filter(func(id): return not id in districts)
+		left.shuffle()
+		district_offer = left.slice(0, 2)
+
+func district_cost() -> Dictionary:
+	return carved(DISTRICT_COST[mini(districts.size(), DISTRICT_COST.size() - 1)])
+
+# Bu mahalle neden şimdi kurulamaz; "" = kurulur. Bedel ve yer ayrıca sorulur.
+func why_district(id: String) -> String:
+	if not id in district_offer:
+		return "Bu mahalle şimdi kurulamaz."
+	return "Haftada bir mahalle kurulur. Gelecek haftayı bekle." if week <= district_week else ""
+
+func build_district(id: String):
+	districts.append(id)
+	district_week = week
+	draw_districts()
+	if id == "bakers" and can_hang("bread") and not "bread" in menu:
+		toggle_menu("bread")
+
+func next_featured():
+	var at = menu.find(featured)
+	featured = menu[(at + 1) % menu.size()]
+	village_changed.emit()
+
+func can_age() -> bool:
+	return "coopers" in districts and aged_next == 0 and resources["beer"] - reserved("beer") >= AGED_BEER
+
+func age_beer() -> bool:
+	if not can_age():
+		return false
+	add_resource("beer", -AGED_BEER)
+	aged_next = AGED_BEER
+	village_changed.emit()
+	return true
+
+func can_turn_dice() -> bool:
+	return "dicers" in districts and dice_week < week
+
+func free_reroll() -> bool:
+	return "minstrels" in districts and not minstrel_used
+
+func town_state() -> Dictionary:
+	return {"market_hold": market_hold, "founding_hold": founding_hold, "featured": featured, "districts": districts, "offer": district_offer, "week": district_week, "dice_week": dice_week,
+		"aged_next": aged_next, "aged": aged, "minstrel_used": minstrel_used}
+
+func load_town(d: Dictionary):
+	market = false
+	founding_hold = bool(d.get("founding_hold", false))
+	market_hold = bool(d.get("market_hold", false))
+	featured = str(d.get("featured", ""))
+	districts = d.get("districts", []).filter(func(id): return DISTRICTS.has(id))
+	district_offer = d.get("offer", []).filter(func(id): return DISTRICTS.has(id))
+	district_week = int(d.get("week", 0))
+	dice_week = int(d.get("dice_week", 0))
+	aged_next = int(d.get("aged_next", 0))
+	aged = int(d.get("aged", 0))
+	minstrel_used = bool(d.get("minstrel_used", false))
 
 func goal_progress(id: String) -> int:
 	match id:
@@ -865,7 +1002,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding,
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(),
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -949,7 +1086,7 @@ func load_game() -> Dictionary:
 	for o in data.get("orders", []):
 		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"])))), "table": int(o.get("table", -1))})
 		if SEATS.has(o.get("kind", "")):
-			orders[-1].merge({"kind": o["kind"], "round": int(o.get("round", 1))})
+			orders[-1].merge({"kind": o["kind"], "round": int(o.get("round", 1)), "aged": int(o.get("aged", 0))})
 	eating = []
 	for e in data.get("eating", []):
 		if SEATS.has(e.get("kind", "")):
@@ -961,6 +1098,9 @@ func load_game() -> Dictionary:
 		casks.append({"qty": int(c["qty"]), "left": float(c["left"])})
 	stage = clampi(int(data.get("stage", 0)), 0, HOUSE_LIMIT.size() - 1)
 	founding = int(data.get("founding", 0))
+	if stage > 0 and not data.has("town"):      # 0.8.0: verilmiş köy şöleni kasabanınkine sayılmasın
+		founding = 0
+	load_town(data.get("town", {}))
 	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
 	if menu.is_empty():
 		menu = ["beer"]
@@ -1004,6 +1144,7 @@ func reset_game():
 	houses = 0
 	road_ready = false
 	founding = 0
+	load_town({})
 	traded = {}
 	menu = ["beer"]
 	waiters = 0

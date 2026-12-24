@@ -60,10 +60,10 @@ func test_yol_ve_ev(t):
 	var h: Dictionary = v.houses[0]
 	var was: Vector2i = h["cell"]
 	var wood: int = g.resources["wood"]
-	v.pick_house(h)
+	v.pick(h)
 	m.cancel_building()
 	t.ok(h["cell"] == was and m.world_to_cell(h["node"].position) == was and m.current_ghost == null, "vazgeçince ev yerinde")
-	v.pick_house(h)
+	v.pick(h)
 	var to := free_near(m, "house")
 	m.current_ghost.position = m.cell_to_world(to)
 	m.place_building()
@@ -84,7 +84,13 @@ func test_kurulus(t):
 	g.orders = [{"item": "beer", "qty": 4, "reward": 30, "left": 60.0, "total": 70.0, "table": -1, "kind": "bar", "round": 1}]
 	t.ok(g.give_founding() == 21 and g.resources["beer"] == 4 and g.founding == 21, "masanın birası kalır")
 	g.orders = []
-	g.resources["beer"] = 100
+	t.ok(g.give_founding() == 4 and g.founding == 25, "masa kalkınca o da verilir")
+	m.village_board._press("feast")
+	g.resources["beer"] = 6
+	t.ok(g.founding_hold and g.portions("beer") == 0 and g.founding_room() == 6, "biriktirirken bira masaya gitmez")
+	m.village_board._press("feast")
+	t.ok(g.founding == 31 and g.founding_hold, "biriken verilir, ayırma sürer")
+	g.resources["beer"] = 90
 	m.village_board.toggle()
 	await t.frames(3)
 	t.ok(m.village_board.rows["feast"]["btn"].visible, "tahtada bira düğmesi")

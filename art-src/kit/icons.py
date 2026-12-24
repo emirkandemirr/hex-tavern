@@ -70,6 +70,12 @@ def stew():
     for x, y, r, c in ((-.18, -.08, .11, "roof+"), (.10, -.16, .10, "wheat+"), (.06, .12, .11, "roof+"), (-.10, .16, .09, "leaf2+"), (.24, .02, .08, "leaf2+"), (-.02, -.02, .09, "wheat+")): b.blob((x, y, .43), r, c, seed=int(r * 90), sub=0, colors=[c])
     b.beam((.16, .06, .44), (.52, .16, .86), .07, "wood+", .05); return b
 
+def bread():
+    """Üstü çizikli köy somunu"""
+    b = B(); b.blob((0, 0, .24), .46, "wheat2", seed=4, sub=2, jitter=.02, squash=(1.08, .80, .62), colors=["wheat2", "wheat2+"])
+    for x in (-.22, 0, .22): b.beam((x - .07, -.20, .50 - abs(x) * .22), (x + .07, .16, .54 - abs(x) * .22), .07, "cream+", .05)
+    return b
+
 def grape():
     b = B()
     for z, r, n in ((.62, .20, 6), (.48, .25, 7), (.33, .19, 6), (.19, .11, 4), (.07, 0, 1)):
@@ -111,9 +117,10 @@ def hammer():
 
 # ad: (kaynak, (en, boy), yaw, kamera yüksekliği)  yaw: modelin kendi çevresinde dönüşü (derece)
 KITS = {"icon_stone": (stone, 0, 28), "icon_wood": (wood, -58, 24), "icon_wheat": (wheat, 0, 12),
-        "icon_beer": (beer, -12, 22), "icon_fish": (fish, 0, 4), "icon_game": (game, 0, 10), "icon_grill": (grill, 0, 38), "icon_stew": (stew, 0, 34), "icon_grape": (grape, 0, 8), "icon_wine": (wine, 0, 16), "icon_gold": (gold, 0, 30), "icon_hammer": (hammer, 12, 8)}
+        "icon_beer": (beer, -12, 22), "icon_fish": (fish, 0, 4), "icon_game": (game, 0, 10), "icon_grill": (grill, 0, 38), "icon_stew": (stew, 0, 34), "icon_bread": (bread, 0, 34), "icon_grape": (grape, 0, 8), "icon_wine": (wine, 0, 16), "icon_gold": (gold, 0, 30), "icon_hammer": (hammer, 12, 8)}
 WORKERS = {"worker_wood": ("char_lumberjack", 24, 12), "worker_wheat": ("char_farmer", 24, 6), "worker_stone": ("char_miner", 24, 10), "worker_fish": ("char_fisher", 24, 6), "worker_game": ("char_hunter", 24, 8), "worker_grape": ("char_vintner", 24, 6), "worker_garson": ("char_waiter", -20, 10)}
-BUILDS = {"icon_house": ("building_house_a", 28, 24), "icon_road": ("prop_road_03", 30, 40), "icon_tavern": ("building_tavern", 28, 26), "icon_tavern_l2": ("building_tavern_l2", 28, 26), "icon_tavern_l3": ("building_tavern_l3", 28, 26),
+BUILDS = {"icon_market": ("building_market", 0, 28), "icon_bakers": ("building_guild_bakers", 28, 24), "icon_coopers": ("building_guild_coopers", 28, 24), "icon_carpenters": ("building_guild_carpenters", 28, 24), "icon_dicers": ("building_guild_dicers", 28, 24), "icon_minstrels": ("building_guild_minstrels", 28, 24),
+          "icon_house": ("building_house_a", 28, 24), "icon_road": ("prop_road_03", 30, 40), "icon_tavern": ("building_tavern", 28, 26), "icon_tavern_l2": ("building_tavern_l2", 28, 26), "icon_tavern_l3": ("building_tavern_l3", 28, 26),
           "icon_blacksmith": ("building_blacksmith", 28, 28), "icon_lumbermill": ("building_lumbermill", 28, 28),
           "icon_windmill": ("building_mill", 22, 22), "icon_dice_tower": ("building_dice_tower", 28, 24)}
 

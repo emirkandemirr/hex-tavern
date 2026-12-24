@@ -150,7 +150,7 @@ func end_week():
 			if "assigned_job" in w and j.has(w.assigned_job):
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
-		print("  koy asama %d ev %d yol %d isler bitti hafta %d" % [g.stage, g.houses, m.village.roads.size(), stage_week])
+		print("  koy asama %d ev %d yol %d isler bitti hafta %d bira %d yol_tamam %s pazar %s mahalle %s" % [g.stage, g.houses, m.village.roads.size(), stage_week, g.founding, g.road_ready, g.market, ",".join(g.districts)])
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
 		sold = {}
 	# şölen haftasında bütün bira sofraya gidebilir; o hafta gelirsiz geçmesi arıza değildir
@@ -295,14 +295,51 @@ func arrange() -> bool:
 	return paid
 
 func hang():
-	for id in ["wine", "stew", "grill", "beer"]:
-		if not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
+	for id in ["wine", "stew", "grill", "beer", "bread"]:
+		if g.knows(id) and not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
 
 # Köy: en yakın işliğe değen yol, üç ev, kuruluş şöleni; sonra odun ve taş arttıkça ev
 func village() -> bool:
 	var v = m.village
 	if not g.village_open(): return false
-	if g.can_found(): return g.give_founding() > 0
+	if OS.get_environment("KASABA") != "" and g.stage < 2:      # mahalle ölçümü: kasaba bedava ve hemen; MAHALLE hepsini kurar
+		var had: Dictionary = g.resources.duplicate()
+		var rich := {"gold": 99999, "wood": 99999, "stone": 99999, "wheat": 99999, "beer": 999}
+		while not g.road_ready:
+			g.resources.merge(rich, true)
+			if not put_village("road", g.ROAD_COST): break
+		g.stage = 1
+		g.resources.merge(rich, true); put_village("market", g.MARKET_COST)
+		while g.houses < 7:
+			g.resources.merge(rich, true)
+			if not put_village("house", g.house_cost()): break
+		g.stage = 2
+		for id in OS.get_environment("MAHALLE").split(",", false):
+			if id == "yok": continue
+			g.resources.merge(rich, true); g.district_offer = [id]; g.district_week = 0
+			put_village(id, g.district_cost())
+		g.resources = had
+		g.district_offer = []
+		v.refresh()
+		return true
+	g.founding_hold = true
+	if g.can_found() and g.give_founding() > 0: return true
+	if g.stage > 0:
+		if g.market and g.featured != g.menu[-1]: g.next_featured()
+		if not g.market:
+			g.market_hold = true
+			return put_village("market", g.MARKET_COST)      # evlerden önce: yanında yer kalsın
+		g.age_beer()
+		if g.can_turn_dice():
+			for r in get_nodes_in_group("resources"):
+				if m.token_of(r) != null and not m.token_of(r).number in [6, 8]:
+					m.turn_dice(r); break
+		var want := OS.get_environment("MAHALLE")      # "bakers,coopers": sınanan ikili; boşsa öneriden ilki
+		if want != "" and not g.district_offer.is_empty():
+			var list := want.split(",")
+			g.district_offer = [] if want == "yok" or list.size() <= g.districts.size() else [list[g.districts.size()]]
+		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
+		if g.stage == 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
 	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())

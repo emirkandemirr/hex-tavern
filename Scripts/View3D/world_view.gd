@@ -115,7 +115,7 @@ func _ready():
 		has_model(n)
 	var dirt_fallback: Mesh = null
 	var kinds: Array = ["grass", "fog"] + DIRT_MODELS.keys()
-	for n in MEADOW_MODELS.values() + ["tile_plain"]:
+	for n in MEADOW_MODELS.values() + ["tile_plain", "tile_plaza"]:
 		if has_model(n):
 			kinds.append(n)
 	for k in kinds:
@@ -135,6 +135,10 @@ func _ready():
 		if k is String and k == "fog":
 			mi.material_override = mat_fog
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif k is String and k == "tile_plaza":      # açık taş güneşte ve akşam ışığında patlamasın
+			var m: StandardMaterial3D = mat_palette.duplicate()
+			m.albedo_color = Color(0.74, 0.76, 0.82)
+			mi.material_override = m
 		add_child(mi)
 		grounds[k] = mi
 	setup_lawn()
@@ -432,10 +436,13 @@ func rebuild_roads():
 	var lists := {}
 	for p in roads:
 		lists[p] = []
+	var square := plaza()
 	for c in main.village.roads:
+		if square.has(c):      # döşeli meydanda ayrıca yol çizilmez
+			continue
 		var bits := 0
 		for n in tile_map.get_surrounding_cells(c):
-			if main.village.roads.has(n) or n in doors.get(c, []):
+			if main.village.roads.has(n) or n in doors.get(c, []) or square.has(n):
 				var d := cell_pos(n) - cell_pos(c)
 				bits |= 1 << posmod(roundi(atan2(-d.z, d.x) / (PI / 3.0)), 6)
 		var pick: Array = road_pick[bits]
@@ -445,6 +452,48 @@ func rebuild_roads():
 		mm.instance_count = lists[p].size()
 		for i in lists[p].size():
 			mm.set_instance_transform(i, lists[p][i])
+
+# ---------- meydan ve fenerler ----------
+var town_props := []      # kuyu ve sokak fenerleri; zemin yenilenince yeniden dizilir
+
+# Döşeli hücreler: pazarın altı; kasabada tavernanın önündeki iki hücre de (ekilmiş ya da kapalı değilse)
+func plaza() -> Dictionary:
+	var out := {}
+	if not grounds.has("tile_plaza"):
+		return out
+	for p in main.village.places:
+		if p["id"] == "market" and p != main.village.moving:
+			out[p["cell"]] = true
+	if GameManager.stage >= 2:
+		for c in main.village.front():
+			if fog_layer.get_cell_source_id(c) == -1:
+				out[c] = true
+	return out
+
+func rebuild_town():
+	for p in town_props:
+		p.queue_free()
+	town_props = []
+	if GameManager.stage < 2:
+		return
+	var front: Array = main.village.front()
+	front.sort_custom(func(a, b): return cell_pos(a).x > cell_pos(b).x)
+	for c in front:
+		if main.is_tile_free(main.cell_to_world(c)):      # kuyu boş meydan hücresinde; oraya yapı kurulunca kalkar
+			town_prop("prop_well", cell_pos(c) + Vector3(0.25, 0.0, 0.2))
+			break
+	for i in front.size():
+		town_prop("prop_street_lamp", cell_pos(front[i]) + Vector3(0.62 if i == 0 else -0.62, 0.0, -0.42))
+	for c in main.village.linked:      # yolda her üç hücrede bir, kolların arasındaki köşede
+		if main.village.linked[c] % 3 == 0 and town_props.size() < 12:
+			town_prop("prop_street_lamp", cell_pos(c) + Vector3(0.0, 0.0, -0.62))
+
+func town_prop(model: String, at: Vector3):
+	if has_model(model):
+		var m := model_scene(model)
+		m.position = at
+		add_child(m)
+		town_props.append(m)
 
 # ---------- yapı yerleştirme ----------
 func setup_placement():
@@ -536,6 +585,7 @@ func sync():
 		rebuild_ground()
 		rebuild_traces()
 		rebuild_roads()
+		rebuild_town()
 	sync_light()
 
 func sync_camera():
@@ -798,10 +848,11 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 			set_model(v, tavern_model() if k == "building_tavern" else k)
 			if k.begins_with("prop_road"):
 				root.scale = HEX_FIT
-			elif k.begins_with("building_house"):
+			elif k.begins_with("building_house") or k == "building_guild_bakers":
 				var p := FXLib.smoke(n, sp.position + to2(model_top(v["model_node"])))
 				p.amount = 8
 				p.modulate.a = 0.6
+				v["smoke"] = p
 			if k == "building_blacksmith":
 				align_smoke(n, v["model_node"])
 			elif k == "building_tavern":
@@ -826,6 +877,19 @@ func update_view(n: Node2D, v: Dictionary):
 			ground_dirty = true      # yerleşme animasyonu bitince zemin doğru hücreye otursun
 	if v["kind"].begins_with("building_"):
 		root.scale = Vector3(n.scale.x, n.scale.y, n.scale.x) * building_pulse(v)
+	if v["kind"].begins_with("building_house"):
+		var want: String = v["kind"].replace("house", "townhouse") if n.get_meta("tall", false) else v["kind"]
+		if v["model"] != want and has_model(want):
+			set_model(v, want)
+			v["ghost"] = false
+			v["smoke"].position = sp.position + to2(model_top(v["model_node"]))
+	elif v["kind"] == "building_tavern":      # kasabada han da büyür, meydanın en yükseği kalır
+		var big := 1.12 if GameManager.stage >= 2 else 1.0
+		root.scale *= big
+		if v.get("big", 1.0) != big:
+			v["big"] = big
+			for i in v["smokes"].size():
+				v["smokes"][i].position = sp.position + to2(TAVERN_CHIMNEYS[i] * big)
 	if v["kind"] == "old":
 		place_flat(sp, v["flat"], v["base"], root.position)
 		v["flat"].modulate = sp.modulate * n.modulate * main.day_modulate.color
@@ -944,6 +1008,7 @@ func rebuild_ground():
 	for c in main.village.roads:      # çiçek ve taşlar yoldan çıkmasın
 		if grounds.has("tile_plain"):
 			plain[c] = true
+	var square := plaza()
 	var lists := {}
 	for k in grounds:
 		lists[k] = []
@@ -951,6 +1016,9 @@ func rebuild_ground():
 		if full_hex.has(c):
 			continue
 		var src := tile_map.get_cell_source_id(c)
+		if square.has(c):
+			lists["tile_plaza"].append(c)
+			continue
 		if plain.has(c):
 			lists[8 if src != 1 and grounds.has(8) else "tile_plain"].append(c)
 			continue

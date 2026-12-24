@@ -1,5 +1,5 @@
 extends PanelContainer
-# Köy tahtası: kuruluşun üç işi, nüfus ve kuruluş şöleninin birası. İtibar plakasındaki "Köy" düğmesi açar; oyun durmaz.
+# Köy tahtası: sıradaki aşamanın işleri ve şöleni, pazar, mahalleler, nüfus. İtibar plakasındaki "Köy" düğmesi açar; oyun durmaz.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 
@@ -34,13 +34,18 @@ func _ready():
 	head.add_child(close)
 	v.add_child(_row("road", "road", "Taş yol", "“Çamurdan bıktım. Kapına kadar bir yol olsa her hafta gelirim.”"))
 	v.add_child(_row("house", "house", "Yerleşen aileler", "“Üç aileyiz, yan yana ev arıyoruz.”"))
-	v.add_child(_row("feast", "beer", "Kuruluş şöleni", "Bütün köy tavernanda içer, bira senden."))
+	v.add_child(_row("market", "market", "Pazar yeri", "“Dört malın dördünü de bulsam tezgâhı buraya kurarım.”"))
+	v.add_child(_row("feast", "beer", "Kuruluş şöleni", "Herkes tavernanda içer, bira senden."))
+	for id in GameManager.DISTRICTS:
+		v.add_child(_row(id, id, GameManager.DISTRICTS[id]["name"], GameManager.DISTRICTS[id]["text"]))
 	note = UIStyle.text("", 19)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(660, 0)
 	v.add_child(note)
 	GameManager.village_changed.connect(func(): stale = true)
 	GameManager.resource_changed.connect(func(_t, _a): stale = true)
+	GameManager.orders_changed.connect(func(): stale = true)
+	GameManager.week_ended.connect(func(): visible = false)
 
 
 func _row(id: String, icon: String, name_: String, quote: String) -> Control:
@@ -66,7 +71,7 @@ func _row(id: String, icon: String, name_: String, quote: String) -> Control:
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(_press.bind(id))
 	row.add_child(b)
-	rows[id] = {"state": state, "btn": b}
+	rows[id] = {"quote": q, "slip": slip, "state": state, "btn": b}
 	return slip
 
 
@@ -79,45 +84,115 @@ func toggle():
 
 
 func _press(id: String):
-	if id == "feast":
-		if GameManager.give_founding() > 0:
-			UIStyle.sfx(self, "coin", -8.0)
-			if GameManager.stage > 0:
-				visible = false
+	var g := GameManager
+	match id:
+		"feast":
+			var was: int = g.stage
+			if g.give_founding() > 0:
+				UIStyle.sfx(self, "coin", -8.0)
+				if g.stage > was:
+					visible = false
+				main.save_now.call_deferred()
+			elif not g.can_found():
+				main.error("Önce yukarıdaki işleri bitir.")
+			else:
+				g.founding_hold = not g.founding_hold
+				UIStyle.sfx(self, "collect", -10.0)
+				g.village_changed.emit()
+				main.save_now.call_deferred()
+			return
+		"market" when g.market:
+			g.next_featured()
+			UIStyle.sfx(self, "collect", -10.0)
 			main.save_now.call_deferred()
-		elif not GameManager.can_found():
-			main.error("Önce yolu ve üç evi bitir.")
-		else:
-			main.error("Verecek bira yok.")
-		return
+			return
+		"market" when not g.can_afford(g.MARKET_COST):
+			g.market_hold = not g.market_hold
+			UIStyle.sfx(self, "collect", -10.0)
+			g.village_changed.emit()
+			main.save_now.call_deferred()
+			return
+		"coopers" when id in g.districts:
+			if g.age_beer():
+				UIStyle.sfx(self, "build", -8.0)
+				main.save_now.call_deferred()
+			else:
+				main.error("Fıçıda bira var, haftayı bekle." if g.aged_next > 0 else "Ayıracak %d bira yok." % g.AGED_BEER)
+			return
+		"dicers" when id in g.districts:
+			if not g.can_turn_dice():
+				main.error("Bu hafta bir jeton değişti. Gelecek haftayı bekle.")
+			elif g.token_hand != 0:
+				main.error("Önce elindekini yerleştir.")
+			elif g.placed_tokens == 0:
+				main.error("Haritada jeton yok.")
+			else:
+				main.turning_dice = true
+				visible = false
+			return
 	main.village.start(id)
 	if main.current_ghost != null:
 		visible = false
 
 
+func _cost(cost: Dictionary) -> String:
+	return "Bedel: " + ", ".join(cost.keys().map(func(k): return "%d %s" % [cost[k], GameManager.RES_TR[k]]))
+
+
+# state: satırın son sözü, btn: düğme yazısı ("" = düğme yok), off: şimdi basılamaz görünür
+func _show(id: String, state: String, btn := "", off := false):
+	var r: Dictionary = rows[id]
+	r["slip"].visible = true
+	r["state"].text = state
+	r["state"].visible = state != ""
+	r["btn"].visible = btn != ""
+	r["btn"].text = btn
+	UIStyle.set_kind(r["btn"], "btn_main", off)
+
+
 func refresh():
 	var g := GameManager
-	var done: bool = g.stage > 0
-	title.text = "Köy" if done else "Köy kuruluyor"
-	var n: int = main.village.linked.size()
-	var road := "Tamam" if done or g.road_ready else "Bağlı yol: %d/%d hücre" % [n, g.ROAD_NEED]
-	if not done and not g.road_ready and n >= g.ROAD_NEED:
-		road = "Yol bir işliğe de değmeli: demirci, değirmen ya da kereste"
-	rows["road"]["state"].text = road
-	rows["road"]["btn"].text = "Döşe"
-	UIStyle.set_kind(rows["road"]["btn"], "btn_main", not g.can_afford(g.ROAD_COST))
-	rows["house"]["state"].text = "Ev: %d/%d" % [g.houses, g.house_limit()]
-	rows["house"]["btn"].text = "Kur"
-	rows["house"]["btn"].visible = g.houses < g.house_limit()
-	UIStyle.set_kind(rows["house"]["btn"], "btn_main", not g.can_afford(g.house_cost()))
-	rows["feast"]["state"].text = "Verildi" if done else "Verilen bira: %d/%d" % [g.founding, g.FOUND_BEER]
-	rows["feast"]["btn"].text = "Bira ver"
-	rows["feast"]["btn"].visible = not done
-	UIStyle.set_kind(rows["feast"]["btn"], "btn_main", not g.can_found() or g.resources["beer"] <= 0)
+	for id in rows:
+		rows[id]["slip"].visible = false
+	title.text = ["Köy kuruluyor", "Köy", "Kasaba"][g.stage]
+	if g.stage == 0:
+		var n: int = main.village.linked.size()
+		var road := "Tamam" if g.road_ready else "Bağlı yol: %d/%d hücre" % [n, g.ROAD_NEED]
+		if not g.road_ready and n >= g.ROAD_NEED:
+			road = "Yol bir işliğe de değmeli: demirci, değirmen ya da kereste"
+		_show("road", road, "Döşe", not g.can_afford(g.ROAD_COST))
+	if g.stage < g.FOUND_HOUSES.size():
+		var need: int = g.FOUND_HOUSES[g.stage]
+		_show("house", "Ev: %d/%d" % [g.houses, need], "Kur" if g.houses < g.house_limit() else "", not g.can_afford(g.house_cost()))
+	rows["house"]["quote"].text = "“Üç aileyiz, yan yana ev arıyoruz.”" if g.stage == 0 else "“Kardeşimgil de gelecek. Yedi ev olsak kasaba sayılırız.”"
+	rows["market"]["quote"].visible = not g.market
+	if g.market:
+		_show("market", "Öne çıkan: %s. Masaların %%%d'ı onu ister." % [g.dish_name(g.featured), roundi(g.MARKET_PULL * 100)], "Değiştir", g.menu.size() < 2)
+	elif g.stage > 0:
+		var ready: bool = g.can_afford(g.MARKET_COST)
+		var have := ", ".join(g.MARKET_COST.keys().map(func(k): return "%d/%d %s" % [mini(g.resources[k], g.MARKET_COST[k]), g.MARKET_COST[k], g.RES_TR[k]]))
+		_show("market", ("Buğday ve bira ayrılıyor: " if g.market_hold and not ready else "Bedel: ") + have, "Kur" if ready else ("Bırak" if g.market_hold else "Biriktir"))
+	if g.stage < g.FOUND_BEER.size():
+		var give: bool = not g.can_found() or g.founding_room() > 0
+		_show("feast", ("Bira masaya gitmiyor, şölene kalıyor: %d/%d" if g.founding_hold else "Verilen bira: %d/%d") % [g.founding, g.found_beer()],
+			"Bira ver" if give else ("Bırak" if g.founding_hold else "Biriktir"), not g.can_found())
+	for id in g.districts:
+		match id:
+			"coopers":
+				_show(id, "Fıçıda %d bira, gelecek hafta çıkar" % g.aged_next if g.aged_next > 0 else ("Bu hafta %d pahalı bira kaldı" % g.aged if g.aged > 0 else "Fıçı boş"), "30 ayır", not g.can_age())
+			"dicers":
+				_show(id, "Bu hafta kullanılmadı" if g.can_turn_dice() else "Bu hafta kullanıldı", "Jeton seç", not g.can_turn_dice() or g.placed_tokens == 0)
+			_:
+				_show(id, "")
+	for id in g.district_offer:
+		var wait: bool = g.week <= g.district_week
+		_show(id, "Gelecek hafta kurulabilir" if wait else _cost(g.district_cost()), "Kur", wait or not g.can_afford(g.district_cost()))
 	note.text = "Nüfus %d. Her ev yeni işçinin bedelini düşürür" % g.population()
 	note.text += ": şimdi %d altın, evsiz %d olurdu." % [g.worker_cost(), g.worker_cost(0)] if g.worker_cost() < g.worker_cost(0) else "."
-	if done:
-		note.text += " Eve tıklarsan bedava taşırsın."
+	if g.stage == 2 and not g.district_offer.is_empty():
+		note.text += " En çok %d mahalle kurarsın, seçimin geri alınmaz." % g.DISTRICT_MAX[g.stage]
+	elif g.stage > 0:
+		note.text += " Yapıya tıklarsan bedava taşırsın."
 
 
 func _process(_dt: float):

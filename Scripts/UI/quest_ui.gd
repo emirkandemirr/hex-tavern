@@ -150,10 +150,11 @@ static func reroll_row(favors: int, on_press: Callable, beside: Button = null) -
 	if beside != null:
 		row.add_child(beside)
 	var b := Button.new()
-	b.text = "Yeniden çek (1 hatır)"
+	var free := GameManager.free_reroll()
+	b.text = "Yeniden çek (bedava)" if free else "Yeniden çek (1 hatır)"
 	UIStyle.button(b, 20)
 	b.custom_minimum_size = Vector2(290, 52)
-	b.disabled = favors < 1
+	b.disabled = favors < 1 and not free
 	b.pressed.connect(on_press)
 	row.add_child(b)
 	row.add_child(favor_seals(favors))

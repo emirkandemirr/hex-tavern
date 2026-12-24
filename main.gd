@@ -315,6 +315,7 @@ func _ready():
 	restore_from_save(save)
 	village.from_save(save.get("village", {}))
 	GameManager.founded.connect(village.found)
+	GameManager.aged_ready.connect(func(n): tips.notify("Fıçıcıların %d birası hazır, bu hafta %%60 pahalı gider." % n, "iyi"))
 	pick_wild(not save.is_empty())
 	if not save.is_empty() and not save.has("wild"):
 		tips.news("Yenilik: bira artık kendi kendine satılmıyor. Müşteri masada ister; soldaki fişe basar ya da garson alırsın. Tarifleri Menü düğmesinden seç.")
@@ -424,6 +425,8 @@ func hint_text(cell: Vector2i, res) -> String:
 		return "Sol tık: %d taşa yol döşe\nDöşeli yola tık: sök\nSağ tık veya Esc: bitir" % GameManager.ROAD_COST["stone"]
 	if current_ghost != null:
 		return "Sol tık: kur\nSağ tık veya Esc: vazgeç\nWASD: haritayı kaydır"
+	if turning_dice:
+		return "Bir jetona tıkla: sayısı 6 ya da 8 olur\nSağ tık veya Esc: vazgeç"
 	if GameManager.token_hand != 0:
 		return "Elindeki jeton [%d]: bir kaynağa tıkla" % GameManager.token_hand
 	if fog_layer.get_cell_source_id(cell) != -1:
@@ -433,7 +436,7 @@ func hint_text(cell: Vector2i, res) -> String:
 			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
 	if res == null:
-		return "" if village.house_at(cell).is_empty() else "Ev: %d kişi\nTıkla: bedava taşı" % GameManager.HOUSE_FOLK
+		return village.describe(cell)
 	var s = "%s: %d/%d" % [GameManager.ORDER_NAMES[res.resource_type], maxi(res.amount_left, 0), res.max_amount]
 	var tk = token_of(res)
 	if tk != null:
@@ -468,6 +471,15 @@ func _unhandled_input(event):
 				cancel_building()
 		return
 
+	if turning_dice:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+			turning_dice = false
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			turn_dice(hovered_resource())
+			return
+
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		if GameManager.token_hand == 0:
 			var hr = hovered_resource()
@@ -487,9 +499,9 @@ func _unhandled_input(event):
 		if over_tavern(event.position):      # kaynak aramasından önce: oduncu tavernaya yürümesin
 			interior_ui.enter()
 			return
-		var ev = village.house_at(tc)
+		var ev = village.thing_at(tc)
 		if not ev.is_empty() and GameManager.token_hand == 0:
-			village.pick_house(ev)
+			village.pick(ev)
 			return
 		var tiklanan_kaynak = null
 		var kaynaklar = get_tree().get_nodes_in_group("resources")
@@ -581,6 +593,23 @@ func buy_token():
 		save_now.call_deferred()
 	else:
 		error(missing_text(cost))
+
+# Zarcılar: haftada bir jetonun sayısı 6 ya da 8 olur
+var turning_dice := false
+
+func turn_dice(res: Node2D):
+	var t = token_of(res) if res != null else null
+	if t == null:
+		error("Üstünde jeton olan bir kaynağa tıkla.")
+	elif t.number in [6, 8]:
+		error("Bu jeton zaten en sık gelen sayılardan.")
+	else:
+		attach_token(res, [6, 8][randi() % 2])
+		turning_dice = false
+		GameManager.dice_week = GameManager.week
+		GameManager.village_changed.emit()
+		play_sfx("chime")
+		save_now.call_deferred()
 
 func place_token_on(res: Node2D):
 	var old = token_of(res)
@@ -719,13 +748,16 @@ func try_start_building(id: String):
 		return
 	if at_limit(id):
 		error("Bu yapıdan daha fazla kurulamaz.")
-	elif GameManager.can_afford(BUILDINGS[id]["cost"]):
+	elif GameManager.can_afford(building_cost(id)):
 		placing_id = id
 		start_placing_building(load(BUILDINGS[id]["scene"]))
 		if is_menu_open:
 			toggle_build_menu()
 	else:
-		error(missing_text(BUILDINGS[id]["cost"]))
+		error(missing_text(building_cost(id)))
+
+func building_cost(id: String) -> Dictionary:
+	return GameManager.carved(BUILDINGS[id]["cost"])
 
 func limit_text(n: int) -> String:
 	return "En çok %d, tamam" % n
@@ -946,7 +978,7 @@ func refresh_build_buttons():
 	if interior_ui != null:
 		UIStyle.set_kind(tavern_button, "card", false)      # para yetmese de içeri girilir
 	for id in build_buttons:
-		refresh_card(build_buttons[id], BUILDINGS[id]["cost"], limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
+		refresh_card(build_buttons[id], building_cost(id), limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
 	refresh_card(road_button, GameManager.ROAD_COST, "")
 	refresh_card(house_button, GameManager.house_cost(), limit_text(GameManager.house_limit()) if GameManager.houses >= GameManager.house_limit() else "")
 	if village_row.visible != GameManager.village_open():
@@ -976,16 +1008,16 @@ func start_placing_building(building_scene):
 	world_map.add_child(current_ghost)
 
 func place_building():
-	if placing_id in ["road", "house"]:
+	if village.owns(placing_id):
 		village.place()
 		refresh_build_buttons()
 		return
 	# Hayalet açıkken para başka yere harcanmış olabilir: kaynak eksiye düşmesin
-	if not GameManager.can_afford(BUILDINGS[placing_id]["cost"]):
-		error(missing_text(BUILDINGS[placing_id]["cost"]))
+	if not GameManager.can_afford(building_cost(placing_id)):
+		error(missing_text(building_cost(placing_id)))
 		cancel_building()
 		return
-	GameManager.spend(BUILDINGS[placing_id]["cost"])
+	GameManager.spend(building_cost(placing_id))
 	if placing_id == "blacksmith":
 		GameManager.tool_level += 1      # başta hazır gelen demirci taşımayı artırmaz
 	register_building(placing_id, current_ghost)
@@ -1009,7 +1041,7 @@ func place_building():
 	play_sfx("build", -3.0)
 
 func cancel_building():
-	if placing_id in ["road", "house"]:
+	if village.owns(placing_id):
 		village.cancel()
 		return
 	if current_ghost:

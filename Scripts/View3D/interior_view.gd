@@ -874,7 +874,7 @@ class Waiter:
 	var home := Vector3.ZERO
 
 
-const TRAY := {"beer": "kupa", "grill": "tabak", "stew": "tabak", "wine": "kadeh"}
+const TRAY := {"beer": "kupa", "grill": "tabak", "stew": "tabak", "wine": "kadeh", "bread": "tabak"}
 var staff: Array[Waiter] = []
 
 

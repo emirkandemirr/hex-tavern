@@ -20,7 +20,7 @@ func _ready():
 	z_index = 15
 	custom_minimum_size = Vector2(620, 0)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 3)
 	add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
@@ -79,7 +79,7 @@ func _row(id: String) -> Control:
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(_press.bind(id))
 	row.add_child(b)
-	rows[id] = {"btn": b, "price": price, "left": left}
+	rows[id] = {"btn": b, "price": price, "left": left, "slip": slip}
 	return slip
 
 
@@ -103,6 +103,7 @@ func _press(id: String):
 func refresh():
 	for id in rows:
 		var r: Dictionary = rows[id]
+		r["slip"].visible = GameManager.knows(id)
 		var on: bool = id in GameManager.menu
 		r["btn"].text = "İndir" if on else "As"
 		UIStyle.set_kind(r["btn"], "btn" if on else "btn_main", not on and not GameManager.can_hang(id))
@@ -113,8 +114,11 @@ func refresh():
 	note.text = "Müşteri yalnız asılı olanı ister; malzemesi biteni istemez."
 	if free > 0:
 		note.text += " Tahtada %d boş yer var." % free
-	elif GameManager.menu_slots() < GameManager.MENU_LEVELS.size():
-		note.text += " Taverna seviyesi %d olunca bir yer daha açılır." % GameManager.MENU_LEVELS[GameManager.menu_slots()]
+	else:
+		for l in GameManager.MENU_LEVELS:
+			if l > GameManager.tavern_level:
+				note.text += " Taverna seviyesi %d olunca bir yer daha açılır." % l
+				break
 
 
 func _missing(id: String) -> String:
