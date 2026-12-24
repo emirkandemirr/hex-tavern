@@ -253,6 +253,8 @@ var win_label: Label
 var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
+var trader_panel: Control
+var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
 var sound_icon: TextureRect
 var build_buttons = {}
 var tavern_button: Button
@@ -348,6 +350,7 @@ func _ready():
 	$CanvasLayer.add_child(village_board)
 	ou.village_btn.pressed.connect(village_board.toggle)
 	var trader = preload("res://Scripts/UI/trader_ui.gd").new()
+	trader_panel = trader
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
 	place_orders_panel()
@@ -375,6 +378,13 @@ func _ready():
 	GameManager.beds_paid.connect(func(n, gold): tips.notify("Misafir odası: gece kalan %d kişi %d altın bıraktı." % [n, gold], "iyi"))
 	setup_view3d()
 	setup_interior()
+	title_screen = preload("res://Scripts/UI/title_ui.gd").new()
+	title_screen.setup(self, save.is_empty())
+	add_child(title_screen)
+	if title_screen.wanted(get_tree()):
+		if bool(get_pref("video", "full", false)):
+			get_window().mode = Window.MODE_FULLSCREEN
+		title_screen.open.call_deferred(true)      # hafta özeti kendi duraklatmasını kurduktan sonra
 	
 	if build_menu:
 		build_menu.position.y += MENU_RISE - 210.0
@@ -902,7 +912,7 @@ func hold_time(on: bool):
 	holding = on
 	if on:
 		hold_before = get_tree().paused
-	get_tree().paused = on or hold_before
+	get_tree().paused = on or hold_before or (title_screen != null and title_screen.visible)      # açılış hazırlığı biterken giriş ekranı durabilir
 
 # İçerideyken harita, kuşlar, bulutlar ve renk katmanı çizilmez; hepsi çalışmayı sürdürür
 func hide_outside(on: bool):
@@ -1582,7 +1592,7 @@ func setup_goal_ui():
 	layer.add_child(win_panel)
 
 	var reset = Button.new()
-	reset.text = "Yeni oyun"
+	reset.text = "Ana menü"
 	UIStyle.button(reset, 18)
 	reset.size = Vector2(150, 62)
 	reset.position = Vector2(1756, 16)
@@ -1595,18 +1605,26 @@ func setup_goal_ui():
 	sound_button.pressed.connect(toggle_sound)
 	layer.add_child(sound_button)
 	apply_sound_pref(load_sound_pref())
-	reset.pressed.connect(_on_new_game_pressed)
+	reset.pressed.connect(func():
+		if not get_tree().paused and not GameManager.week_flow_pending(): title_screen.open())
 	layer.add_child(reset)
 	setup_new_game_panel()
 	update_goal_ui()
 
 const PREFS_PATH = "user://prefs.cfg"
 
-func load_sound_pref() -> bool:
+func get_pref(section: String, key: String, other):
 	var cf = ConfigFile.new()
-	if cf.load(PREFS_PATH) == OK:
-		return bool(cf.get_value("audio", "on", true))
-	return true
+	return cf.get_value(section, key, other) if cf.load(PREFS_PATH) == OK else other
+
+func set_pref(section: String, key: String, value):
+	var cf = ConfigFile.new()
+	cf.load(PREFS_PATH)      # öbür tercihler kalsın
+	cf.set_value(section, key, value)
+	cf.save(PREFS_PATH)
+
+func load_sound_pref() -> bool:
+	return bool(get_pref("audio", "on", true))
 
 func apply_sound_pref(on: bool):
 	AudioServer.set_bus_mute(0, not on)
@@ -1616,9 +1634,7 @@ func apply_sound_pref(on: bool):
 func toggle_sound():
 	var on = AudioServer.is_bus_mute(0)  # şu an kapalıysa aç
 	apply_sound_pref(on)
-	var cf = ConfigFile.new()
-	cf.set_value("audio", "on", on)
-	cf.save(PREFS_PATH)
+	set_pref("audio", "on", on)
 
 # Sipariş paneli hedef panelinin altında başlar (açıklama iki veya üç satır olabilir)
 func place_orders_panel():
@@ -1698,10 +1714,13 @@ func setup_new_game_panel():
 	sc.events = [esc]
 	row.get_child(0).shortcut = sc
 	row.get_child(0).shortcut_in_tooltip = false
-	$CanvasLayer.add_child(new_game_panel)
+	var top = CanvasLayer.new()      # giriş ekranının da üstünde
+	top.layer = 60
+	add_child(top)
+	top.add_child(new_game_panel)
 
-func _on_new_game_pressed():
-	if new_game_panel.visible or GameManager.week_flow_pending():
+func ask_new_game():
+	if new_game_panel.visible:
 		return
 	paused_before = get_tree().paused
 	get_tree().paused = true
@@ -1753,7 +1772,7 @@ func save_now():
 		"wild": wild_save, "gift_cells": gift_cells, "village": village.to_save()})
 
 func _notification(what):
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not (title_screen != null and title_screen.visible and title_screen.fresh):
 		save_now()
 
 func restore_from_save(save: Dictionary):

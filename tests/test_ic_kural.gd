@@ -342,7 +342,7 @@ func test_kapilar(t):
 	m.try_start_building("windmill")
 	t.ok(m.why_enter() == "Önce elindekini yerleştir.", "elde yapı")
 	m.cancel_building()
-	m._on_new_game_pressed()
+	m.ask_new_game()
 	t.ok(m.why_enter() != "", "yeni oyun paneli açık")
 	m.close_new_game_panel()
 	g.week = 4; g.draw_quests()

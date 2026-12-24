@@ -86,6 +86,18 @@ func _ready():
 	get_window().size_changed.connect(func(): UIStyle.fit_window(get_window()))
 	_layout.call_deferred()
 	show_setup()
+	if get_tree().has_meta("from_title"):      # oyunun giriş ekranından gelindi
+		get_tree().remove_meta("from_title")
+		var top := CanvasLayer.new()
+		top.layer = 5
+		add_child(top)
+		var back := Button.new()
+		back.name = "ana_menu"
+		back.text = "Ana menü"
+		UIStyle.button(back, 20)
+		back.position = Vector2(24, 20)
+		back.pressed.connect(func(): get_tree().change_scene_to_file("res://Scenes/UI/main.tscn"))
+		top.add_child(back)
 
 
 func _exit_tree():

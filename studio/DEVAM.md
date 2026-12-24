@@ -18,6 +18,7 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.8.0 kodu bitti, şehrin ilk dilimi Köy:** ilk hedefler bitince itibar plakasında "Köy" düğmesi (`village_ui.gd`), yapı rafında ikinci sıra (taş yol, ev), kuruluş şöleni. Yer kuralı `village.gd`, sayılar `GameManager` KÖY bölümü, sınama `tests/test_koy.gd`; botta `KOYSUZ=1` kapatır. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.1 kodu bitti, ikinci dilim Kasaba:** pazar (öne çıkan yemek), 150 biralık şölen, meydan, iki katlı evler, beş mahalleden ikisi, ekmek. Pazar ve şölen satırındaki "Biriktir" malı masalardan saklar. Sayılar `GameManager` KASABA bölümü, sınama `tests/test_kasaba.gd`; botta `KASABA=1 MAHALLE=bakers` bedava kasabayla mahalle ölçer. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.2 kodu bitti, son dilim Şehir:** 14 ev, iki mahalle ve 300 biralık şölen; üçüncü mahalle, kapı, taş sokaklar, bir halka büyüyen harita. Sınama `tests/test_sehir.gd`; botta `KASABA=sehir` bedava şehir. **Kalan:** kullanıcının oynaması, sürüm paketi.
+- **0.8.3 giriş ekranı** (`Scripts/UI/title_ui.gd`): açılışta gelir, oyunda "Ana menü" düğmesi ya da Esc açar. Testler ve `-s` betikleri görmez. Savaş denemesi de buradan açılır.
 - **Sonra:** 0.9 ordu (önce savaş meydanı denemesine kullanıcının yorumu), surlar. Hepsinin tasarımı onaylı.
 - **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.

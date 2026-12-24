@@ -29,35 +29,93 @@ func click(t, p: Vector2, btn := MOUSE_BUTTON_LEFT):
 func screen(t, m, local: Vector2) -> Vector2:
 	return t.root.get_canvas_transform() * m.world_map.to_global(local)
 
-func test_yeni_oyun_onayi(t):
+func test_giris_ekrani(t):
 	var m = await quiet(t)
 	var g = t.gm()
+	var ts = m.title_screen
+	t.ok(not ts.visible and not ts.wanted(t), "testte kendiliğinden açılmaz")
 	g.resources["gold"] = 777
 	m.save_now()
+	g.week_pending = true
+	button(m, "Ana menü").pressed.emit()
+	t.ok(not ts.visible, "hafta özeti varken açılmamalı")
+	g.week_pending = false
+	var cam = m.get_node("Camera2D")
+	var at: Vector2 = cam.position
+	button(m, "Ana menü").pressed.emit()
+	await t.frames(3)
+	t.ok(ts.visible and t.paused and not m.get_node("CanvasLayer").visible, "menü oyunu durdurur")
+	t.ok(ts.go.text == "Devam et" and ts.state.text.contains("777"), "kayıt özeti: %s" % ts.state.text)
+	for s in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		t.root.size = s
+		await t.frames(3)
+		t.ok(t.root.get_visible_rect().encloses(ts.box.get_parent().get_global_rect()), "%s sığar %s" % [s, ts.box.get_parent().get_global_rect()])
+	t.root.size = Vector2i(1920, 1080)
 	button(m, "Yeni oyun").pressed.emit()
 	await t.frames(3)
 	t.ok(m.new_game_panel.size.y < 320 and m.new_game_panel.size.x <= 645, "onay paneli %s" % m.new_game_panel.size)
-	t.ok(m.new_game_panel.visible and t.paused and g.has_save() and g.resources["gold"] == 777, "ilk düğme silmemeli")
+	t.ok(m.new_game_panel.visible and g.has_save() and g.resources["gold"] == 777, "ilk düğme silmemeli")
 	button(m, "Vazgeç").pressed.emit()
-	t.ok(not m.new_game_panel.visible and not t.paused and g.has_save() and g.resources["gold"] == 777, "Vazgeç")
+	t.ok(not m.new_game_panel.visible and ts.visible and t.paused and g.resources["gold"] == 777, "Vazgeç menüye döner")
 	button(m, "Yeni oyun").pressed.emit()
-	var e = InputEventKey.new()
-	e.keycode = KEY_ESCAPE; e.pressed = true
-	t.root.push_input(e, true)
-	await t.frames(1)
-	t.ok(not m.new_game_panel.visible and not t.paused, "Esc = Vazgeç")
-	g.week_pending = true
-	button(m, "Yeni oyun").pressed.emit()
-	t.ok(not m.new_game_panel.visible, "hafta özeti varken açılmamalı")
-	g.week_pending = false
-	g.feast_offers = [g.make_feast(1, "wood", 6)]
-	m._on_new_game_pressed()
-	t.ok(not m.new_game_panel.visible, "davet seçilirken açılmamalı")
-	g.feast_offers = []
+	await key(t, KEY_ESCAPE)
+	t.ok(not m.new_game_panel.visible and ts.visible, "Esc önce onayı kapatır")
+	await key(t, KEY_ESCAPE)
+	t.ok(not ts.visible and not t.paused and m.get_node("CanvasLayer").visible, "Esc = Devam et")
+	await t.create_timer(0.9).timeout
+	t.ok(cam.position.distance_to(at) < 1.0, "kamera yerine döner")
+	await key(t, KEY_ESCAPE)
+	t.ok(ts.visible, "oyunda Esc menüyü açar")
+	ts.close()
+	m.menu_board.toggle()
+	await key(t, KEY_ESCAPE)
+	t.ok(not ts.visible and not m.menu_board.visible, "Esc önce açık tahtayı kapatır")
+	ts.open()
 	button(m, "Yeni oyun").pressed.emit()
 	button(m, "Sil ve yeniden başla").pressed.emit()
 	await t.frames(4)
 	t.ok(not t.paused and g.resources["gold"] == 500 and t.current_scene != m, "yeni oyun")
+
+func test_giris_kayitsiz(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	for p in [g.SAVE_PATH, g.TMP_PATH]:
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
+	var ts = m.title_screen
+	ts.fresh = true
+	ts.open(true)
+	t.ok(ts.go.text == "Oyuna başla" and not ts.new_btn.visible, "ilk açılış")
+	ts._keep()
+	m._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	t.ok(not g.has_save(), "başlanmamış oyun kayıt bırakmaz")
+	ts.go.pressed.emit()
+	t.ok(not ts.visible and not t.paused, "oyun başlar")
+	# açılışta taverna içi hazırlanırken zaman durur; bitince menünün arkasında oyun başlamasın
+	m.hold_time(true)
+	ts.open(true)
+	m.hold_time(false)
+	t.ok(ts.visible and t.paused, "hazırlık bitince menü açıkken oyun durur")
+	ts.close()
+	t.ok(not t.paused, "kapanınca oyun yürür")
+	# savaş denemesine gidiş ve dönüş
+	g.resources["gold"] = 640
+	ts.open()
+	button(m, "Savaş denemesi").pressed.emit()
+	await t.frames(6)
+	var back = t.current_scene.find_child("ana_menu", true, false)
+	t.ok(back != null and not t.paused, "deneme meydanı açılır")
+	if back == null: return
+	back.pressed.emit()
+	await t.frames(6)
+	t.ok(t.current_scene.get("title_screen") != null and g.resources["gold"] == 640, "oyuna dönülür, kayıt durur")
+
+func key(t, code: int):
+	for down in [true, false]:
+		var e = InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		t.root.push_input(e, true)
+	await t.frames(1)
 
 func test_bildirim_ve_ipucu(t):
 	var m = await quiet(t)
