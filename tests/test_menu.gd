@@ -163,3 +163,82 @@ func test_tuccar(t):
 	await t.frames(3)
 	t.ok(not ui.visible and not ui.btn.visible and m.guests.trader == null, "vakti dolunca gider")
 	t.ok(g.trader_sell("stone", 5) == 0, "gidince satılmaz")
+
+func cellar(g, n: int):
+	g.tavern_level = 6
+	for c in [Interior.CELLAR[0], Interior.CELLAR[1]].slice(0, n):
+		if not c in g.interior.rooms:
+			g.interior.rooms.append(c)
+		g.interior.items.append({"no": 90 + g.interior.items.size(), "id": "fici_istifi", "c": c, "rot": 0, "slot": ""})
+
+func test_sarap(t):
+	var g = t.gm()
+	g.reset_game()
+	g.resources["grape"] = 40
+	g.tick_wine(1000.0)
+	t.ok(g.resources["grape"] == 40 and g.resources["wine"] == 0 and g.casks.is_empty(), "istif yokken üzüm bekler")
+	cellar(g, 1)
+	g.tick_wine(0.1)
+	t.ok(g.casks.size() == 1 and g.casks[0]["qty"] == g.CASK and g.resources["grape"] == 10, "bir istif bir parti alır %s" % [g.casks])
+	g.tick_wine(g.WINE_TIME - 1.0)
+	t.ok(g.resources["wine"] == 0, "süre dolmadan şarap yok")
+	g.tick_wine(1.5)
+	t.ok(g.resources["wine"] == g.CASK and g.casks.size() == 1 and g.casks[0]["qty"] == 3 and g.resources["grape"] == 1, "süre dolunca şarap, sıradaki parti kurulur %s" % [g.casks])
+	t.ok("wine" in g.menu, "ilk şarapta tarif asılır %s" % [g.menu])
+	g.save_game({})
+	var was: Array = g.casks.duplicate(true)
+	g.casks = []
+	g.load_game()
+	t.ok(g.casks.size() == 1 and g.casks[0]["qty"] == 3 and absf(g.casks[0]["left"] - was[0]["left"]) < 0.01, "bekleyen parti kaydedilir")
+	g.menu = ["beer", "wine"]
+	g.resources.merge({"beer": 50, "wine": 50}, true)
+	var got := {}
+	for i in 20:
+		got[g.pick_dish("quiet")] = true
+	t.ok(got.keys() == ["wine"], "kuytu masa şarap seçer %s" % [got])
+	g.resources["wine"] = 0
+	t.ok(g.pick_dish("quiet") == "beer", "şarap bitince ne varsa")
+	g.tavern_level = 3
+	t.ok(g.menu_slots() == 3, "sv.3 üç yer")
+	g.tavern_level = 4
+	t.ok(g.menu_slots() == 4, "sv.4 dört yer")
+	g.reset_game()
+	t.ok(g.casks.is_empty() and g.resources["wine"] == 0, "yeni oyunda fıçı boş")
+
+func test_bag(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	g.resources["gold"] = 9000
+	await t.frames(2)
+	t.ok(not m.food_labels["grape"].get_parent().visible and not m.food_labels["wine"].get_parent().visible, "bağ yokken kirişte üzüm yok")
+	t.ok(m.wild.has("grape") and m.cell_trace(m.wild["grape"]) == "grape", "haritada asma izi var")
+	m.worker_al("grape")
+	t.ok(m.workers_of("grape").is_empty(), "bağ yokken bağcı alınmaz")
+	m.try_unlock(m.wild["grape"])
+	t.ok(m.unlocked[-1][2] == "grape", "bölge bağ çıkar")
+	m.worker_al("grape")
+	t.ok(m.workers_of("grape").size() == 1, "bağcı alınır")
+	await t.frames(3)
+	t.ok(m.food_labels["grape"].get_parent().visible and m.food_labels["wine"].get_parent().visible, "üzüm ve şarap kirişe gelir")
+	g.resources.merge({"gold": 123456, "beer": 1234}, true)
+	m.update_ui_all()
+	m.fit_beam()
+	await t.frames(2)
+	t.ok(m.beam.position.x >= 476.0 and m.beam.position.x + m.beam.size.x <= 1673.0, "kiriş sığar %s" % m.beam.get_rect())
+	m.save_now()
+	var at: Vector2i = m.wild["grape"]
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	t.ok(t.current_scene.wild["grape"] == at and t.current_scene.workers_of("grape").size() == 1, "kaydedilir")
+	# 0.7.0 kaydı: bağın yeri yok, sonradan seçilir
+	var d = JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))
+	d["wild"].erase("grape")
+	d["unlocked"] = d["unlocked"].filter(func(u): return u[2] != "grape")
+	d.erase("casks")
+	var f = FileAccess.open(g.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	m = t.current_scene
+	t.ok(m.wild.has("grape") and m.wild["grape"] in m.fog_layer.get_used_cells() and m.wild["fish"] != m.wild["grape"], "eski kayda bağ sisin altına eklenir")

@@ -24,15 +24,17 @@ var resources = {
 	"stone": 0,
 	"beer": 0,
 	"fish": 0,
-	"game": 0
+	"game": 0,
+	"grape": 0,
+	"wine": 0
 }
 
-const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira", "fish": "balık", "game": "av eti"}
+const RES_TR = {"gold": "altın", "wood": "odun", "wheat": "buğday", "stone": "taş", "beer": "bira", "fish": "balık", "game": "av eti", "grape": "üzüm", "wine": "şarap"}
 # İşçinin girip çıktığı kapı önü (taverna kökenine göre) ve yapılarda aynı bağıl yer (yapı kökeni = hücre merkezi)
 const DOOR = Vector2(3, 45)
 const DEPOT_DOOR = Vector2(-80, -51)
 # İşçi kaynağın başında bu kadar sn çalışır. Kısa yol ve komşu bonusu üretimi 3-4 kat artırıyordu; bu süre dengeler.
-const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7, "fish": 4.6, "game": 4.7}
+const HARVEST_TIME = {"wood": 4.6, "wheat": 3.5, "stone": 4.7, "fish": 4.6, "game": 4.7, "grape": 4.2}
 # Demircinin aletleri toplamayı da hızlandırır (tool_level 0-3). Yoksa süre eklenince demirci eski değerini yitiriyordu.
 const HARVEST_TOOL = [1.0, 0.65, 0.4, 0.3]
 
@@ -185,7 +187,7 @@ func start_next_week(chosen: String):
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
-		"served": 0, "fish": 0, "game": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0}
+		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
 # Hafta sonunda bir davet seçilir: altın peşin, bira ve mal hafta içinde verilir. 15 yıldız = efsane.
@@ -490,9 +492,10 @@ const RECIPES = {
 	"beer": {"name": "Bira", "needs": {"beer": 1}, "price": 18, "drink": true},
 	"grill": {"name": "Izgara balık", "needs": {"fish": 2, "wood": 1}, "price": 21},
 	"stew": {"name": "Yahni", "needs": {"game": 2, "wheat": 2}, "price": 26},
+	"wine": {"name": "Şarap", "needs": {"wine": 1}, "price": 28, "drink": true},
 }
 const PRICE_LEVEL = 0.1               # taverna seviyesi başına fiyat artışı
-const MENU_LEVELS = [0, 0, 2]         # tahtadaki k. yer bu taverna seviyesinde açılır
+const MENU_LEVELS = [0, 0, 2, 4]         # tahtadaki k. yer bu taverna seviyesinde açılır
 # Masa türü: ödeme katı, bekleme (sn), yemek süresi (sn), kaç kez sipariş verir. bar: tezgâh (table = -1)
 const SEATS = {
 	"bar": {"pay": 1.0, "wait": 70.0, "eat": 9.0, "rounds": 1},
@@ -500,7 +503,7 @@ const SEATS = {
 	"merry": {"pay": 1.15, "wait": 50.0, "eat": 5.0, "rounds": 1},
 	"quiet": {"pay": 1.0, "wait": 110.0, "eat": 10.0, "rounds": 2},
 }
-const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş", "fish": "Balık", "game": "Av eti"}
+const ORDER_NAMES = {"beer": "Bira", "wheat": "Buğday", "wood": "Odun", "stone": "Taş", "fish": "Balık", "game": "Av eti", "grape": "Üzüm", "wine": "Şarap"}
 const ORDER_TIME = 100.0               # eski kayıttaki siparişin süresi
 const ORDER_QTY = [2, 4]
 const CROWD = [34.0, 0.45]             # haftada gelen masa: taban, itibar başına
@@ -579,7 +582,7 @@ func toggle_menu(id: String) -> bool:
 # İlk balık ya da av eti gelince boş yer varsa tarif kendiliğinden asılır
 func hang_first(type: String):
 	for id in RECIPES:
-		if RECIPES[id]["needs"].has(type) and type in ["fish", "game"] and not id in menu and menu.size() < menu_slots():
+		if RECIPES[id]["needs"].has(type) and type in ["fish", "game", "wine"] and not id in menu and menu.size() < menu_slots():
 			toggle_menu(id)
 			dish_learned.emit(id)
 
@@ -626,10 +629,37 @@ func crowd_gap() -> float:                    # iki müşteri arası, sn
 	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
 	return WEEK_LENGTH / (crowd() * day * (CROWD_EVENING if is_evening() else 1.0))
 
-# Masanın isteyeceği yemek: tahtadakilerden en az 2 porsiyonu çıkan. Sıcak yemek, şen içki seçer; yoksa ne varsa.
+# -- ŞARAP -- üzüm kilerdeki fıçı istifinde bekler. Her istif bir parti alır; süre dolunca şarap olur.
+const WINE_GRAPES = 3                   # bir şaraba giden üzüm
+const WINE_TIME = 60.0                  # bir partinin beklemesi (sn)
+const CASK = 10                         # bir partide en çok şarap
+var casks: Array = []                   # {qty, left}
+
+func tick_wine(delta: float):
+	for i in range(casks.size() - 1, -1, -1):
+		casks[i]["left"] -= delta
+		if casks[i]["left"] <= 0.0:
+			var n = casks[i]["qty"]
+			casks.remove_at(i)
+			add_resource("wine", n)
+	while casks.size() < interior.stacks():
+		var n = mini(CASK, resources["grape"] / WINE_GRAPES)
+		if n < ORDER_QTY[0]:            # bir masaya yetmeyen parti kurulmaz
+			break
+		casks.append({"qty": n, "left": WINE_TIME})
+		add_resource("grape", -n * WINE_GRAPES)
+
+func next_wine() -> float:              # sıradaki partiye kalan sn; -1 = fıçılar boş
+	return -1.0 if casks.is_empty() else float(casks.map(func(c): return c["left"]).min())
+
+# Masanın isteyeceği yemek: tahtadakilerden en az 2 porsiyonu çıkan. Sıcak yemek, şen içki, kuytu şarap seçer; yoksa ne varsa.
 func pick_dish(kind: String) -> String:
 	var can = menu.filter(func(id): return portions(id) >= ORDER_QTY[0])
-	var like = can.filter(func(id): return RECIPES[id].get("drink", false) == (kind == "merry")) if kind in ["hot", "merry"] else can
+	var like = can
+	if kind in ["hot", "merry"]:
+		like = can.filter(func(id): return RECIPES[id].get("drink", false) == (kind == "merry"))
+	elif kind == "quiet":
+		like = can.filter(func(id): return id == "wine")
 	var from = can if like.is_empty() else like
 	return "" if from.is_empty() else from[randi() % from.size()]
 
@@ -786,7 +816,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded,
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks,
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -877,6 +907,9 @@ func load_game() -> Dictionary:
 			eating.append({"table": int(e["table"]), "kind": e["kind"], "round": int(e["round"]), "left": float(e["left"])})
 	happy = int(data.get("happy", 0))
 	traded = data.get("traded", {})
+	casks = []
+	for c in data.get("casks", []):
+		casks.append({"qty": int(c["qty"]), "left": float(c["left"])})
 	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
 	if menu.is_empty():
 		menu = ["beer"]
@@ -898,7 +931,7 @@ func reset_game():
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	tips_seen = {}
-	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0, "fish": 0, "game": 0}
+	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0, "fish": 0, "game": 0, "grape": 0, "wine": 0}
 	tool_level = 0
 	tavern_level = 0
 	interior.from_save({}, 0)
@@ -915,6 +948,8 @@ func reset_game():
 	orders = []
 	eating = []
 	happy = 0
+	casks = []
+	traded = {}
 	menu = ["beer"]
 	waiters = 0
 	order_cooldown = 4.0

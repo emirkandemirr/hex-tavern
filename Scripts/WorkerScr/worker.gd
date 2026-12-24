@@ -17,7 +17,7 @@ var toplanan = 0       # süre dolunca ele geçecek miktar
 
 # -- MESLEK SİSTEMİ --
 # Editörden seçilebilir: İşçinin görevi ne?
-@export_enum("none", "wood", "stone", "wheat", "fish", "game", "garson") var assigned_job = "none"
+@export_enum("none", "wood", "stone", "wheat", "fish", "game", "grape", "garson") var assigned_job = "none"
 
 # Boşta: işi yok, tavernada bekler, bedavaya yeni iş alır (main.gd işçi menüsü). "none" ile karışmaz, kayda yazılır.
 const BOSTA = "bos"
@@ -54,6 +54,7 @@ const JOB_TEXTURES = {
 	"stone": "res://Assets/Art/Hi/worker_stone.png",
 	"fish": "res://Assets/Art/Hi/worker_fish.png",
 	"game": "res://Assets/Art/Hi/worker_game.png",
+	"grape": "res://Assets/Art/Hi/worker_grape.png",
 }
 
 func _ready():
@@ -197,7 +198,7 @@ func yuku_al():
 	toplanan = 0
 	carried_item_sprite.visible = true
 	var fx_col = {"wood": Color(0.62, 0.42, 0.22, 0.9), "stone": Color(0.72, 0.72, 0.75, 0.9), "wheat": Color(0.98, 0.84, 0.35, 0.9),
-		"fish": Color(0.72, 0.8, 0.85, 0.9), "game": Color(0.62, 0.36, 0.24, 0.9)}[tasinan_kaynak_turu]
+		"fish": Color(0.72, 0.8, 0.85, 0.9), "game": Color(0.62, 0.36, 0.24, 0.9), "grape": Color(0.5, 0.2, 0.2, 0.9)}[tasinan_kaynak_turu]
 	FXLib.burst(get_parent(), position + Vector2(70, 95), fx_col, 7)
 	depo_sec(target_tree.global_position)
 	current_state = State.RETURNING

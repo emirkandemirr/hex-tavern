@@ -668,7 +668,7 @@ func effect(id: String, no := -1) -> Array:
 		var kind: String = rules.table_kind(rules.item(no)["c"]) if no > 0 else ""
 		return [n, {"": "Her masadan sipariş gelir.\nNe isteyeceği yerine bağlı: ocağın yanı, sahnenin yanı, kuytu.",
 			"hot": "Sıcak masa: önce yemek ister,\n%%%d fazla öder." % _more("hot"),
-			"quiet": "Kuytu masa: ne varsa ister, iki kez sipariş verir.\n%d saniye bekler." % GameManager.SEATS["quiet"]["wait"],
+			"quiet": "Kuytu masa: şarabı sever, iki kez sipariş verir.\n%d saniye bekler." % GameManager.SEATS["quiet"]["wait"],
 			"merry": "Şen masa: önce içki ister, çabuk kalkar.\n%d saniye bekler, %%%d fazla öder." % [GameManager.SEATS["merry"]["wait"], _more("merry")],
 			"both": "Sıcak ve şen masa: bir yemek ister\nbir içki. İkisinde de fazla öder."}[kind]]
 	var bed := "Akşam bir misafir burada yatar.\nSabah %d altın bırakır." % rules.bed_pay()
@@ -677,7 +677,7 @@ func effect(id: String, no := -1) -> Array:
 		"misafir": return ["Misafir odası", "Yatak yalnız buraya konur.\nYatakta kalan her gece para bırakır."]
 		"kiler": return ["Kiler", "Fıçı istifi yalnız buraya konur."]
 		"yatak": return [n, bed]
-		"fici_istifi": return [n, "Taverna %d bira fazla biriktirir:\nakşam kalabalığına ve şölene yeter." % Rules.STACK_BEER]
+		"fici_istifi": return [n, "%d üzümü %d saniyede %d şarap yapar.%s\nTaverna %d bira da fazla biriktirir." % [GameManager.CASK * GameManager.WINE_GRAPES, GameManager.WINE_TIME, GameManager.CASK, _aging(), Rules.STACK_BEER]]
 		"ocak_kucuk": return [n, "Bitişik masalar sıcak olur:\nyemek ister, %%%d fazla öder." % _more("hot")]
 		"ocak_buyuk": return [n, "2 hücre öteye kadar masalar sıcak olur:\nyemek ister, %%%d fazla öder." % _more("hot")]
 		"sahne": return [n, "Bitişik masalar şen olur: içki ister, %%%d fazla öder.\nAkşam ozan çalar." % _more("merry")]
@@ -688,6 +688,10 @@ func effect(id: String, no := -1) -> Array:
 	if id in Rules.DECOR:
 		return [n, _comfort(id, no)]
 	return []
+
+
+func _aging() -> String:
+	return "" if GameManager.casks.is_empty() else "\nŞu an %d şarap bekliyor, ilki %d saniye sonra." % [GameManager.casks.reduce(func(a, c): return a + c["qty"], 0), ceili(GameManager.next_wine())]
 
 
 func _more(kind: String) -> int:

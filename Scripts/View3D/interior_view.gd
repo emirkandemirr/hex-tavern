@@ -874,7 +874,7 @@ class Waiter:
 	var home := Vector3.ZERO
 
 
-const TRAY := {"beer": "kupa", "grill": "tabak", "stew": "tabak"}
+const TRAY := {"beer": "kupa", "grill": "tabak", "stew": "tabak", "wine": "kadeh"}
 var staff: Array[Waiter] = []
 
 
@@ -887,7 +887,7 @@ func _hire() -> Waiter:
 	var tray := w.body.find_child("tray", true, false) as Node3D
 	for id in TRAY:
 		w.load[id] = _child(tray)
-		for x in ([-0.045, 0.045] if id == "beer" else [0.0]):
+		for x in ([-0.045, 0.045] if id in ["beer", "wine"] else [0.0]):
 			put(w.load[id], TRAY[id], x, 0, 0.014, 0, 0.8)
 		w.load[id].visible = false
 	w.home = Shell.at(Rules.COUNTER) + to3(0.75 - 0.3 * (staff.size() % 3), -0.72 - 0.24 * (staff.size() / 3))

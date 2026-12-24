@@ -40,20 +40,21 @@ const TRACE_MODELS := {
 	"stone": ["prop_carry_stone", 2.2, 0.0],
 	"fish": ["prop_carry_fish", 2.4, 0.0],
 	"game": ["prop_carry_game", 2.2, 0.0],
+	"grape": ["prop_carry_grape", 2.3, 0.0],
 }
 # Yerleştirme renkleri (palet: leaf2+, roof+, cream+)
 const PLACE_OK := Color("8ec355")
 const PLACE_BAD := Color("bc5b43")
 const PLACE_HINT := Color("fdecc5")
 const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "stone": "char_miner",
-	"fish": "char_fisher", "game": "char_hunter", "garson": "char_waiter"}
-const HEX_MODELS := {"wheat": "tile_wheat", "stone": "tile_stone", "fish": "tile_lake", "game": "tile_hunt"}      # hücrenin tamamını kaplayan kaynaklar
+	"fish": "char_fisher", "game": "char_hunter", "grape": "char_vintner", "garson": "char_waiter"}
+const HEX_MODELS := {"wheat": "tile_wheat", "stone": "tile_stone", "fish": "tile_lake", "game": "tile_hunt", "grape": "tile_vineyard"}      # hücrenin tamamını kaplayan kaynaklar
 const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
 const GROW_TIME := 0.6        # taverna büyüme animasyonu
 const DICE_TIME := 0.5        # zar kulesi tepkisi
 const DELIVER_TIME := 0.35    # yük giren yapının esnemesi
 const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53"),
-	"fish": Color("fdecc5"), "game": Color("bc5b43")}
+	"fish": Color("fdecc5"), "game": Color("bc5b43"), "grape": Color("9a3f2b")}
 const SPIN_SPEED := 0.9
 
 # Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)
@@ -733,7 +734,7 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 				t.scale = Vector3.ONE * rng.randf_range(0.72, 1.0)
 				t.set_meta("phase", rng.randf() * TAU)
 				root.add_child(t)
-		"wheat", "stone", "fish", "game":
+		"wheat", "stone", "fish", "game", "grape":
 			root.add_child(model_scene(HEX_MODELS[k]))
 			root.scale = HEX_FIT
 		"old":

@@ -108,6 +108,19 @@ def fisher():
     tl.blob((0, -.285, .19), .017, "roof+", seed=2, sub=0, colors=["roof+", "cream+"]); tl.frustum((-.026, -.022, -.01), .022, .022, .030, "timber", n=7, rot=(0, math.pi / 2, 0))
     return figure(b, leg("dirt2", "timber-"), arm(1, "stone2", "wood+"), ar, tool=tl)
 
+def vintner():
+    """Bağcı: koyu kırmızı yelek, yeşil önlük, geniş hasır şapka, sırtta küfe, elde budama bıçağı"""
+    b = B(); torso(b, "cream", "timber"); head(b, "wood+")
+    b.box((0, -.066, .30), (.125, .026, .085), "roof-"); b.box((0, -.072, .21), (.13, .024, .12), "leaf-")
+    b.box((0, -.092, .40), (.075, .028, .018), "timber")     # bıyık
+    loft(b, [(.488, .165, .160), (.502, .160, .155), (.516, .110, .104)], "wheat2+", n=9)
+    loft(b, [(.508, .106, .102), (.555, .092, .088), (.585, .050, .048)], ["roof-", "wheat2+"], n=9)
+    b.frustum((0, .125, .15), .060, .088, .16, "wheat2-", n=8, top="timber-")     # küfe
+    for i, (x, y) in enumerate(((0, .10), (.04, .14), (-.04, .14), (0, .165), (.02, .12))): b.blob((x, y, .325), .030, "roof", seed=i, sub=0, colors=["roof-", "roof"])
+    ar, tl = arm(-1, "cream", "wood+"), B()
+    tl.beam((0, 0, -.03), (0, -.045, .03), .024, "wood"); tl.beam((0, -.045, .03), (0, -.105, .075), .020, "stone+", .012); tl.beam((0, -.105, .075), (0, -.105, .125), .015, "stone+", .010)
+    return figure(b, leg("dirt2", "timber"), arm(1, "cream", "wood+"), ar, tool=tl)
+
 def hunter():
     """Avcı: yeşil başlık ve pelerin, sırtta sadak, elde yay"""
     b = B(); torso(b, "leaf", "timber"); head(b, "cream+")
@@ -428,7 +441,7 @@ def patron_c():
     def sl(s): q = arm(s, c, "cream+"); q.beam((s*.021, -.008, -.094), (s*.026, -.012, -.122), .074, "cream+", .076); return q
     return figure(b, leg("stone2-", "timber-"), sl(1), sl(-1), .142)
 
-MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, fisher, hunter, waiter, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d, patron_a, patron_b, patron_c)}
+MODELS = {"char_" + f.__name__: f for f in (lumberjack, farmer, miner, fisher, hunter, vintner, waiter, guest_a, guest_b, guest_c, knight, knight_well, merchant, villager_a, villager_b, villager_c, villager_d, patron_a, patron_b, patron_c)}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

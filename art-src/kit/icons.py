@@ -70,6 +70,22 @@ def stew():
     for x, y, r, c in ((-.18, -.08, .11, "roof+"), (.10, -.16, .10, "wheat+"), (.06, .12, .11, "roof+"), (-.10, .16, .09, "leaf2+"), (.24, .02, .08, "leaf2+"), (-.02, -.02, .09, "wheat+")): b.blob((x, y, .43), r, c, seed=int(r * 90), sub=0, colors=[c])
     b.beam((.16, .06, .44), (.52, .16, .86), .07, "wood+", .05); return b
 
+def grape():
+    b = B()
+    for z, r, n in ((.62, .20, 6), (.48, .25, 7), (.33, .19, 6), (.19, .11, 4), (.07, 0, 1)):
+        for i in range(n): a = i * TAU / n + z * 7; b.blob((math.cos(a) * r, math.sin(a) * r, z), .115, "roof-", seed=i, sub=1, jitter=.03, colors=["roof-", "roof-", "roof"])
+    b.beam((0, 0, .68), (.05, 0, .92), .06, "timber+")
+    for x, a in ((-.22, .5), (.26, -.4)): b.blob((x, -.02, .80), .20, "leaf2", seed=4, sub=0, jitter=.08, squash=(1.2, .8, .30), colors=["leaf2", "leaf+"])
+    return b
+
+def wine():
+    """Toprak sürahi ve dolu kadeh"""
+    b = B()
+    for z, r0, r1, h, c in ((0, .19, .28, .16, "wood"), (.16, .28, .27, .18, "wood+"), (.34, .27, .13, .22, "wood"), (.56, .13, .12, .10, "wood-"), (.66, .13, .18, .08, "wood+")): b.frustum((-.20, .06, z), r0, r1, h, c, n=10, top="roof-")
+    b.beam((-.42, .06, .60), (-.54, .06, .46), .055, "wood-"); b.beam((-.54, .06, .47), (-.45, .06, .28), .055, "wood-")
+    x, y = .28, -.16; b.frustum((x, y, 0), .15, .13, .04, "stone+", n=10); b.frustum((x, y, .04), .035, .035, .18, "stone+", n=8)
+    b.frustum((x, y, .21), .07, .19, .13, "stone+", n=10); b.frustum((x, y, .34), .19, .175, .13, "stone+", n=10, top="roof"); return b
+
 def coin(b, m_loc, rot, r=.27, h=.085):
     c = B(); c.frustum((0, 0, 0), r, r, h, "wheat2+", n=12, top="wheat+")
     c.frustum((0, 0, h - .004), r * .74, r * .74, .02, "wheat2", n=12, top="wheat")
@@ -95,8 +111,8 @@ def hammer():
 
 # ad: (kaynak, (en, boy), yaw, kamera yüksekliği)  yaw: modelin kendi çevresinde dönüşü (derece)
 KITS = {"icon_stone": (stone, 0, 28), "icon_wood": (wood, -58, 24), "icon_wheat": (wheat, 0, 12),
-        "icon_beer": (beer, -12, 22), "icon_fish": (fish, 0, 4), "icon_game": (game, 0, 10), "icon_grill": (grill, 0, 38), "icon_stew": (stew, 0, 34), "icon_gold": (gold, 0, 30), "icon_hammer": (hammer, 12, 8)}
-WORKERS = {"worker_wood": ("char_lumberjack", 24, 12), "worker_wheat": ("char_farmer", 24, 6), "worker_stone": ("char_miner", 24, 10), "worker_fish": ("char_fisher", 24, 6), "worker_game": ("char_hunter", 24, 8), "worker_garson": ("char_waiter", -20, 10)}
+        "icon_beer": (beer, -12, 22), "icon_fish": (fish, 0, 4), "icon_game": (game, 0, 10), "icon_grill": (grill, 0, 38), "icon_stew": (stew, 0, 34), "icon_grape": (grape, 0, 8), "icon_wine": (wine, 0, 16), "icon_gold": (gold, 0, 30), "icon_hammer": (hammer, 12, 8)}
+WORKERS = {"worker_wood": ("char_lumberjack", 24, 12), "worker_wheat": ("char_farmer", 24, 6), "worker_stone": ("char_miner", 24, 10), "worker_fish": ("char_fisher", 24, 6), "worker_game": ("char_hunter", 24, 8), "worker_grape": ("char_vintner", 24, 6), "worker_garson": ("char_waiter", -20, 10)}
 BUILDS = {"icon_tavern": ("building_tavern", 28, 26), "icon_tavern_l2": ("building_tavern_l2", 28, 26), "icon_tavern_l3": ("building_tavern_l3", 28, 26),
           "icon_blacksmith": ("building_blacksmith", 28, 28), "icon_lumbermill": ("building_lumbermill", 28, 28),
           "icon_windmill": ("building_mill", 22, 22), "icon_dice_tower": ("building_dice_tower", 28, 24)}

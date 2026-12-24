@@ -43,7 +43,7 @@ var last_gold := 0
 var income := 0
 var spent := 0
 var goals_at := -1.0
-var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0}
+var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}
 var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
 var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
 var worker_time := 0.0    # işçi x dakika
@@ -143,7 +143,7 @@ func end_week():
 		g.reputation, mini(g.goal_index + 1, g.GOALS.size()), g.workers_total, m.unlocked.size(), g.tavern_level, g.feast_stars]
 	line += " %5s" % ("-" if g.feast_last.is_empty() else ("+%d" % g.feast_last["stars"] if g.feast_last["ok"] else "kaçtı"))
 	if OS.get_environment("AYRINTI") != "":
-		var f := {"wheat": 0, "wood": 0, "stone": 0, "fish": 0, "game": 0}; var j := f.duplicate(); j["garson"] = 0; var bos := 0
+		var f := {"wheat": 0, "wood": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}; var j := f.duplicate(); j["garson"] = 0; var bos := 0
 		for r in get_nodes_in_group("resources"): f[r.resource_type] += 1
 		for w in m.world_map.get_children():
 			if "assigned_job" in w and j.has(w.assigned_job):
@@ -210,6 +210,7 @@ func act():
 	if g.workers_total < 5: hire(); return
 	hang()
 	trade()
+	if wine(): return
 	if m.unlocked.size() < 2 and g.resources["gold"] >= m.unlock_cost(): unlock(); return      # göl ve av yeri
 	if table(): return
 	for id in ["blacksmith", "windmill", "lumbermill"]:
@@ -246,11 +247,12 @@ func room() -> bool:
 	var keep: int = g.make_feast(3, "wood", 6)["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
 	var i = g.interior
 	var rich := func(cost: Dictionary): return g.can_afford(cost) and g.resources["gold"] >= keep + cost["gold"]
-	for c in i.room_plots():
+	var plots: Array = i.room_plots(); plots.reverse()      # önce kiler: şarap kazandırır
+	for c in plots:
 		if not rich.call(i.cell_cost(c)): break
 		i.begin(); i.open_cell(c); i.commit()
 		return true
-	for id in i.FURNITURE:
+	for id in ["fici_istifi", "yatak"]:
 		if not rich.call(i.item_cost(id)): continue
 		for c in i.rooms:
 			if i.why_place(id, c) == "":
@@ -290,8 +292,18 @@ func arrange() -> bool:
 	return paid
 
 func hang():
-	for id in ["stew", "grill", "beer"]:
+	for id in ["wine", "stew", "grill", "beer"]:
 		if not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
+
+# Kilerde istif olunca: bağı aç, istif başına bir çiftçi bağcı olsun
+func wine() -> bool:
+	if g.interior.stacks() == 0 or OS.get_environment("SARAPSIZ") != "": return false
+	if m.wild["grape"] in m.fog_layer.get_used_cells():
+		if g.resources["gold"] < m.unlock_cost(): return false
+		m.try_unlock(m.wild["grape"]); return true
+	if m.workers_of("grape").size() >= g.interior.stacks() or m.workers_of("wheat").size() < 3: return false
+	m.isten_al("wheat"); m.worker_al("grape")
+	return true
 
 # Tüccara fazlası: elde 150 kalır (yapı, masa, mutfak)
 func trade():
@@ -338,8 +350,8 @@ func unlock():
 	var cells: Array = m.fog_layer.get_used_cells()
 	if cells.is_empty(): return
 	cells.sort_custom(func(a, b): return m.cell_to_world(a).distance_to(home) < m.cell_to_world(b).distance_to(home))
-	for c in m.wild.values():
-		if c in cells: m.try_unlock(c); return
+	for k in ["fish", "game"]:
+		if m.wild[k] in cells: m.try_unlock(m.wild[k]); return
 	if only_wheat or p.has("hoard") and rng.randf() < 0.7:   # izi buğday olan en yakın bölge
 		for c in cells:
 			if m.cell_type(c) == "wheat": m.try_unlock(c); return

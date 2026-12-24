@@ -17,6 +17,7 @@ const TIPS = {
 	"masa": "Çok masa, çok müşteri. Tavernaya tıkla, Döşe ve büyüt düğmesinden yeni masa koy.",
 	"yemek": "Haritanın kenarında göl ve av izi var. O bölgeyi aç, balıkçı ya da avcı al: menüye yemek eklenir.",
 	"tukendi": "Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner.",
+	"uzum": "Üzüm fıçıda bekleyip şarap olur. Taverna seviyesi 3 olunca Döşe ve büyüt, Odalar: kiler aç, fıçı istifi koy.",
 	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
 	"buyut": "Salonu büyütmek için sağ alttaki Döşe ve büyüt düğmesine bas.",
 	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteri kalabalıklaşır.",
@@ -53,6 +54,7 @@ func _ready():
 	last_goal = GameManager.goal_index
 	GameManager.goal_changed.connect(_on_goal)
 	GameManager.order_event.connect(_on_order)
+	GameManager.resource_changed.connect(func(type, _n): if type == "grape" and GameManager.interior.stacks() == 0: tip("uzum"))
 
 func notify(metin: String, tur := "bilgi"):
 	# aynı metin görünürken veya sıradayken yinelenmez, yalnız süresi tazelenir

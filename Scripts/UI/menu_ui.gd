@@ -59,7 +59,7 @@ func _row(id: String) -> Control:
 	needs.add_theme_constant_override("separation", 4)
 	mid.add_child(needs)
 	# bira stoktan verilir: oyuncunun bildiği bedel buğdaydır
-	var cost: Dictionary = {"wheat": 4} if id == "beer" else GameManager.RECIPES[id]["needs"]
+	var cost: Dictionary = {"beer": {"wheat": 4}, "wine": {"grape": GameManager.WINE_GRAPES}}.get(id, GameManager.RECIPES[id]["needs"])
 	for k in cost:
 		needs.add_child(UIStyle.text(str(cost[k]), 19, true))
 		needs.add_child(UIStyle.icon(k, 26))
@@ -121,13 +121,20 @@ func _missing(id: String) -> String:
 	for w in [["fish", "balıkçı ister"], ["game", "avcı ister"]]:
 		if GameManager.RECIPES[id]["needs"].has(w[0]) and main.workers_of(w[0]).is_empty():
 			return w[1]
+	if id == "wine":
+		if GameManager.interior.stacks() == 0:
+			return "kilere fıçı istifi ister"
+		if not GameManager.casks.is_empty():
+			return "fıçıda, %d sn sonra" % ceili(GameManager.next_wine())
+		if main.workers_of("grape").is_empty():
+			return "bağcı ister"
 	return "malzeme bitti"
 
 
 func _process(_dt: float):
 	if not visible:
 		return
-	if stale:
+	if stale or not GameManager.casks.is_empty():      # sayaç işler
 		stale = false
 		refresh()
 		reset_size()

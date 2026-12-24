@@ -217,6 +217,38 @@ def haunch(b, k=1.0, c="roof"):
 
 def carry_game(): return haunch(B(), 1.05)
 
+def grapes(b, x, y, z, seed=1):
+    """Salkım: aşağı incelen iki koyu kırmızı topak (palette mor yok)"""
+    b.blob((x, y, z), .056, "roof-", seed=seed, sub=0, jitter=.14, colors=["roof-", "roof-", "roof"]); b.blob((x + .004, y, z - .062), .036, "roof-", seed=seed + 5, sub=0, jitter=.12, colors=["roof-", "roof"])
+    return b
+
+def carry_grape(n=13):
+    """Üzüm dolu hasır sepet"""
+    b = B(); b.frustum((0, 0, 0), .070, .098, .085, "wheat2", n=8, top="timber"); b.frustum((0, 0, .072), .104, .104, .020, "wheat2-", n=8, top="timber")
+    rnd = random.Random(5)
+    for i in range(n): a = i * 2.4; r = .018 * math.sqrt(i * 13 / n) * 1.15; b.blob((math.cos(a) * r, math.sin(a) * r, .118 - r * .35), .030 * math.sqrt(13 / n), "roof-", seed=i, sub=0, jitter=.05, colors=["roof-", "roof"])
+    b.box((.05, -.03, .150), (.07, .05, .010), "leaf+", rot=(.2, .3, .4)); b.beam((0, 0, .13), (.01, 0, .175), .012, "timber+")
+    return b
+
+def vineyard():
+    """Bağ: toprak sıralar üstünde üç çardak, asma ve salkımlar, bir sepet"""
+    rnd = random.Random(31); b = B().hexslab(top="grass", side="grass")
+    patch(b, hexring(.84, rnd, .04), 0, "dirt+", .010)
+    for j, (y, w) in enumerate(((.42, .44), (.0, .62), (-.42, .44))):
+        patch(b, [(-w - .08, y - .085), (w + .08, y - .085), (w + .10, y + .07), (-w - .10, y + .07)], .006, "dirt", .022)
+        n = 3 if w < .5 else 4; X = [-w + i * 2 * w / (n - 1) for i in range(n)]
+        for x in X: b.beam((x, y, 0), (x + rnd.uniform(-.01, .01), y, .37), .034, "timber")
+        for z in (.20, .34): b.beam((-w - .04, y, z), (w + .04, y, z), .016, "wood+")
+        m = int(w * 2 / .17)
+        for i in range(m + 1):
+            x = -w + i * 2 * w / m; z = .33 + rnd.uniform(-.02, .03)
+            b.blob((x, y + rnd.uniform(-.02, .03), z), rnd.uniform(.080, .100), "leaf", seed=j * 20 + i, jitter=.14, sub=0, squash=(1.1, .8, .8), colors=["leaf", "leaf+", "leaf2"])
+            if i % 2 == 0: b.beam((x, y, 0), (x + .02, y + .01, .28), .022, "timber+")
+            else: grapes(b, x, y - .075, .262, seed=i + j * 9)
+    c = carry_grape(6); b.merge(c, (.56, -.62, .004), .4, 1.15)
+    for x, y in ((-.62, -.52), (.74, .10)): tuft(b, x, y, rnd, .09, 4)
+    return b
+
 # --- taş yol: zemin hücresinin üstüne konan ince parça (studio/tasarim/gorevler.md 8) ---
 # Ad = kolların yönleri: 0 = +X, her adım 60 derece saat yönünün tersi (Godot'ta Y ekseninde +60). prop_road_013 = 0, 1 ve 3 yönüne kol.
 # 64 birleşimin hepsi bu 14 parçanın 60 derecelik dönüşleriyle kurulur. Ağızlar kenar ortasında, hepsi aynı kesitte biter.
@@ -461,7 +493,7 @@ def haystack():
 
 MODELS = {f"tile_dirt_{k}": (lambda k=k: dirt(k)) for k in "abcd"}
 MODELS |= {"tile_wheat": wheat, "prop_carry_wood": carry_wood, "prop_carry_wheat": carry_wheat, "prop_carry_stone": carry_stone}
-MODELS |= {"tile_lake": lake, "tile_hunt": hunt, "prop_carry_fish": carry_fish, "prop_carry_game": carry_game}
+MODELS |= {"tile_lake": lake, "tile_hunt": hunt, "prop_carry_fish": carry_fish, "prop_carry_game": carry_game, "tile_vineyard": vineyard, "prop_carry_grape": carry_grape}
 MODELS |= {"prop_road_" + (a or "x"): (lambda a=a: road(a)) for a in ROADS}
 MODELS |= {"prop_camp": camp, "tile_plain": plain}
 MODELS |= {"tile_cobble_a": lambda: cobble("a"), "tile_cobble_b": lambda: cobble("b"), "tile_plaza": plaza, "prop_well": well,

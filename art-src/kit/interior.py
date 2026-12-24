@@ -307,6 +307,8 @@ def aplik(b): b.box((0, -.02, .98), (.08, .05, .14), T); b.box((0, -.07, 1.03), 
 def mum(b): b.frustum((0, 0, 0), .05, .05, .014, "wheat-", n=6); b.box((0, 0, .055), (.036, .036, .085), "cream+"); b.frustum((0, 0, .1), .022, 0, .06, "glow+", n=4)
 def kupa(b):
     b.frustum((0, 0, 0), .04, .036, .075, "wheat", n=7); b.blob((0, 0, .08), .04, "plaster+", seed=2, sub=0, squash=(1, 1, .5)); b.box((.05, 0, .04), (.028, .014, .05), "wheat-")
+def kadeh(b):
+    b.frustum((0, 0, 0), .030, .026, .010, "stone+", n=7); b.frustum((0, 0, .010), .009, .009, .030, "stone+", n=6); b.frustum((0, 0, .038), .018, .036, .042, "stone+", n=7, top="roof-")
 def tabak(b):
     b.frustum((0, 0, 0), .06, .085, .014, "plaster+", n=8); b.blob((-.015, 0, .035), .042, "wheat2", seed=4, sub=0, squash=(1.2, .8, .7)); b.box((.045, .015, .025), (.03, .04, .025), "leaf2")
 @shift(0.55)
@@ -431,7 +433,7 @@ ITEMS = {
     "komodin": ("köşe", 6, "-"), "sandik": ("köşe", 6, "-"), "odun_yigini": ("köşe", 6, "-"), "kazan": ("köşe", 6, "-"), "davul": ("köşe", 6, "kürsü üstüne de konur"),
     "samdan": ("köşe", 6, "-"), "direk_fener": ("köşe", 6, "-"), "saksi": ("köşe", 6, "-"),
     "hali": ("zemin", 6, "üstüne her eşya konur"), "paspas": ("zemin", 6, "giriş hücresi"),
-    "tezgah_musluk": ("üst", 6, "tezgâh üstü, z 0.37"), "mum": ("üst", 6, "-"), "kupa": ("üst", 6, "-"), "tabak": ("üst", 6, "-"), "zar": ("üst", 6, "ölçek 0.15"), "lavta": ("üst", 6, "ozanın elinde"),
+    "tezgah_musluk": ("üst", 6, "tezgâh üstü, z 0.37"), "mum": ("üst", 6, "-"), "kupa": ("üst", 6, "-"), "kadeh": ("üst", 6, "-"), "tabak": ("üst", 6, "-"), "zar": ("üst", 6, "ölçek 0.15"), "lavta": ("üst", 6, "ozanın elinde"),
 }
 WALLS = {"duvar": "arka duvar, düz", "duvar_payanda": "arka duvar, çapraz payandalı", "duvar_pencere": "arka duvar, pencere", "duvar_kapi": "arka duvar, kapı", "duvar_tas": "arka duvar, taş (kiler)",
          "duvar_alcak": "önlü arkalı oda bölmesi; geçit için bir modül boş bırakılır", "yan_inis": "hücrenin dik kenarı, üstünde arka duvar varken", "yan_alcak": "hücrenin dik kenarı, üstünde arka duvar yokken",

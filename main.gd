@@ -85,8 +85,9 @@ const RES_SCENES = {
 	"stone": "res://Resources/Items/StoneMine.tscn",
 	"fish": "res://Resources/Items/Lake.tscn",
 	"game": "res://Resources/Items/Hunt.tscn",
+	"grape": "res://Resources/Items/Vineyard.tscn",
 }
-const RES_SCALE = {"wood": 1.15, "wheat": 1.09, "stone": 1.09, "fish": 1.09, "game": 1.09}
+const RES_SCALE = {"wood": 1.15, "wheat": 1.09, "stone": 1.09, "fish": 1.09, "game": 1.09, "grape": 1.09}
 const MAP_MIN = Vector2i(0, 0)
 const MAP_MAX = Vector2i(12, 11)
 var fog_layer: TileMapLayer
@@ -127,9 +128,9 @@ func refresh_fog():
 
 # Bölge içeriği oyun tohumundan gelir, açma sırasından bağımsızdır (studio/seviye/genisleme.md C1)
 const TRACE_ON = true        # false: iz oyuncuya gösterilmez, kötü şans koruması yine çalışır
-const TRACE_NAMES = {"wood": "ağaç", "wheat": "buğday", "stone": "taş", "fish": "göl", "game": "av"}
+const TRACE_NAMES = {"wood": "ağaç", "wheat": "buğday", "stone": "taş", "fish": "göl", "game": "av", "grape": "asma"}
 var map_seed: int = 0
-var wild = {}                # "fish" ve "game" -> kesin göl ve av yeri çıkan hücre; her oyunda yakında birer tane
+var wild = {}                # "fish", "game", "grape" -> kesin göl, av yeri ve bağ çıkan hücre; her oyunda birer tane
 var gift_cells = 0           # 0.7'den önceki kayda bedava açılan bölgeler: fiyatı artırmaz
 
 func cell_hash(c: Vector2i) -> int:
@@ -141,6 +142,8 @@ func cell_type(c: Vector2i) -> String:      # 22:16:12:8:8
 	for k in wild:
 		if wild[k] == c:
 			return k
+	if (cell_hash(c) / 6600) % 100 < 9:          # bağ; öbür hücrelerin izi eski kayıttaki gibi kalır
+		return "grape"
 	var t = cell_hash(c) % 66
 	return "wood" if t < 22 else ("wheat" if t < 38 else ("stone" if t < 50 else ("fish" if t < 58 else "game")))
 
@@ -154,11 +157,22 @@ func setup_wild(save: Dictionary):
 	gift_cells = int(save.get("gift_cells", 0))
 
 func pick_wild(gift: bool):
-	if not wild.is_empty():
-		return
+	if wild.is_empty():
+		pick_food(gift)
+	if not wild.has("grape"):    # biraz daha uzakta: şarap sonra gelir
+		var far = near_fog().filter(func(c): return not c in wild.values()).slice(5, 18)
+		far.sort_custom(func(a, b): return cell_hash(a) < cell_hash(b))
+		if not far.is_empty():
+			wild["grape"] = far[0]
+
+func near_fog() -> Array:
 	var home = $WorldMap/Tavern.position
 	var near = fog_layer.get_used_cells()
 	near.sort_custom(func(a, b): return cell_to_world(a).distance_to(home) < cell_to_world(b).distance_to(home))
+	return near
+
+func pick_food(gift: bool):
+	var near = near_fog()
 	if not gift:                 # ilk sekizden, haritanın tohumuna göre
 		near = near.slice(0, 8)
 		near.sort_custom(func(a, b): return cell_hash(a) < cell_hash(b))
@@ -196,6 +210,7 @@ func do_unlock(cell: Vector2i, type: String):
 	GameManager.stats["unlocked"] = unlocked.size()
 	GameManager.check_goals()
 	spawn_resource(cell, type)
+	fit_beam()
 	refresh_bonuses()
 	refresh_fog()
 
@@ -296,6 +311,8 @@ func _ready():
 		tips.news("Yenilik: bira artık kendi kendine satılmıyor. Müşteri masada ister; soldaki fişe basar ya da garson alırsın. Tarifleri Menü düğmesinden seç.")
 		if gift_cells > 0:
 			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
+	if not save.is_empty() and not save.get("wild", {}).has("grape") and wild.has("grape"):
+		tips.news("Yenilik: şarap. Haritada asma izini bul, bölgeyi aç, bağcı al. Üzüm kilerdeki fıçı istifinde şarap olur.")
 	win_seen = GameManager.goals_done()   # kayıt zaten bitmişse tebrik paneli açılmaz
 	setup_audio()
 	setup_goal_ui()
@@ -346,6 +363,7 @@ func _ready():
 func _process(delta):
 	GameManager.tick_week(delta)
 	GameManager.tick_orders(delta)
+	GameManager.tick_wine(delta)
 	if day_gradient != null:
 		day_t = 0.12 + 0.78 * GameManager.week_progress()  # hafta = şafaktan akşama bir gün
 		apply_daylight()
@@ -942,6 +960,7 @@ const JOBS = {
 	"wood": ["Oduncu", "Odun toplar, keresteye taşır. Yapıya, masalara ve süslere gider."],
 	"fish": ["Balıkçı", "Gölden balık tutar, tavernaya taşır. 2 balık ve 1 odun bir ızgara eder."],
 	"game": ["Avcı", "Av yerinden et getirir, tavernaya taşır. 2 av eti ve 2 buğday bir yahni eder."],
+	"grape": ["Bağcı", "Üzüm toplar, tavernaya taşır. 3 üzüm kilerdeki fıçı istifinde 1 şarap olur."],
 	"garson": ["Garson", "Siparişi masaya kendisi götürür. Aynı anda bir masaya bakar."],
 }
 const WORKER_BTN = Vector2(166, 190)
@@ -970,7 +989,7 @@ func setup_worker_menu():
 	worker_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	worker_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	worker_menu.add_child(worker_hint)
-	for d in [["wheat", farmer_button], ["stone", miner_button], ["wood", build_button], ["fish", null], ["game", null], ["garson", null]]:
+	for d in [["wheat", farmer_button], ["stone", miner_button], ["wood", build_button], ["grape", null], ["fish", null], ["game", null], ["garson", null]]:
 		var b: Button = d[1]
 		if b == null:
 			b = Button.new()
@@ -1073,8 +1092,8 @@ func worker_al(meslek: String):
 		play_sfx("build", -8.0)
 		save_now.call_deferred()
 		return
-	if meslek in ["fish", "game"] and get_tree().get_nodes_in_group("resources").all(func(r): return r.resource_type != meslek):
-		error("Önce %s bul: haritanın kenarındaki izlere bak." % ("bir göl" if meslek == "fish" else "bir av yeri"))
+	if meslek in ["fish", "game", "grape"] and get_tree().get_nodes_in_group("resources").all(func(r): return r.resource_type != meslek):
+		error("Önce %s bul: haritanın kenarındaki izlere bak." % {"fish": "bir göl", "game": "bir av yeri", "grape": "bir bağ"}[meslek])
 		return
 	var fiyat = GameManager.worker_cost()
 	var current_gold = GameManager.resources["gold"]
@@ -1233,7 +1252,7 @@ var food_labels = {}         # "fish", "game" -> Label
 
 # Balık ve av eti: sahnedeki beş ikonun eşi, buğdaydan sonra
 func setup_food_labels():
-	for type in ["game", "fish"]:
+	for type in ["grape", "game", "fish", "wine"]:
 		var icon = TextureRect.new()
 		icon.texture = load(KIT_UI + "icon_%s.png" % type)
 		var l = Label.new()
@@ -1241,7 +1260,8 @@ func setup_food_labels():
 		icon.add_child(l)
 		var row = $CanvasLayer/ResourcePanel
 		row.add_child(icon)
-		row.move_child(icon, wheat_label.get_parent().get_index() + 1)
+		if type != "wine":      # şarap biranın yanında, en sonda
+			row.move_child(icon, wheat_label.get_parent().get_index() + 1)
 		food_labels[type] = l
 
 func setup_ui_theme():
@@ -1296,12 +1316,12 @@ func fit_ui():
 		UIStyle.place_inside(b.get_meta("status"), Rect2(102, 44 + 2 * t, 142, 30))
 	var row = 118 + 14 * t            # iki sıra kart
 	worker_shelf.position = Vector2(212, 854 - 14 * t - row)
-	worker_shelf.size = Vector2(864, 178 + 14 * t + row)
+	worker_shelf.size = Vector2(1139, 178 + 14 * t + row)
 	worker_hint.position = Vector2(230, 986)
-	worker_hint.size = Vector2(828, 34)
+	worker_hint.size = Vector2(1103, 34)
 	var i = 0
 	for b in worker_info:
-		b.position = Vector2(237 + 275 * (i % 3), 876 - 14 * t - (row if i < 3 else 0.0))
+		b.position = Vector2(237 + 275 * (i % 4), 876 - 14 * t - (row if i < 4 else 0.0))
 		b.size = Vector2(264, 108 + 14 * t)
 		i += 1
 		UIStyle.place_inside(worker_info[b]["cost"], Rect2(102, 38 + 3 * t, 100, 28))
@@ -1329,43 +1349,57 @@ func setup_beam():
 	row.custom_minimum_size = Vector2.ZERO
 	var tip_texts = {stone_label: "Taş", wood_label: "Odun", wheat_label: "Buğday: 4 tanesi 1 bira eder", gold_label: "Altın",
 		beer_label: "Bira: müşteri masada ister", food_labels["fish"]: "Balık: 2 tanesi ve 1 odun bir ızgara eder",
-		food_labels["game"]: "Av eti: 2 tanesi ve 2 buğday bir yahni eder"}
+		food_labels["game"]: "Av eti: 2 tanesi ve 2 buğday bir yahni eder",
+		food_labels["grape"]: "Üzüm: 3 tanesi fıçıda 1 şarap olur", food_labels["wine"]: "Şarap: kuytu masalar sever"}
 	for l in tip_texts:
 		var icon: TextureRect = l.get_parent()
 		icon.texture = UIStyle.art(icon.texture.resource_path, int(BEAM_ICON))
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.custom_minimum_size = Vector2(BEAM_ICON, BEAM_ICON)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		icon.tooltip_text = tip_texts[l]
-		UIStyle.label(l, 30)
 		UIStyle.title(l)
 		l.add_theme_constant_override("outline_size", 8)
 		l.scale = Vector2.ONE
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.position = Vector2(BEAM_ICON + 6, 0)
-		l.size = Vector2(0, BEAM_ICON)
 	fit_beam()
 
 func fit_beam():
 	if beam == null:
 		return
-	var labels = [stone_label, wood_label, wheat_label, gold_label, beer_label] + food_labels.values()
+	# üzüm ve şarap, ilk bağ açılınca görünür; dokuz ikon sığsın diye hepsi küçülür
+	var wine = unlocked.any(func(u): return u[2] == "grape") or GameManager.resources["grape"] + GameManager.resources["wine"] > 0
+	var labels = [stone_label, wood_label, wheat_label, gold_label, beer_label] + food_labels.values().slice(0 if wine else 1, 4 if wine else 3)
+	var icon_px = 42.0 if wine else BEAM_ICON
+	if beam.get_meta("icon", 0.0) != icon_px:
+		beam.set_meta("icon", icon_px)
+		beam.set_meta("widest", 0.0)
+		for k in ["grape", "wine"]: food_labels[k].get_parent().visible = wine
+		for l in labels:
+			UIStyle.label(l, 27 if wine else 30)
+			UIStyle.title(l)
+			l.add_theme_constant_override("outline_size", 8)
+			l.get_parent().custom_minimum_size = Vector2(icon_px, icon_px)
+			l.position = Vector2(icon_px + 6, 0)
+			l.size = Vector2(0, icon_px)
 	var widest = 50.0            # üç basamak; kiriş her sayıda oynamasın
 	for l in labels:
 		widest = maxf(widest, l.get_minimum_size().x)
 	if beam.get_meta("widest", 0.0) == widest:
 		return
 	beam.set_meta("widest", widest)
-	var step = BEAM_ICON + 6 + widest + 16
-	var w = step * labels.size() - 16 + 84
+	var gap = 12 if wine else 16
+	var step = icon_px + 6 + widest + gap
+	var w = step * labels.size() - gap + 84
 	beam.position = Vector2(maxf(roundf((1920 - w) / 2.0), 476.0), 12)      # soldaki hedef panosuna değmesin
-	beam.size = Vector2(w, 80)
+	var fit = minf(1.0, (1672.0 - beam.position.x) / w)      # sağdaki zile de değmesin
+	beam.size = Vector2(w * fit, 80)
 	var row = $CanvasLayer/ResourcePanel
-	row.add_theme_constant_override("separation", roundi(step - BEAM_ICON))
-	row.position = beam.position + Vector2(42, 15)
+	row.add_theme_constant_override("separation", roundi(step - icon_px))
+	row.scale = Vector2.ONE * fit
+	row.position = beam.position + Vector2(42 * fit, 15 + (BEAM_ICON - icon_px * fit) / 2.0)
 	row.reset_size()
 
 # ---------------- HEDEF UI ----------------
