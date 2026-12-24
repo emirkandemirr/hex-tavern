@@ -11,12 +11,15 @@ const COUNTER := Vector2i(0, 0)
 const HEARTH := Vector2i(2, 0)
 const TABLES: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici"]      # 0.6.0'da bilinen eşyaların hepsi
 const TABLE_COST := {"gold": 30, "wood": 60}
-# Süslerin işlevi yoktur. Yuva: "rug" zemin, "s0"-"s5" köşe (açısı 30 + 60k derece). Bedel: taverna_ici_bedel.md bölüm 4
+# Süslerin işlevi yoktur. Yuva: "rug" zemin, "s0"-"s5" köşe (açısı 30 + 60k derece), "w0" ve "w1" arka duvar. Bedel: taverna_ici_bedel.md bölüm 4
 const DECOR := {
 	"hali": {"gold": 20, "wood": 40},
 	"fici": {"gold": 10, "wood": 30}, "kasa": {"gold": 10, "wood": 30}, "sandik": {"gold": 10, "wood": 30}, "davul": {"gold": 10, "wood": 30},
 	"saksi": {"gold": 10, "stone": 30}, "kazan": {"gold": 10, "stone": 30}, "cuval": {"gold": 10, "stone": 30}, "samdan": {"gold": 10, "stone": 30},
+	"raf": {"gold": 20, "wood": 40}, "kiler_rafi": {"gold": 20, "wood": 40}, "aski_et": {"gold": 20, "wood": 40}, "aplik": {"gold": 20, "wood": 40}, "flama": {"gold": 20, "wood": 40},
 }
+const WALL: Array[String] = ["raf", "kiler_rafi", "aski_et", "aplik", "flama"]      # yuva: "w0" hücrenin sol, "w1" sağ arka duvarı
+const FLOOR_SHELF := "kiler_rafi"        # yere basar: masayla ve o yandaki köşe süsüyle aynı yere sığmaz
 const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
 const TABLE_CORNERS := 2                 # masalı hücrede en çok bu kadar köşe dolar: tabureye yer kalsın
 const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlangıçtaki iki altıgen masa: sıcak ve kuytu
@@ -73,7 +76,46 @@ static func slots_of(id: String) -> Array:
 		return ["big"]
 	if id == "hali":
 		return ["rug"]
+	if id in WALL:
+		return ["w0", "w1"]
 	return ["s0", "s1", "s2", "s3", "s4", "s5"] if id in DECOR else []
+
+
+# Hücrenin sol ("w0") ya da sağ ("w1") yarısında arka duvar var mı. interior_shell.gd'deki backs ile aynı sonucu verir (test_sus.gd).
+func has_wall(c: Vector2i, slot: String) -> bool:
+	var open := {}
+	for o in START + cells:
+		open[Vector2i(2 * o.x + (o.y & 1), o.y)] = true
+	var s := 1 if slot == "w1" else -1
+	var k := Vector2i(2 * c.x + (c.y & 1), c.y)
+	var n := k + Vector2i(s, -1)
+	if not open.has(k) or open.has(n):
+		return false
+	# çentikteki yarım hücre duvarın yerini tutar
+	return not (open.has(n + Vector2i(-2 * s, 0)) and open.has(n + Vector2i(-s, -1)) and not open.has(n + Vector2i(2 * s, 0)))
+
+
+# Hamle yapılsa kiler rafı masaya ya da köşe süsüne girer mi. no: taşınan eşya
+func _shelf_clash(id: String, c: Vector2i, no: int, slot: String) -> bool:
+	var from := item(no)
+	var by := {c: {slot: id}}
+	if not from.is_empty() and from["c"] != c:
+		by[from["c"]] = {}
+	for i in items:
+		if i["no"] == no or not by.has(i["c"]):
+			continue
+		if i["c"] == c and i["slot"] == slot:
+			if not from.is_empty():      # yer değişir
+				by[from["c"]][from["slot"]] = i["id"]
+		else:
+			by[i["c"]][i["slot"]] = i["id"]
+	return by.values().any(_shelf_blocked)
+
+
+# in_cell: hücredeki eşyalar, yuva -> ad
+static func _shelf_blocked(in_cell: Dictionary) -> bool:
+	return in_cell.get("w0") == FLOOR_SHELF and (in_cell.has("big") or in_cell.has("s2")) \
+			or in_cell.get("w1") == FLOOR_SHELF and (in_cell.has("big") or in_cell.has("s0"))
 
 
 func item(no: int) -> Dictionary:
@@ -176,6 +218,10 @@ func open_cell(c: Vector2i) -> bool:
 		return false
 	_step(next_cost(), false)
 	cells.append(c)
+	for i in items.duplicate():      # duvarı kalkan süs depoya döner; geri al yerine asar
+		if i["id"] in WALL and not has_wall(i["c"], i["slot"]):
+			items.erase(i)
+			_store(i["id"], 1)
 	bank.interior_changed.emit()
 	return true
 
@@ -202,6 +248,10 @@ func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
 		return "Kapının önü boş kalmalı."
 	if not _can_hold(c):
 		return "Burası dolu."
+	if slot.begins_with("w") and not has_wall(c, slot):
+		return "Burada arka duvar yok."
+	if _shelf_clash(id, c, no, slot):
+		return "Kiler rafı buraya sığmaz." if id == FLOOR_SHELF else "Kiler rafı yer bırakmıyor."
 	var from := item(no)
 	if slot == "big" and corners(c).size() > TABLE_CORNERS:
 		return "Süsler masaya yer bırakmıyor."
@@ -343,6 +393,8 @@ func _match_level(level: int):
 		var bad: bool = not i["slot"] in slots_of(i["id"]) or not _can_hold(i["c"]) or seen.has(spot)
 		if not bad and corner:      # masası olan hücrede fazla köşe, sabit saksının köşesi
 			bad = int((i["slot"] as String).substr(1)) in POTS.get(i["c"], []) or not item_at(i["c"]).is_empty() and corners(i["c"]).size() > TABLE_CORNERS
+		if not bad and i["id"] in WALL:
+			bad = not has_wall(i["c"], i["slot"]) or _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if bad:
 			items.erase(i)
 			_store(i["id"], 1)

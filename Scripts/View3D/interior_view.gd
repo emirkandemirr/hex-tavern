@@ -26,7 +26,7 @@ class Group:
 	var no := -1               # eşyanın numarası; -1 henüz konmamış
 	var id := ""
 	var cell := Vector2i.ZERO
-	var slot := "big"          # masa; süslerde "rug" ya da "s0"-"s5"
+	var slot := "big"          # masa; süslerde "rug", "s0"-"s5" ya da "w0", "w1"
 	var turn := 0
 	var node: Node3D
 	var look := ""             # çizilmiş hâlin özeti: aynıysa yeniden kurulmaz
@@ -324,7 +324,7 @@ func group_at(c: Vector2i, slot := "big") -> Group:
 
 # Eşyanın üstünde yazının duracağı yer
 func above(g: Group) -> Vector3:
-	return g.node.position + Vector3(0, 0.95, 0)
+	return g.node.position + Vector3(0, 1.4 if g.id in Rules.WALL else 0.95, 0)
 
 
 # ---------- el ----------
@@ -358,11 +358,37 @@ func hover_held(c: Vector2i, turn: int, slot := "big"):
 		held.cell = c
 		held.slot = slot
 		held.turn = turn
+		if slot.begins_with("w"):
+			rebuild_shell(false)
 		layout_all()
+
+
+# Duvar yuvasının modülü: rebuild_shell ve plan["backs"] ile aynı anahtar
+static func module(c: Vector2i, slot: String) -> Vector2i:
+	return Shell.j(c) - Vector2i(1 if slot == "w0" else 0, 0)
+
+
+# Fare altındaki arka duvar yarısı: [hücre, yuva, duvardaki yer (x ortadan, y yerden)]; yoksa boş
+func wall_under(mouse: Vector2) -> Array:
+	var o := cam.project_ray_origin(mouse)
+	var d := cam.project_ray_normal(mouse)
+	var best := []
+	var near := INF
+	for m in plan["backs"]:
+		var t: float = (1.5 * m.y - 0.5 - o.z) / d.z
+		var p := o + d * t
+		var x: float = p.x - (m.x + 0.5) * W
+		if t < near and absf(x) <= W / 2.0 and p.y > 0.0 and p.y < 1.65:
+			near = t
+			var right: bool = posmod(m.x - m.y, 2) == 0      # hücre sütunu modülün kendisi mi
+			best = [Shell.cell(m if right else m + Vector2i(1, 0)), "w1" if right else "w0", Vector2(x, p.y)]
+	return best
 
 
 # Yuvanın hücre ortasına göre yeri. Arka duvarın yanındaki köşe biraz öne kayar.
 func slot_at(c: Vector2i, slot: String) -> Vector3:
+	if slot.begins_with("w"):
+		return to3(W / 2.0 * (1 if slot == "w1" else -1), 0.5)
 	if not slot.begins_with("s"):
 		return Vector3.ZERO
 	var k := int(slot.substr(1))
@@ -394,6 +420,8 @@ func near_slot(mouse: Vector2, c: Vector2i, slot: String) -> bool:
 
 # Uzun masa arka duvarın önünde yalnız duvara koşut durur (ic_parcalar.md)
 func turns_at(id: String, c: Vector2i) -> Array:
+	if id in Rules.WALL:
+		return [0]
 	return [0, 3] if id == "masa_uzun" and true in walls_of(c) else range(6)
 
 
@@ -410,10 +438,14 @@ func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
 # Yalnız değişen parçalar kurulur; yenileri yerden yükselir
 func rebuild_shell(animate := true):
 	plan = Shell.tavern(rules.cells, plots())
+	var flat := hung.duplicate()      # askı gelen modülde pencere, kapı ve payanda kalkar
+	for i in rules.items + ([{"no": -1, "c": held.cell, "slot": held.slot}] if held != null else []):
+		if (i["slot"] as String).begins_with("w") and (held == null or i["no"] != held.no or i["no"] < 0):
+			flat[module(i["c"], i["slot"])] = true
 	var want := {}
 	for p in plan["parts"]:
 		var q: Array = p.duplicate()
-		if q[0].begins_with("duvar_") and hung.has(Vector2i(floori(q[1] / 2.0), (q[2] + 2) / 6)):
+		if q[0].begins_with("duvar_") and flat.has(Vector2i(floori(q[1] / 2.0), (q[2] + 2) / 6)):
 			q[0] = "duvar"
 		want["%s|%d|%d|%d" % [q[0], q[1], q[2], q[4]]] = q
 	for k in shell_nodes.keys():
@@ -531,6 +563,8 @@ func layout(g: Group, used := {}):
 			put(g.node, g.id, 0, 0, 0.012 if g.id == "hali" else 0.0, g.turn * PI / 3.0)
 			if g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
+			elif g.id == "aplik":
+				lamp(g.node, 0, -0.2, 0.92, 5)
 		return
 	var seats := _seats(g, used)
 	if g != held:

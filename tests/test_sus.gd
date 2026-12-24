@@ -2,6 +2,8 @@ extends RefCounted
 # 0.6.1 süsler: yuva kuralı, bedel, geri al, kayıt; raftan alıp köşeye koyma.
 
 const Interior = preload("res://Scripts/Managers/interior.gd")
+const Shell = preload("res://Scripts/View3D/interior_shell.gd")
+const Fare = preload("res://tests/test_bonus_gorunumu.gd")
 
 
 func _rich(t):
@@ -127,3 +129,116 @@ func test_her_masada_yer_kalir(t):
 					if seats.size() < 2: t.ok(false, "%s köşe %d %d: %d kişi" % [c, a, b, seats.size()])
 				for n in put: i.undo()
 	t.ok(tried > 60, "denenen düzen: %d" % tried)
+
+
+# ---------- duvar süsleri ----------
+# Kuraldaki duvar ile çizilen duvar, salonun bütün büyüme hâllerinde aynı
+func test_duvar_kurali_kabukla_ayni(t):
+	var i = _rich(t).interior
+	var bad := []
+	for mask in 64:
+		i.cells.clear()
+		for b in 6:
+			if mask >> b & 1: i.cells.append(Interior.GROW[b])
+		var backs: Dictionary = Shell.tavern(i.cells)["backs"]
+		for c in Interior.START + i.cells:
+			for s in ["w0", "w1"]:
+				if i.has_wall(c, s) != backs.has(Shell.j(c) - Vector2i(1 if s == "w0" else 0, 0)): bad.append([mask, c, s])
+	t.ok(bad.is_empty(), "duvar kuralı: %s" % [bad.slice(0, 4)])
+
+
+func test_duvar_susu_kurali(t):
+	var g = _rich(t)
+	var i = g.interior
+	i.begin()
+	var c := Vector2i(1, 0)
+	t.ok(i.place("flama", c, 0, "w0") and i.place("raf", c, 0, "w1"), "bir hücrede iki askı")
+	t.ok(g.resources["gold"] == 5000 - 40 and g.resources["wood"] == 5000 - 80 and g.resources["stone"] == 5000, "bedel")
+	t.ok(i.why_place("aplik", c, -1, "w0") != "" and i.why_place("aplik", c, -1, "s0") != "", "dolu yarı ve köşe olmaz")
+	t.ok(i.why_place("aplik", Vector2i(2, 2), -1, "w0") != "", "arka duvarı olmayan hücreye asılmaz")
+	t.ok(i.why_place("aplik", Vector2i(0, 0), -1, "w0") != "" and i.why_place("aplik", Vector2i(2, 0), -1, "w1") != "", "tezgâh ve ocak duvarı dolu")
+	t.ok(i.move(i.item_at(c, "w0")["no"], c, 0, "w1") and i.item_at(c, "w0")["id"] == "raf", "iki askı yer değişir")
+	i.commit()
+	t.ok(not i.arranged, "duvar süsü masa kuralını başlatmaz")
+
+
+func test_kiler_rafi_yere_basar(t):
+	var i = _rich(t).interior
+	i.begin()
+	var c := Vector2i(1, 0)
+	i.place("kiler_rafi", c, 0, "w0")
+	t.ok(i.why_place("masa_fici", c) != "" and i.why_place("kasa", c, -1, "s2") != "", "önüne masa, yanındaki köşeye süs girmez")
+	t.ok(i.why_place("kasa", c, -1, "s0") == "", "öbür köşe boş")
+	i.undo()
+	i.place("masa_fici", c, 0)
+	t.ok(i.why_place("kiler_rafi", c, -1, "w0") != "" and i.why_place("raf", c, -1, "w0") == "", "masanın arkasına yalnız asılan süs")
+	i.undo()
+	# yer değişirken de çakışmaz: raf masalı hücrede, kiler rafı boş hücrede
+	i.open_cell(Vector2i(3, 0))
+	i.place("masa_fici", c, 0)
+	i.place("raf", c, 0, "w0")
+	i.place("kiler_rafi", Vector2i(3, 0), 0, "w0")
+	t.ok(i.why_place("raf", Vector2i(3, 0), i.item_at(c, "w0")["no"], "w0") != "", "yer değişince kiler rafı masaya girerdi")
+
+
+func test_duvar_kalkinca_sus_depoya(t):
+	var g = _rich(t)
+	var i = g.interior
+	i.begin()
+	i.open_cell(Vector2i(2, 1))
+	t.ok(i.place("flama", Vector2i(2, 1), 0, "w1"), "yeni hücrenin duvarına asılır")
+	i.open_cell(Vector2i(3, 0))
+	t.ok(i.item_at(Vector2i(2, 1), "w1").is_empty() and i.store.get("flama", 0) == 1, "duvar kalkınca depoya")
+	i.undo()
+	t.ok(i.item_at(Vector2i(2, 1), "w1").get("id", "") == "flama" and i.store.is_empty(), "geri alınca yerinde")
+	i.commit()
+	var d: Dictionary = JSON.parse_string(JSON.stringify(i.to_save()))
+	var again = Interior.new(g)
+	again.from_save(d, 1)
+	t.ok(JSON.stringify(again.to_save()) == JSON.stringify(i.to_save()), "kaydet ve yükle aynı")
+	d["items"].append({"no": 90, "id": "raf", "q": 2, "r": 2, "slot": "w0", "rot": 0})
+	d["items"].append({"no": 91, "id": "kiler_rafi", "q": 1, "r": 1, "slot": "w0", "rot": 0})
+	again.from_save(d, 1)
+	t.ok(again.store.get("raf", 0) == 1 and again.store.get("kiler_rafi", 0) == 1, "duvarsız yerdeki süs depoya")
+
+
+# Gerçek fareyle: sekme, kart, duvara tık, duvardan geri alma
+func test_fareyle_duvara_asilir(t):
+	var fare := Fare.new()
+	var m = await t.open_game()
+	for n in 600:
+		if not m.interior_ui.busy: break
+		await t.process_frame
+	for k in ["gold", "wood", "stone"]: t.gm().resources[k] = 5000
+	var ui = m.interior_ui
+	ui.enter(true)
+	for n in 600:
+		if not ui.busy: break
+		await t.process_frame
+	await t.click("Duvar")
+	t.ok(ui.cards["flama"]["btn"].is_visible_in_tree() and not ui.cards["kasa"]["btn"].is_visible_in_tree(), "raf duvar süslerini gösterir")
+	var tips: Control = ui.layer.get_node("Tips")
+	m.error("Deneme yazısı")
+	await t.frames(5)
+	for b in ui.tab_btns:
+		t.ok(not tips.get_global_rect().intersects(b.get_global_rect()), "yazı kâğıdı sekmeyi örtmez")
+	ui.cards["flama"]["btn"].pressed.emit()
+	await t.frames(2)
+	var v = ui.view
+	var c := Vector2i(1, 0)
+	var i = t.gm().interior
+	for s in ["w0", "w1"]:
+		var at: Vector2 = v.cam.unproject_position(Shell.at(c) + v.slot_at(c, s) + Vector3(0, 0.9, 0))
+		var hit: Array = v.wall_under(at)
+		t.ok(hit.size() == 3 and hit[0] == c and hit[1] == s, "fare duvarı bulur %s: %s" % [s, hit])
+	var spot: Vector2 = v.cam.unproject_position(Shell.at(c) + v.slot_at(c, "w0") + Vector3(0, 0.9, 0))
+	await fare.click(t, spot)
+	await t.frames(2)
+	t.ok(i.item_at(c, "w0").get("id", "") == "flama" and ui.hold.is_empty(), "tıklanan duvara asıldı")
+	t.ok(not v.shell_nodes.keys().any(func(k): return k.begins_with("duvar_pencere")), "pencere yerini düz duvara bıraktı")
+	await fare.click(t, spot)
+	await t.frames(2)
+	t.ok(ui.hold.get("id", "") == "flama", "duvardaki süs tıklanınca ele gelir")
+	ui._on_side()
+	await t.frames(2)
+	t.ok(i.store.get("flama", 0) == 1 and v.shell_nodes.keys().any(func(k): return k.begins_with("duvar_pencere")), "kalkınca pencere geri gelir")

@@ -15,7 +15,11 @@ const NONE := View.NONE
 const OK_RING := Color("8ec355")      # haritadaki yerleştirme halkasıyla aynı
 const BAD_RING := Color("bc5b43")
 const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa_fici": "Fıçı masa",
-	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan"}
+	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan",
+	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama"}
+const PAGES := ["Masalar", "Süsler", "Duvar"]
+# Duvar süsünün tutulduğu alan: [yarım en, alt, üst]
+const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25]}
 const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister"}
 
 var main: Node
@@ -41,9 +45,12 @@ var sign_box: PanelContainer   # eldekinin üstünde: masa türü ya da neden ko
 var sign_text: Label
 var help: PanelContainer       # el tuşları, çıkış düğmesinin üstünde
 var near_corner := false
-var decor_page := false       # rafta masalar mı süsler mi
+var wall := []                # fare altındaki arka duvar yarısı (view.wall_under)
+var wall_slot := "w0"          # eldeki duvar süsünün yuvası
+var page := 0                  # raftaki sekme (PAGES)
 var tabs: HBoxContainer
 var tab_btns: Array = []
+var help_text: Label
 var grow_card: Button             # rafta "Salonu büyüt"
 var grow_cost: Control
 var price: PanelContainer      # arsanın fiyatı
@@ -165,7 +172,8 @@ func _build():
 	sign_text = UIStyle.text("", 22, true, true)
 	sign_box.add_child(sign_text)
 	help = _paper()
-	help.add_child(UIStyle.text("R veya tekerlek döndürür\nSağ tık vazgeçer", 18, true))
+	help_text = UIStyle.text("", 18, true)
+	help.add_child(help_text)
 	var top := CanvasLayer.new()
 	top.layer = 90
 	add_child(top)
@@ -202,7 +210,7 @@ func _build_shelf():
 		cards[id] = {"btn": b, "cost": cost, "stored": stored}
 	for id in Rules.DECOR:
 		var b := _button(row, "", "card", _on_card.bind(id))
-		UIStyle.inside(b, Picture.new("ic_" + id, 50.0, 1.7 if id == "hali" else 0.95), Rect2(4, 42, 46, 46))
+		UIStyle.inside(b, Picture.new("ic_" + id, 50.0, {"hali": 1.7, "kiler_rafi": 1.15, "aplik": 0.4}.get(id, 0.95), (HANG[id][1] + HANG[id][2]) / 2.0 if id in Rules.WALL else 0.17), Rect2(4, 42, 46, 46))
 		UIStyle.inside(b, UIStyle.text(NAMES[id], 17, true, true), Rect2(10, 10, 92, 26))
 		var kinds: Array = Rules.DECOR[id].keys()
 		var cost := UIStyle.Cost.new([[kinds[0]], [kinds[1]]], 20, 16)
@@ -213,10 +221,10 @@ func _build_shelf():
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
-	for i in 2:
-		var tab := _button(tabs, ["Masalar", "Süsler"][i], "btn", func():
+	for i in PAGES.size():
+		var tab := _button(tabs, PAGES[i], "btn", func():
 			put_back()
-			decor_page = i == 1
+			page = i
 			_refresh())
 		tab.custom_minimum_size = Vector2(126, 48)
 		tab_btns.append(tab)
@@ -403,13 +411,14 @@ func _place():
 	fit_btn.position = Vector2(s.x - EDGE - BTN.x, low)
 	side_btn.size = Vector2(BTN.x if not hold.is_empty() else 150.0, BTN.y)
 	side_btn.position = Vector2(fit_btn.position.x - GAP - side_btn.size.x, low)
+	help_text.text = ("Duvar süsü dönmez" if hold.get("id", "") in Rules.WALL else "R veya tekerlek döndürür") + "\nSağ tık vazgeçer"
 	help.reset_size()
 	help.position = Vector2(EDGE, (minf(low, shelf.position.y - 60.0) if shelf_open else low) - help.size.y - 14)
 	var column := (feast if feast.visible else orders).get_global_rect().end.y
 	help.visible = not hold.is_empty() and column < help.position.y
 	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
 	for id in cards:
-		cards[id]["btn"].custom_minimum_size = Vector2(106, 100) if id in Rules.DECOR else card
+		cards[id]["btn"].custom_minimum_size = (Vector2(118, 100) if id in Rules.WALL else Vector2(106, 100)) if id in Rules.DECOR else card
 	grow_card.custom_minimum_size = Vector2(212, 100)
 	shelf.reset_size()
 	# ortada dursun, sağdaki düğmelere değmesin
@@ -417,7 +426,7 @@ func _place():
 	shelf.position = Vector2(minf((s.x - shelf.size.x) / 2.0, right - GAP - shelf.size.x), s.y - EDGE - shelf.size.y).round()
 	tabs.reset_size()
 	tabs.position = shelf.position + Vector2(8, -tabs.size.y - 2)
-	var foot := EDGE + (shelf.size.y if shelf_open else BTN.y) + 12
+	var foot := EDGE + (shelf.size.y + tabs.size.y + 2 if shelf_open else BTN.y) + 12      # sekmeleri ne salon ne ipucu örter
 	view.margin = Vector4(EDGE + maxf(orders.size.x, feast.size.x if feast.visible else 0.0) + EDGE, hud.position.y + hud.size.y + 12, EDGE, foot)
 	var tips: Control = layer.get_node_or_null("Tips")
 	if tips != null:
@@ -554,20 +563,20 @@ func _refresh():
 		return
 	shelf.visible = shelf_open
 	tabs.visible = shelf_open
-	for i in 2:
-		UIStyle.set_kind(tab_btns[i], "btn_main" if decor_page == (i == 1) else "btn", false)
+	for i in PAGES.size():
+		UIStyle.set_kind(tab_btns[i], "btn_main" if page == i else "btn", false)
 	fit_btn.text = "Bitti" if shelf_open else "Döşe ve büyüt"
 	var moving: bool = not hold.is_empty() and hold["no"] >= 0
 	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
 	side_btn.text = "Depoya kaldır" if moving else "Geri al"
-	grow_card.visible = not decor_page and GameManager.tavern_level < GameManager.MAX_TAVERN_LEVEL and not view_plots().is_empty()
+	grow_card.visible = page == 0 and GameManager.tavern_level < GameManager.MAX_TAVERN_LEVEL and not view_plots().is_empty()
 	if grow_card.visible:
 		grow_cost.show_cost(rules.next_cost(), GameManager.resources)
 		UIStyle.set_kind(grow_card, "card", not GameManager.can_afford(rules.next_cost()))
 	for id in cards:
 		var c: Dictionary = cards[id]
 		var n: int = rules.store.get(id, 0)
-		c["btn"].visible = decor_page == (id in Rules.DECOR)
+		c["btn"].visible = page == _page_of(id)
 		c["cost"].visible = n == 0
 		c["stored"].visible = n > 0
 		c["stored"].text = ("%d tane" if id in Rules.DECOR else "Depoda %d tane") % n
@@ -609,7 +618,10 @@ func _on_open_cell():
 	furnish()
 	var c := picked
 	_pick(NONE)
+	var kept: int = rules.items.size()
 	if rules.open_cell(c):
+		if rules.items.size() < kept:
+			UIStyle.notify(box, "Duvar kalktı, üstündeki süs depoda")
 		UIStyle.sfx(self, "build")
 		UIStyle.notify(box, "Bitti deyince taverna büyür")
 
@@ -628,14 +640,18 @@ func _on_card(id: String):
 			if _why(id, c, -1, slot) == "":
 				_take(id, -1, 0, c, slot)
 				return
-	main.error("Salonda boş yer yok. Eşya kaldır veya salonu büyüt.")
+	main.error("Boş duvar yok. Duvar süsü kaldır veya salonu büyüt." if id in Rules.WALL else "Salonda boş yer yok. Eşya kaldır veya salonu büyüt.")
+
+
+func _page_of(id: String) -> int:
+	return 2 if id in Rules.WALL else (1 if id in Rules.DECOR else 0)
 
 
 func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 	if view.slot_walled(c, slot):
 		return "Burası duvar dibi."
 	# duvar dibindeki masada taburelerin bir kısmı zaten kapalı: ikinci süs hepsini kapatırdı
-	if slot != "rug" and true in view.walls_of(c):
+	if slot != "rug" and not slot.begins_with("w") and true in view.walls_of(c):
 		var full: bool = rules.corners(c, no).size() >= (2 if slot == "big" else 1)
 		if full and (slot == "big" or not rules.item_at(c).is_empty() and rules.item_at(c, slot).is_empty()):
 			return "Duvar dibindeki masada bir süs durur."
@@ -644,6 +660,8 @@ func _why(id: String, c: Vector2i, no: int, slot: String) -> String:
 
 # Eldekinin bırakılacağı yuva
 func _slot(id: String) -> String:
+	if id in Rules.WALL:
+		return wall_slot
 	return corner if id in Rules.DECOR and id != "hali" else Rules.slots_of(id)[0]
 
 
@@ -652,9 +670,11 @@ func _take(id: String, no: int, turn: int, at: Vector2i, slot := "big"):
 	furnish()
 	hold = {"id": id, "no": no, "turn": turn}
 	hover = at
-	decor_page = id in Rules.DECOR
+	page = _page_of(id)
 	if slot.begins_with("s"):
 		corner = slot
+	elif slot.begins_with("w"):
+		wall_slot = slot
 	main.hold_time(true)      # zaman yalnız eşya eldeyken durur
 	view.take(id, no, view.fit_turn(id, at, turn), at, slot)
 	UIStyle.sfx(self, "collect", -10.0)
@@ -762,6 +782,10 @@ func _wheel(d: int, at: Vector2):
 
 
 func _point(c: Vector2i, mouse := Vector2.INF):
+	wall = view.wall_under(mouse) if mouse != Vector2.INF else []
+	if not hold.is_empty() and hold["id"] in Rules.WALL:
+		_point_wall(c, mouse)
+		return
 	var was := corner
 	if mouse != Vector2.INF and c != NONE and (hold.is_empty() or rules.is_open(c)):
 		corner = view.corner_under(mouse, c)
@@ -773,12 +797,33 @@ func _point(c: Vector2i, mouse := Vector2.INF):
 		return
 	hover = c
 	ring.visible = false
-	if c in view.plots() or c == Rules.entrance(rules.cells) or _under() != null:
-		_ring_at(c, UIStyle.CREAM)
+	var g := _under()
+	if g != null or c in view.plots() or c == Rules.entrance(rules.cells):
+		_ring_at(g.cell if g != null else c, UIStyle.CREAM)
 
 
-# Tıklanınca ele gelecek eşya: önce köşedeki süs, sonra masa. Halı yalnız raf açıkken, yanlışlıkla kalkmasın.
+# Elde duvar süsü: fare duvardaysa o yarı, yerdeyse hücrenin fareye yakın duvarı
+func _point_wall(c: Vector2i, mouse: Vector2):
+	var to := [c, wall_slot]
+	if not wall.is_empty():
+		to = wall
+	elif rules.is_open(c):
+		var left: bool = mouse.x < view.cam.unproject_position(Shell.at(c)).x
+		to[1] = "w0" if left else "w1"
+		if not rules.has_wall(c, to[1]) and rules.has_wall(c, "w1" if left else "w0"):
+			to[1] = "w1" if left else "w0"
+	if rules.is_open(to[0]) and (to[0] != hover or to[1] != wall_slot):
+		hover = to[0]
+		wall_slot = to[1]
+		_show_hold()
+
+
+# Tıklanınca ele gelecek eşya: önce duvardaki, sonra köşedeki süs, sonra masa. Halı yalnız raf açıkken, yanlışlıkla kalkmasın.
 func _under() -> View.Group:
+	if not wall.is_empty():
+		var w := view.group_at(wall[0], wall[1])
+		if w != null and absf(wall[2].x) <= HANG[w.id][0] and wall[2].y >= HANG[w.id][1] and wall[2].y <= HANG[w.id][2]:
+			return w
 	var g := view.group_at(hover, corner) if near_corner else null
 	if g == null:
 		g = view.group_at(hover)
@@ -792,7 +837,7 @@ func _click():
 		drop()
 	elif _under() != null:
 		var g := _under()
-		_take(g.id, g.no, g.turn, hover, g.slot)
+		_take(g.id, g.no, g.turn, g.cell, g.slot)
 	elif hover in view.plots():
 		_pick(NONE if picked == hover else hover)
 	elif hover == Rules.entrance(rules.cells) and picked == NONE:
@@ -803,7 +848,7 @@ func _click():
 
 # Eşyanın kendi modelinden resim; bir kez çizilir
 class Picture extends TextureRect:
-	func _init(model: String, px: float, wide := 1.4):
+	func _init(model: String, px: float, wide := 1.4, mid := 0.17):
 		custom_minimum_size = Vector2(px, px)
 		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -828,7 +873,7 @@ class Picture extends TextureRect:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		cam.size = wide
 		cam.rotation.x = -0.6
-		cam.position = Vector3(0, 0.17, 0) + Basis(Vector3.RIGHT, -0.6).z * 4.0
+		cam.position = Vector3(0, mid, 0) + Basis(Vector3.RIGHT, -0.6).z * 4.0
 		var env := Environment.new()
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0, 0, 0, 0)
