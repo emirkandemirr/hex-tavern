@@ -5,7 +5,7 @@ extends RefCounted
 const FRONTS := 3
 const ROUNDS := 3
 const TRAY := -1               # henüz bir cepheye konmadı
-const TEAMS: Array[String] = ["shield", "shield", "archer"]
+const TEAMS := ["shield", "shield", "archer"]      # denemede; seferde kışladakiler
 const POWER := {"shield": 2, "archer": 1}
 const ENEMIES := {"kolay": 12, "orta": 15, "zor": 18}   # her tur üç cepheye dağılan toplam güç
 const LEAST := 2               # bir cephedeki en az düşman; ordu.md'deki tablo bu dağılımla tutuyor
@@ -13,6 +13,7 @@ const BEER := {2: 0, 3: 10, 4: 20}   # zar sayısı -> takım başına bira
 
 enum Step { TEAMS, DICE, DONE, OVER }
 
+var kinds: Array = TEAMS.duplicate()
 var rng := RandomNumberGenerator.new()
 var strength := 15             # düşmanın toplam gücü
 var morale := 3                # zar sayısı
@@ -37,7 +38,8 @@ func start(p_strength: int, p_morale: int, p_seed := -1):
 	morale = p_morale
 	round_no = 1
 	step = Step.TEAMS
-	teams = [TRAY, TRAY, TRAY]
+	teams.resize(kinds.size())
+	teams.fill(TRAY)
 	before = teams.duplicate()
 	flags = [0, 0, 0]
 	log_.clear()
@@ -114,8 +116,8 @@ func power(front: int) -> Dictionary:
 	var arrows := 0            # yandaki cepheden destek veren okçular
 	for i in teams.size():
 		if teams[i] == front:
-			own += POWER[TEAMS[i]]
-		elif TEAMS[i] == "archer" and teams[i] != TRAY and absi(teams[i] - front) == 1:
+			own += POWER[kinds[i]]
+		elif kinds[i] == "archer" and teams[i] != TRAY and absi(teams[i] - front) == 1:
 			arrows += 1
 	var here := []
 	var sum := 0
@@ -129,7 +131,7 @@ func power(front: int) -> Dictionary:
 
 func has_shield(front: int) -> bool:
 	for i in teams.size():
-		if teams[i] == front and TEAMS[i] == "shield":
+		if teams[i] == front and kinds[i] == "shield":
 			return true
 	return false
 

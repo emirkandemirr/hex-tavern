@@ -909,6 +909,44 @@ def gate():
         x, yy = s * .335, -.27; b.box((x, yy, .16), (.035, .035, .32), T); b.box((x, yy, .015), (.09, .09, .03), ST); b.frustum((x, yy, .31), .035, .062, .055, "stone2-", n=7, top="timber-"); P["fire_" + "lr"[s > 0]] = (None, (x, yy, .37))
     return b, P
 
+def round_shield(b, x, y, z, r, c, rz=0):
+    k = K(); q = (PI / 2, 0, 0)
+    k.frustum((0, 0, 0), r, r, .024, T, n=10, rot=q); k.frustum((0, -.006, 0), r * .84, r * .84, .026, c, n=10, rot=q)
+    k.box((0, -.024, 0), (r * .34, .014, r * 1.66), "cream+"); k.frustum((0, -.024, 0), r * .28, r * .14, .028, "wheat+", n=7, rot=q); b.merge(k, (x, y, z), rz)
+
+def barracks():
+    """Kışla: taş tabanlı alçak koğuş, yanında gözetleme çıkması ve sancak, önde talim avlusu: hedef, silahlık, saman kukla"""
+    b = K(); y, w, d = .17, .92, .48; f, x0 = y - d / 2, -.08; ze = .50
+    b.box((x0, y, .03), (w + .10, d + .10, .06), S2); b.box((0, -.30, .018), (1.02, .46, .036), "dirt")
+    b.box((x0, y, .17), (w, d, .24), "stone"); relief(b, x0 - w / 2, x0 + w / 2, f, .08, .28, 9)
+    b.box((x0, y, .39), (w - .03, d - .03, .24), "plaster")
+    for u in (-.44, -.15, .15, .44): b.box((x0 + u, f + .005, .39), (.042, .035, .24), T)
+    for z in (.29, .50): b.box((x0, f + .004, z), (w + .02, .038, .034), T)
+    door(b, x0, f - .012, .22, .36, .05); window(b, x0 - .295, f + .002, .395, .15, .13); window(b, x0 + .295, f + .002, .395, .15, .13)
+    tiled_gable(b, x0, y, ze, w + .02, d, .30, over=.06, cols=8, rows=4)
+    for s in (-1, 1): round_shield(b, x0 + s * .295, f - .035, .185, .080, "roof")
+    # sağda gözetleme çıkması
+    tx, ty = .43, .20; b.box((tx, ty, .40), (.27, .30, .80), "stone"); b.box((tx, ty, .05), (.31, .34, .10), S2)
+    b.box((tx, ty, .82), (.35, .38, .05), T); window(b, tx, ty - .152, .56, .12, .16)
+    for sx in (-1, 1):
+        for sy in (-1, 1): b.box((tx + sx * .145, ty + sy * .16, .90), (.075, .075, .12), "stone+")
+        b.box((tx + sx * .150, ty, .875), (.05, .30, .07), "stone")
+    for sy in (-1, 1): b.box((tx, ty + sy * .165, .875), (.27, .05, .07), "stone")
+    pennant(b, tx, ty, .84, .52, .30)
+    # talim avlusu
+    k = K(); q = (PI / 2, 0, 0)                                                # hedef tahtası
+    for i, (r, c) in enumerate(((.125, "cream+"), (.088, "roof"), (.048, "cream+"), (.020, "roof"))): k.frustum((0, -.010 * i, 0), r, r, .034 if i == 0 else .014, c, n=10, rot=q)
+    b.merge(k, (-.38, -.36, .21), -.25)
+    for s in (-1, 1): b.beam((-.38 + s * .10, -.36, .0), (-.38 + s * .02, -.33, .34), .026, T)
+    for u in (.12, .40): b.box((u, -.30, .13), (.030, .030, .26), T)          # silahlık
+    for z in (.10, .22): b.box((.26, -.30, z), (.31, .024, .024), WD)
+    for i in range(3):
+        u = .185 + i * .075; b.beam((u, -.335, .02), (u, -.300, .40), .016, "wood"); b.frustum((u, -.300, .395), .020, .002, .065, "stone+", n=4)
+    b.box((.02, -.46, .13), (.030, .030, .26), T); b.blob((.02, -.46, .235), .068, "wheat2", seed=5, sub=0, jitter=.08, squash=(1, .8, 1.2)); b.blob((.02, -.46, .345), .046, "wheat2+", seed=6, sub=0, jitter=.08)
+    b.beam((-.10, -.46, .27), (.14, -.46, .27), .026, WD)
+    lamp_post(b, -.54, -.10, .46, .08)
+    return b
+
 # ---------- dışa aktarma ----------
 def cull(o):
     """Üstten ve yanlardan (tüm yönlerden) hiçbir ışının ulaşmadığı yüzleri at"""
@@ -943,7 +981,7 @@ MODELS = {"building_blacksmith": blacksmith, "building_lumbermill": lumbermill, 
           "building_watchtower": watchtower, "building_knight_tent": knight_tent,
           "building_guild_bakers": guild_bakers, "building_guild_coopers": guild_coopers, "building_guild_carpenters": guild_carpenters,
           "building_guild_dicers": guild_dicers, "building_guild_minstrels": guild_minstrels,
-          "building_townhouse_a": townhouse_a, "building_townhouse_b": townhouse_b, "building_townhouse_c": townhouse_c, "building_gate": gate}
+          "building_townhouse_a": townhouse_a, "building_townhouse_b": townhouse_b, "building_townhouse_c": townhouse_c, "building_gate": gate, "building_barracks": barracks}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

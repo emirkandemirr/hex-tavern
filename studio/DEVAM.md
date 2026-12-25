@@ -19,8 +19,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.8.1 kodu bitti, ikinci dilim Kasaba:** pazar (öne çıkan yemek), 150 biralık şölen, meydan, iki katlı evler, beş mahalleden ikisi, ekmek. Pazar ve şölen satırındaki "Biriktir" malı masalardan saklar. Sayılar `GameManager` KASABA bölümü, sınama `tests/test_kasaba.gd`; botta `KASABA=1 MAHALLE=bakers` bedava kasabayla mahalle ölçer. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.2 kodu bitti, son dilim Şehir:** 14 ev, iki mahalle ve 300 biralık şölen; üçüncü mahalle, kapı, taş sokaklar, bir halka büyüyen harita. Sınama `tests/test_sehir.gd`; botta `KASABA=sehir` bedava şehir. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.3 giriş ekranı** (`Scripts/UI/title_ui.gd`): açılışta gelir, oyunda "Ana menü" düğmesi ya da Esc açar. Testler ve `-s` betikleri görmez. Savaş denemesi de buradan açılır.
-- **Sonra:** 0.9 ordu (önce savaş meydanı denemesine kullanıcının yorumu), surlar. Hepsinin tasarımı onaylı.
-- **Kullanıcıdan beklenen:** savaş denemesi hakkında "zarları dağıtırken gerçekten düşündün mü?" sorusunun yanıtı. Sıkıcıysa ordu yapılmaz.
+- **0.9.0 kodu bitti, ordunun ilk dilimi Taşkale:** kasabadan sonra elçi gelir (ticaret, meydan, yol parası), kışla, üç takım, bira = zar, meydan savaşı, yenilgi kuralı. Kural `Scripts/Managers/army.gd`, tahta `Scripts/UI/army_ui.gd`, sınama `tests/test_ordu.gd`; sefer meydana ağaç meta'sıyla gider gelir. Botta `ORDU=savas|baris|yok`. Kullanıcı 25 Aralık'ta denemeyi oynayıp "orduya geç" dedi. **Kalan:** kullanıcının oynaması, sürüm paketi.
+- **Sonra:** 0.9.1 Kuruçay, Yedikuyu, ziyafet, Dört Köy Sofrası; 0.9.2 surlar ve savunma savaşı. Tasarımı onaylı (`tasarim/ordu.md`). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi ve gönüllüler, Taşkale'ye özel meydan arkası.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 
 ## Kullanıcının tercihleri

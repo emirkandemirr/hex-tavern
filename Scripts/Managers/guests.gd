@@ -15,6 +15,9 @@ var speech_ui: Node
 var waiting := {}              # görev id -> kapıdaki düğüm
 var present := {}              # görev id -> kapıdaki ya da sözünü bitirmeyen düğüm; içeride bunlar oturur
 var trader: Sprite2D = null
+var envoy: Sprite2D = null     # Taşkale elçisi, kapının sağında
+var guards: Array = []         # kışlanın önünde duran, takım başına bir asker
+var guard_key := []
 var idle := 0.0                # kapıda bekleyenin bir sonraki sözüne (sn)
 var acc := 0.0
 var held: Array = []           # konuşan sıradan misafirin durdurulan yürüyüşü
@@ -56,8 +59,72 @@ func _trader():
 		trader = null
 
 
+func _envoy():
+	var here: bool = GameManager.army.envoy
+	if here == (envoy != null):
+		return
+	if here:
+		envoy = _soldier("char_envoy", tavern.DOOR + Vector2(84, 10) + FEET)
+	else:
+		_leave(envoy, 0.0)
+		envoy = null
+
+
+func _soldier(model: String, at: Vector2) -> Sprite2D:
+	var s := _sprite("a", Vector2.ZERO, false)
+	s.set_meta("model", model)
+	s.position = at
+	return s
+
+
+# Dinlenmiş takımlar kışlanın avlusunda bekler
+func _guards():
+	var a = GameManager.army
+	var at: Array = main.village.places.filter(func(p): return p["id"] == "barracks" and p != main.village.moving)
+	var kinds: Array = [] if at.is_empty() or not a.sortie.is_empty() else a.ready_teams().map(func(i): return a.teams[i]["type"])
+	var key := [at[0]["cell"] if not at.is_empty() else null, kinds]
+	if key == guard_key:
+		return
+	guard_key = key
+	for s in guards:
+		s.queue_free()
+	guards = []
+	for i in kinds.size():
+		guards.append(_soldier(a.TEAMS[kinds[i]]["model"], _barracks_spot() + Vector2(-34 + i * 34, 0)))
+
+
+func _barracks_spot() -> Vector2:      # tavernaya göre
+	for p in main.village.places:
+		if p["id"] == "barracks":
+			return tavern.to_local(main.world_map.to_global(main.cell_to_world(p["cell"]))) + Vector2(0, 46) + FEET
+	return tavern.DOOR + FEET
+
+
+# Ordu kışladan çıkar, yolun ucundan (şehirde kapıdan) gider; ekran kararınca meydan açılır
+func march_out(kinds: Array):
+	var way: Array = main.village.walk()
+	var to: Vector2 = tavern.to_local(main.world_map.to_global(way[0])) + FEET if not way.is_empty() else tavern.DOOR + Vector2(-300, 120)
+	var from := _barracks_spot()
+	for i in kinds.size() * 2:
+		var s := _soldier(GameManager.army.TEAMS[kinds[i / 2]]["model"], from + Vector2(-30 + (i / 2) * 30, (i % 2) * 20))
+		_bob(s)
+		s.create_tween().tween_property(s, "position", s.position + (to - from).limit_length(170.0), 1.7).set_delay(0.12 * (i / 2))
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	var veil := ColorRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)      # tıklamayı da tutar
+	veil.color = Color(0.10, 0.06, 0.03, 0.0)
+	layer.add_child(veil)
+	main.add_child(layer)
+	var tw := veil.create_tween()
+	tw.tween_property(veil, "color:a", 1.0, 0.7).set_delay(1.1)
+	await tw.finished
+
+
 func _process(delta):
 	_trader()
+	_envoy()
+	_guards()
 	acc += delta
 	if acc >= 0.25:
 		acc = 0.0

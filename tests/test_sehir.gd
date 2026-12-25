@@ -133,7 +133,7 @@ func test_tahta(t):
 	b.toggle()
 	await t.frames(4)
 	var on: Array = b.rows.keys().filter(func(id): return b.rows[id]["slip"].visible)
-	t.ok(b.title.text == "Şehir" and "gate" in on and on.size() == 6, "satırlar %s" % [on])
+	t.ok(b.title.text == "Şehir" and "gate" in on and on.size() == 7, "satırlar %s" % [on])
 	t.ok(m.orders_panel.village_btn.text == "Şehir", "düğme adı")
 	for s in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		t.root.size = s

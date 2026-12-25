@@ -49,6 +49,8 @@ var tavern_level: int = 0
 const MAX_TAVERN_LEVEL = 6
 const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
+const Army = preload("res://Scripts/Managers/army.gd")
+var army := Army.new(self)      # kışla, takımlar ve komşu köy Taşkale
 
 func tavern_upgrade_cost() -> Dictionary:
 	return tavern_cost(tavern_level + 1)
@@ -142,8 +144,10 @@ func tick_week(delta: float):
 		resolve_quest()
 		resolve_feast()      # sinyalden önce: özet sonucu göstersin, yeniden yüklemede ikinci kez işlenmesin
 		week_ended.emit()
-	elif quest_due and week_time >= QUEST_ARRIVE:
-		draw_quests()
+	else:
+		if quest_due and week_time >= QUEST_ARRIVE:
+			draw_quests()
+		army.tick()
 
 var perk_offer: Array = []   # özet açıkken önerilen üç avantaj; kapat-aç yenisini çektirmez
 
@@ -187,6 +191,7 @@ func start_next_week(chosen: String):
 	if beds > 0:
 		add_resource("gold", beds * interior.bed_pay())
 		beds_paid.emit(beds, beds * interior.bed_pay())
+	army.new_week()
 	feast_changed.emit()
 	quest_changed.emit()
 	quest_told.emit(told)
@@ -609,14 +614,14 @@ func reserved(res: String) -> int:
 	if res == "beer" and feast.get("hold", false):
 		n += feast["beer_left"]
 	if res == "beer":
-		n += founding_held()
+		n += founding_held() + army.held()
 	if market_hold and not market:      # pazarın malı biriksin
 		n += MARKET_COST.get(res, 0)
 	return n
 
 # Şölene bira ayrılıyor ve daha yetmiyor: buğday ekmeğe değil biraya gider
 func saving_beer() -> bool:
-	return (feast.get("hold", false) and feast["beer_left"] > 0 or founding_held() > 0) and resources["beer"] < reserved("beer")
+	return (feast.get("hold", false) and feast["beer_left"] > 0 or founding_held() + army.held() > 0) and resources["beer"] < reserved("beer")
 
 func portions(id: String) -> int:             # ayrılmamış malzemeyle kaç porsiyon çıkar
 	if id == "bread" and saving_beer():
@@ -640,9 +645,11 @@ func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türü
 func tip_mult() -> float:
 	return 1.0 + interior.comfort() / 100.0
 
-# Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar
+# Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Taşkale yolu kestiyse bir yer hep boş kalır.
 func free_seats() -> Array:
 	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
+	if army.road_cut() and orders.size() + eating.size() >= maxi(1, all.size() - 1):
+		return []
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
 
 func crowd() -> float:
@@ -907,6 +914,9 @@ var aged: int = 0                       # bu hafta pahalı satılacak bira
 var minstrel_used := false              # bu hafta sonunun bedava çekmesi
 signal aged_ready(n: int)
 
+func gate_cost() -> Dictionary:
+	return army.masons(GATE_COST)
+
 func carved(cost: Dictionary) -> Dictionary:
 	if not "carpenters" in districts:
 		return cost
@@ -1014,7 +1024,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(),
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(),
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -1113,6 +1123,7 @@ func load_game() -> Dictionary:
 	if stage > 0 and not data.has("town"):      # 0.8.0: verilmiş köy şöleni kasabanınkine sayılmasın
 		founding = 0
 	load_town(data.get("town", {}))
+	army.from_save(data.get("army", {}))
 	menu = data.get("menu", ["beer"]).filter(func(id): return RECIPES.has(id))
 	if menu.is_empty():
 		menu = ["beer"]
@@ -1157,6 +1168,7 @@ func reset_game():
 	road_ready = false
 	founding = 0
 	load_town({})
+	army.from_save({})
 	traded = {}
 	menu = ["beer"]
 	waiters = 0

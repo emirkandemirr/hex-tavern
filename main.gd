@@ -254,6 +254,7 @@ var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
 var trader_panel: Control
+var army_board: Control      # Scripts/UI/army_ui.gd: kışla ve Taşkale
 var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
 var sound_icon: TextureRect
 var build_buttons = {}
@@ -344,6 +345,7 @@ func _ready():
 	$CanvasLayer.add_child(menu_board)
 	ou.menu_btn.pressed.connect(func():
 		if village_board.visible: village_board.toggle()
+		if army_board.visible: army_board.toggle()
 		menu_board.toggle())
 	village_board = preload("res://Scripts/UI/village_ui.gd").new()
 	village_board.setup(self)
@@ -353,6 +355,9 @@ func _ready():
 	trader_panel = trader
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
+	army_board = preload("res://Scripts/UI/army_ui.gd").new()
+	army_board.setup(self)
+	$CanvasLayer.add_child(army_board)
 	place_orders_panel()
 	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())

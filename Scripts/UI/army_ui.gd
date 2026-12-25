@@ -1,0 +1,324 @@
+extends PanelContainer
+# Ordu tahtası: Taşkale'nin elçisi ve verilen söz, kışladaki takımlar, sefere çıkış. Kural army.gd'de. Oyun durmaz.
+# Sefer ağaç meta'sıyla gider gelir: "sefer" meydanı kurar, "sefer_sonuc" dönüşte burada işlenir.
+
+const UIStyle = preload("res://Scripts/UI/ui_style.gd")
+const Portrait = preload("res://Scripts/UI/quest_ui.gd").Portrait
+const BATTLE := "res://Scenes/Deneme/meydan.tscn"
+const WIDTH := 760.0
+const MORALE_NAMES := {2: "Kuru yola çıkış", 3: "Bir tur bira", 4: "İki tur bira"}
+const RESULT := {1: "Meydan bizim! Taşkale'nin saygısını kazandın: dostluk +%d.", 0: "Berabere bitti. Taşkale yine de etkilendi: dostluk +%d.", -1: "Bu sefer onlar güçlüydü."}
+
+var main: Node
+var btn: Button              # sipariş panelinin üstünde: elçi beklerken ya da söz sürerken
+var col: VBoxContainer
+var shown := []             # çizilen durum (_key); değişmedikçe tahta yeniden kurulmaz
+var leaving := false         # ordu yola çıktı, meydan açılmak üzere
+
+
+func setup(p_main: Node):
+	main = p_main
+
+
+func _ready():
+	UIStyle.panel(self, "sign")
+	visible = false
+	z_index = 15
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var title := UIStyle.text("Kışla ve Taşkale", 30, false, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := Button.new()
+	close.text = "Kapat"
+	UIStyle.button(close, 19, "btn")
+	close.pressed.connect(toggle)
+	head.add_child(close)
+	col = VBoxContainer.new()
+	col.custom_minimum_size.x = WIDTH
+	col.add_theme_constant_override("separation", 10)
+	v.add_child(col)
+	btn = Button.new()
+	UIStyle.button(btn, 19, "btn_main")
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	btn.pressed.connect(toggle)
+	btn.visible = false
+	main.orders_panel.add_child(btn)
+	main.orders_panel.move_child(btn, 1)
+	var g := GameManager
+	g.army.changed.connect(func(): main.save_now.call_deferred())
+	g.army.told.connect(_on_told)
+	g.week_ended.connect(func(): visible = false)
+	if get_tree().has_meta("sefer_sonuc"):
+		var out: Dictionary = get_tree().get_meta("sefer_sonuc")
+		get_tree().remove_meta("sefer_sonuc")
+		g.army.come_back.call_deferred(out)
+
+
+func toggle():
+	visible = not visible and GameManager.army.open() and not leaving
+	if visible:
+		for b in [main.menu_board, main.village_board, main.trader_panel]:
+			if b.visible: b.toggle()
+	UIStyle.sfx(self, "collect", -10.0)
+
+
+func _on_told(what: String, info: Dictionary):
+	var a = GameManager.army
+	match what:
+		"envoy":
+			main.tips.notify("Taşkale'den elçi geldi. Bir hafta cevabını bekler.", "iyi")
+			main.play_sfx("chime", -8.0)
+		"cut":
+			main.tips.notify("Elçi cevapsız döndü. Taşkale gelecek hafta yolu kesecek: bir müşteri yeri boş kalır.", "hata")
+		"joined":
+			main.tips.notify("%s kışlaya katıldı." % a.TEAMS[info["type"]]["name"], "iyi")
+		"traded":
+			main.tips.notify("Taşkale malını aldı: dostluk +1.", "iyi")
+		"friend":
+			main.tips.notify("Taşkale artık dostun! Ustaları kışlayı, kapıyı ve kalkanları %25 daha az taşla yapar.", "iyi")
+			main.play_sfx("chime")
+		"war":
+			var t: String = RESULT[info["result"]]
+			if "%d" in t:
+				t = t % info["steps"]
+			elif info["hurt"].is_empty():
+				t += " Kimse yaralanmadı. Gelecek savaşta bir zar fazla atarsın."
+			else:
+				t += " %d takım gelecek haftanın sonuna dek dinlenir. Gelecek savaşta bir zar fazla atarsın." % info["hurt"].size()
+			main.tips.notify(t, "iyi" if info["result"] >= 0 else "hata")
+
+
+# ---------- parçalar ----------
+func _slip() -> HBoxContainer:
+	var slip := PanelContainer.new()
+	UIStyle.panel(slip, "slip")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	slip.add_child(row)
+	col.add_child(slip)
+	return row
+
+
+func _words(row: Control, title: String, text: String, strong := "", wide := 470.0) -> void:
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mid.add_theme_constant_override("separation", 0)
+	row.add_child(mid)
+	if title != "":
+		mid.add_child(UIStyle.text(title, 22, true, true))
+	for d in [[text, false], [strong, true]]:
+		if d[0] != "":
+			var l := UIStyle.text(d[0], 19, true, d[1])
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = wide
+			l.size.x = wide      # yüksekliği ilk karede doğru çıksın
+			mid.add_child(l)
+
+
+# off: şimdi yapılamaz görünür, basınca nedenini söyler
+func _btn(row: Control, id: String, text: String, act: Callable, off := false, kind := "btn_main") -> Button:
+	var b := Button.new()
+	b.name = id
+	b.text = text
+	UIStyle.button(b, 19, kind)
+	UIStyle.set_kind(b, kind, off)
+	b.custom_minimum_size = Vector2(136, 50)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(act)
+	row.add_child(b)
+	return b
+
+
+func _cost(cost: Dictionary) -> String:
+	return ", ".join(cost.keys().map(func(k): return "%d %s" % [cost[k], GameManager.RES_TR[k]]))
+
+
+func _try(ok: bool, why: String):
+	if ok:
+		UIStyle.sfx(self, "build", -8.0)
+	else:
+		main.error(why)
+
+
+# ---------- içerik ----------
+func _wait_left() -> int:      # elçinin beklediği süre, onar onar
+	var g := GameManager
+	return ceili(((g.WEEK_LENGTH if g.week == g.army.envoy_week else 0.0) + g.army.ENVOY_TIME - g.week_time) / 10.0) * 10
+
+
+func _key() -> Array:
+	var g := GameManager
+	var a = g.army
+	var costs: Array = [main.village.cost("barracks"), {"gold": a.toll()}] + a.TEAMS.keys().map(func(t): return a.team_cost(t))
+	return [a.to_save().duplicate(true), a.barracks, g.week, _wait_left() if a.envoy else 0, a.beer_room() if a.hold else 0, costs.map(func(c): return g.can_afford(c)),
+		a.GOODS.keys().any(func(k): return a.trade_room(k) > 0), a.why_march() == ""]
+
+
+func refresh():
+	for c in col.get_children():
+		col.remove_child(c)
+		c.queue_free()
+	var g := GameManager
+	var a = g.army
+	var row := _slip()
+	row.add_child(Portrait.new("char_envoy", 84))
+	var bond := "Dost köy" if a.friend() else "Dostluk: %d/%d" % [a.steps, a.FRIEND]
+	if a.friend():
+		_words(row, "Taşkale", "“Sizin taş bizim taş. Usta lazımsa haber et.”", bond + ". Kışla, kapı ve kalkanlı takım %25 az taş ister.")
+	elif a.envoy:
+		_words(row, "Taşkale elçisi tavernada", "“Sağlam köy sağlam komşu ister. Sen hangisisin, tüccar mı, savaşçı mı?”", bond + ". Cevabını yaklaşık %d sn daha bekler." % _wait_left())
+		_offers()
+	elif a.deal == "trade":
+		_words(row, "Taşkale'yle ticaret", "“Acelemiz yok. Taş bekler, biz de bekleriz.”", bond + ". Üç mal da tamamlanınca +1.")
+		_trade()
+	elif a.deal == "war":
+		_words(row, "Taşkale meydanda bekliyor", "“Gücünü göster, gerisini sonra konuşuruz.”", bond + ". Kazanırsan +%d, berabere +%d." % [a.GAIN[1], a.GAIN[0]])
+		_war()
+	else:
+		var when := "bu hafta" if a.envoy_week <= g.week else ("gelecek hafta" if a.envoy_week == g.week + 1 else "%d. haftada" % a.envoy_week)
+		_words(row, "Taşkale", "Her şeyi sağlam yapan, her şeye sağlam küsen komşu köy.", bond + ". Elçi %s gelir." % when)
+	_barracks()
+	if a.road_cut():
+		var l := UIStyle.text("Taşkale bu hafta yolu kesti: bir müşteri yeri boş kalıyor.", 19)
+		col.add_child(l)
+
+
+func _offers():
+	var a = GameManager.army
+	var row := _slip()
+	row.add_child(UIStyle.icon("wood", 48))
+	_words(row, "Ticaret", "%s. Azar azar verirsin, süresi yok. Dostluk +1." % _cost(a.GOODS))
+	_btn(row, "ticaret", "Anlaş", func(): _try(a.set_deal("trade"), ""))
+	row = _slip()
+	row.add_child(UIStyle.icon("barracks", 48))
+	_words(row, "Meydan savaşı", "Üç cephede %d güç çıkarırlar. İstediğin zaman gidersin, kimse ölmez. Kazanırsan dostluk +%d." % [a.strength(), a.GAIN[1]])
+	_btn(row, "meydan", "Kabul et", func(): _try(a.set_deal("war"), ""))
+	row = _slip()
+	row.add_child(UIStyle.icon("gold", 48))
+	_words(row, "Yol parası", "%d altın ver, elçi gitsin. Dostluk artmaz, her seferinde pahalanır." % a.toll())
+	_btn(row, "para", "Öde", func(): _try(a.pay_toll(), GameManager.missing_text({"gold": a.toll()})), GameManager.resources["gold"] < a.toll(), "btn")
+
+
+func _trade():
+	var a = GameManager.army
+	var row := _slip()
+	for k in a.GOODS:
+		row.add_child(UIStyle.icon(k, 44))
+		var l := UIStyle.text("%d/%d" % [a.given.get(k, 0), a.GOODS[k]], 21, true, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+	if a.GOODS.keys().any(func(k): return a.trade_room(k) > 0):
+		_btn(row, "ver", "Eldekini ver", func(): _try(a.give() > 0, ""))
+	elif a.trade_left("beer") > 0:
+		_hold_btn(row)
+	_btn(row, "cevir", "Meydana çevir", func(): _try(a.set_deal("war"), ""), false, "btn")
+
+
+func _hold_btn(row: Control):
+	var a = GameManager.army
+	_btn(row, "biriktir", "Bırak" if a.hold else "Bira biriktir", func():
+		a.hold = not a.hold
+		a.changed.emit()
+		UIStyle.sfx(self, "collect", -10.0)).tooltip_text = "Bira masalara gitmez, Taşkale işine kalır"
+
+
+func _war():
+	var a = GameManager.army
+	var n: int = a.ready_teams().size()
+	if a.sortie.is_empty():
+		var row := _slip()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		for d in a.MORALE:
+			var b := _btn(row, "zar_%d" % d, "%s\n%d zar%s" % [MORALE_NAMES[d], d + int(a.lesson), ", %d bira" % a.beer_for(d) if a.beer_for(d) > 0 else ""], func():
+				a.dice = d
+				UIStyle.sfx(self, "collect", -12.0), false, "btn_main" if d == a.dice else "btn")
+			b.custom_minimum_size = Vector2(226, 74)
+	var row := _slip()
+	if a.sortie.is_empty():
+		_words(row, "", "Karşı güç her tur %d. Sefere dinlenmiş %d takım çıkar, bir zar en az 1 güç eder.%s" % [a.strength(), n, " Bira masaya gitmiyor, birikiyor: %d/%d." % [a.beer_room(), a.beer_for(a.dice)] if a.hold and a.beer_room() < a.beer_for(a.dice) else ""], "", 400.0)
+	else:
+		_words(row, "", "Ordu meydanda seni bekliyor. Birası ödendi.")
+	if a.sortie.is_empty() and n >= a.LEAST_TEAMS and a.beer_room() < a.beer_for(a.dice):
+		_hold_btn(row)
+	else:
+		_btn(row, "yola", "Yola çık" if a.sortie.is_empty() else "Meydana dön", _march, a.why_march() != "")
+	if a.sortie.is_empty():
+		_btn(row, "cevir", "Ticarete çevir", func(): _try(a.set_deal("trade"), ""), false, "btn")
+
+
+func _barracks():
+	var g := GameManager
+	var a = g.army
+	if not a.barracks:
+		var row := _slip()
+		row.add_child(UIStyle.icon("barracks", 64))
+		_words(row, "Kışla", "Takımlar burada kalır. Yolun ya da bir evin yanına kurulur.", "Bedel: " + _cost(main.village.cost("barracks")))
+		_btn(row, "kisla", "Kur", func():
+			main.village.start("barracks")
+			if main.current_ghost != null: visible = false, not g.can_afford(main.village.cost("barracks")))
+		return
+	if not a.teams.is_empty() or a.recruit != "":
+		var row := _slip()
+		for t in a.teams + ([{"type": a.recruit, "rest": -1}] if a.recruit != "" else []):
+			var info: Dictionary = a.TEAMS[t["type"]]
+			row.add_child(Portrait.new(info["model"], 60))
+			_words(row, info["name"], "hafta sonu katılır" if t["rest"] < 0 else ("%d. haftada hazır" % (t["rest"] + 1) if t["rest"] >= g.week else "hazır"), "", 140.0)
+	if a.envoy or a.teams.size() + int(a.recruit != "") >= a.MAX_TEAMS:      # önce elçiye cevap; tahta kısa kalır
+		return
+	for type in a.TEAMS:
+		var info: Dictionary = a.TEAMS[type]
+		var row := _slip()
+		row.add_child(Portrait.new(info["model"], 60))
+		_words(row, info["name"], info["text"], "Bedel: " + _cost(a.team_cost(type)))
+		_btn(row, "topla_" + type, "Topla", func():
+			_try(a.hire(type), a.why_recruit() if a.why_recruit() != "" else GameManager.missing_text(a.team_cost(type))), a.why_recruit() != "" or not g.can_afford(a.team_cost(type)))
+
+
+# ---------- sefer ----------
+func _march():
+	var a = GameManager.army
+	var why: String = a.why_march()
+	if why != "" or not a.march():
+		main.error(why)
+		return
+	visible = false
+	leaving = true
+	main.play_sfx("dice", -8.0)
+	main.save_now()      # bira ödendi, sefer kayıtta: burada kapanırsa kaldığı yerden sürer
+	await main.guests.march_out(a.sortie["kinds"])
+	if not is_inside_tree():
+		return
+	main.save_now()
+	get_tree().set_meta("title_seen", true)      # dönüşte giriş ekranı açılmasın
+	get_tree().set_meta("sefer", a.sortie.duplicate(true))
+	get_tree().change_scene_to_file(BATTLE)
+
+
+func _process(_dt: float):
+	var a = GameManager.army
+	btn.visible = a.open() and (a.envoy or a.deal != "") and not main.inside and not leaving
+	if btn.visible:
+		btn.text = "Taşkale elçisi bekliyor" if a.envoy else ("Taşkale'yle ticaret" if a.deal == "trade" else "Taşkale seferi")
+	if not visible:
+		return
+	if main.inside:
+		visible = false
+		return
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):      # basılan düğme altından çekilmesin
+		var now := _key()
+		if now != shown:
+			shown = now
+			refresh()
+	reset_size()
+	position = ((get_viewport().get_visible_rect().size - size) / 2.0).round()
+
+
+func _unhandled_key_input(event: InputEvent):
+	if visible and event.is_action_pressed("ui_cancel"):
+		toggle()
+		get_viewport().set_input_as_handled()

@@ -1,6 +1,7 @@
 # 0.8 Ordu ve komşu köyler (ONAYLANDI, 23 Aralık 2026; önce dilim 0)
 
 Yazan: tasarim-deneyim, 23 Aralık 2026. Kod yok, oyunda denenmedi.
+**Dilim 1, 0.9.0'da yapıldı;** geçerli sayılar ve sapmalar `KARARLAR.md` içinde.
 **Sayılar:** savaş sonuçları küçük bir kâğıt modelinden gelir (bölüm 9). Bedeller, süreler ve hafta tahminleri **ölçülmedi**.
 
 ## Kısa özet

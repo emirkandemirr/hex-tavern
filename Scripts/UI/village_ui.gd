@@ -40,6 +40,7 @@ func _ready():
 	list.add_child(_row("road", "road", "Taş yol", "“Çamurdan bıktım. Kapına kadar bir yol olsa her hafta gelirim.”"))
 	list.add_child(_row("house", "house", "Yerleşen aileler", "“Üç aileyiz, yan yana ev arıyoruz.”"))
 	list.add_child(_row("market", "market", "Pazar yeri", "“Dört malın dördünü de bulsam tezgâhı buraya kurarım.”"))
+	list.add_child(_row("barracks", "barracks", "Kışla", "“Köyün gençleri boş duruyor. Bir çatı ver, kalkan tutsunlar.”"))
 	list.add_child(_row("gate", "gate", "Şehir kapısı", "“Şehir dediğin kapısından belli olur.”"))
 	list.add_child(_row("feast", "beer", "Kuruluş şöleni", "Herkes tavernanda içer, bira senden."))
 	for id in GameManager.DISTRICTS:
@@ -84,8 +85,9 @@ func _row(id: String, icon: String, name_: String, quote: String) -> Control:
 
 func toggle():
 	visible = not visible
-	if visible and main.menu_board.visible:
-		main.menu_board.toggle()
+	if visible:
+		for b in [main.menu_board, main.army_board]:
+			if b.visible: b.toggle()
 	stale = true
 	UIStyle.sfx(self, "collect", -10.0)
 
@@ -93,6 +95,10 @@ func toggle():
 func _press(id: String):
 	var g := GameManager
 	match id:
+		"barracks" when g.army.barracks:
+			visible = false
+			main.army_board.toggle()
+			return
 		"feast":
 			var was: int = g.stage
 			if g.give_founding() > 0:
@@ -181,9 +187,13 @@ func refresh():
 		var ready: bool = g.can_afford(g.MARKET_COST)
 		var have := ", ".join(g.MARKET_COST.keys().map(func(k): return "%d/%d %s" % [mini(g.resources[k], g.MARKET_COST[k]), g.MARKET_COST[k], g.RES_TR[k]]))
 		_show("market", ("Buğday ve bira ayrılıyor: " if g.market_hold and not ready else "Bedel: ") + have, "Kur" if ready else ("Bırak" if g.market_hold else "Biriktir"))
+	if g.army.open():
+		var a = g.army
+		rows["barracks"]["quote"].visible = not a.barracks
+		_show("barracks", "Takım: %d/%d" % [a.teams.size(), a.MAX_TEAMS] if a.barracks else _cost(main.village.cost("barracks")), "Ordu" if a.barracks else "Kur", not a.barracks and not g.can_afford(main.village.cost("barracks")))
 	if g.stage >= 3:
 		rows["gate"]["quote"].visible = not g.gate
-		_show("gate", "Misafirler buradan girer. Kapıya tıklarsan bedava taşırsın." if g.gate else _cost(g.GATE_COST), "" if g.gate else "Kur", not g.can_afford(g.GATE_COST))
+		_show("gate", "Misafirler buradan girer. Kapıya tıklarsan bedava taşırsın." if g.gate else _cost(g.gate_cost()), "" if g.gate else "Kur", not g.can_afford(g.gate_cost()))
 	if next:
 		var give: bool = not g.can_found() or g.founding_room() > 0
 		_show("feast", (("Ekmek bekliyor, bira şölene kalıyor: %d/%d" if "bread" in g.menu else "Bira masaya gitmiyor, şölene kalıyor: %d/%d") if g.founding_hold else "Verilen bira: %d/%d") % [g.founding, g.found_beer()],

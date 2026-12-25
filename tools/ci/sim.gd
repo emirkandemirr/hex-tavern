@@ -150,6 +150,7 @@ func end_week():
 			if "assigned_job" in w and j.has(w.assigned_job):
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
+		print("  ordu dostluk %d ticaret %s savas %s takim %d elci %d" % [g.army.steps, g.army.given, ",".join(wars), g.army.teams.size(), g.army.envoy_week])
 		print("  koy asama %d ev %d yol %d isler bitti hafta %d bira %d yol_tamam %s pazar %s mahalle %s" % [g.stage, g.houses, m.village.roads.size(), stage_week, g.founding, g.road_ready, g.market, ",".join(g.districts)])
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
 		sold = {}
@@ -213,6 +214,8 @@ func act():
 	hang()
 	trade()
 	if wine(): return
+	if OS.get_environment("ORDU") == "yok": g.army.envoy_week = 9999
+	if OS.get_environment("ORDU") != "yok" and army(): return
 	if OS.get_environment("KOYSUZ") == "" and village(): return
 	if m.unlocked.size() < 2 and g.resources["gold"] >= m.unlock_cost(): unlock(); return      # göl ve av yeri
 	if table(): return
@@ -298,6 +301,41 @@ func hang():
 	for id in ["wine", "stew", "grill", "beer", "bread"]:
 		if g.knows(id) and not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
 
+# Taşkale: ORDU=savas kışla kurup savaşır, boşsa ticaret yapar, "yok" elçiyi hiç getirmez
+var wars := []
+func army() -> bool:
+	var a = g.army
+	if not a.open() or a.friend(): return false
+	if OS.get_environment("ORDU") != "savas":
+		if a.envoy: a.set_deal("trade")
+		a.hold = true
+		return a.give() > 0
+	if a.envoy: a.set_deal("war")
+	a.hold = true
+	if not a.barracks: return put_village("barracks", a.BARRACKS_COST)
+	if a.why_recruit() == "" and a.hire("archer" if a.teams.size() == 2 else "shield"): return true
+	if a.teams.size() < a.MAX_TEAMS or a.ready_teams().size() < a.MAX_TEAMS or not a.march(): return false
+	var out := fight(a.sortie)
+	wars.append("%d:%d" % [g.week, out["result"]])
+	a.come_back(out)
+	return true
+
+# Ortalama oyuncu: takımları sırayla dizer, zarı en az eksiği kalan cepheye koyar
+func fight(s: Dictionary) -> Dictionary:
+	var w := preload("res://Scripts/Deneme/savas.gd").new()
+	w.kinds = s["kinds"]
+	w.start(s["strength"], s["dice"], s["seed"])
+	for i in w.kinds.size(): w.place(i, [0, 2, 1][i])
+	for turn in w.ROUNDS:
+		w.roll()
+		for i in w.dice.size():
+			var gap := func(f): return w.intent[f] - w.power(f)["total"]
+			var open_ := range(3).filter(func(f): return gap.call(f) > 0)
+			w.put(i, open_.reduce(func(x, y): return y if gap.call(y) < gap.call(x) else x) if not open_.is_empty() else 0)
+		w.charge()
+		w.next_round()
+	return {"result": w.result(), "lost": range(w.teams.size()).filter(func(i): return w.flags[w.teams[i]] < 0)}
+
 # Köy: en yakın işliğe değen yol, üç ev, kuruluş şöleni; sonra odun ve taş arttıkça ev
 func village() -> bool:
 	var v = m.village
@@ -346,6 +384,7 @@ func village() -> bool:
 			g.district_offer = [] if want == "yok" or list.size() <= g.districts.size() else [list[g.districts.size()]]
 		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
 		if g.stage >= 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
+	if OS.get_environment("ORDU") == "savas" and g.army.open() and not g.army.barracks: return false      # kışlaya biriktir
 	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())
@@ -364,6 +403,7 @@ func put_village(id: String, cost: Dictionary) -> bool:
 		if s < score: score = s; best = c
 	if best == null: return false
 	v.start(id)
+	if m.current_ghost == null: return false
 	m.current_ghost.position = m.cell_to_world(best)
 	m.place_building()
 	if m.current_ghost != null: m.cancel_building()

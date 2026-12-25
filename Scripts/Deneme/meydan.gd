@@ -1,6 +1,6 @@
 extends Node3D
-# Savaş deneme meydanı (studio/tasarim/ordu.md, dilim 0). Oyuna bağlı değildir: GameManager'a dokunmaz,
-# kayıt okumaz ve yazmaz. Kural savas.gd'de, 3D görünüm alan.gd'de; burası akış ve arayüz.
+# Savaş meydanı (studio/tasarim/ordu.md): giriş ekranından deneme, oyundan sefer. GameManager'a dokunmaz, kayıt okumaz ve yazmaz:
+# sefer "sefer" meta'sıyla gelir, sonucu "sefer_sonuc" meta'sıyla döner (army_ui.gd). Kural savas.gd'de, 3D görünüm alan.gd'de; burası akış ve arayüz.
 # Açılış: --screen 1 res://Scenes/Deneme/meydan.tscn   (kalkan çeşidi için sona: -- kalkan2)
 
 const Savas = preload("res://Scripts/Deneme/savas.gd")
@@ -18,8 +18,8 @@ const SFX := {
 }
 const FRONT_NAMES: Array[String] = ["Sol", "Orta", "Sağ"]
 const TEAM_INFO := {
-	"shield": ["char_knight_well", "Kalkanlılar", "Yenilse de sancak\ngeri gitmez"],
-	"archer": ["char_guest_b", "Okçular", "Yandaki cepheye\nde 1 güç verir"],
+	"shield": ["char_shield", "Kalkanlılar", "Yenilse de sancak\ngeri gitmez"],
+	"archer": ["char_archer", "Okçular", "Yandaki cepheye\nde 1 güç verir"],
 }
 const MORALE := [[2, "Kuru yola çıkış"], [3, "Bir tur bira"], [4, "İki tur bira"]]
 const FOE_CARDS := [["kolay", "Kolay"], ["orta", "Orta"], ["zor", "Zor"]]
@@ -62,11 +62,16 @@ var morale := 3
 var enemy := "orta"
 var players: Array[AudioStreamPlayer] = []
 var next_player := 0
+var sefer := {}                # {dice, seed, strength, who, kinds, lesson}; boş = deneme
 var fixed_seed := -1           # testte sabit zar için
 
 
 func _ready():
 	war.shield_guards_lead = not "kalkan2" in OS.get_cmdline_user_args()
+	if get_tree().has_meta("sefer"):
+		sefer = get_tree().get_meta("sefer")
+		get_tree().remove_meta("sefer")
+		war.kinds = sefer["kinds"]
 	for i in 5:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -85,7 +90,14 @@ func _ready():
 	ui.resized.connect(_layout)
 	get_window().size_changed.connect(func(): UIStyle.fit_window(get_window()))
 	_layout.call_deferred()
-	show_setup()
+	if sefer.is_empty():
+		show_setup()
+	else:
+		morale = sefer["dice"]
+		fixed_seed = sefer["seed"]
+		for i in 3:      # portreler sahnenin ilk karesinde yanlış kadrajla çekiliyor
+			await get_tree().process_frame
+		begin()
 	if get_tree().has_meta("from_title"):      # oyunun giriş ekranından gelindi
 		get_tree().remove_meta("from_title")
 		var top := CanvasLayer.new()
@@ -131,9 +143,9 @@ func _build_battle():
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	note.add_child(hint)
 	shelf.add_child(note)
-	for i in Savas.TEAMS.size():
-		var info: Array = TEAM_INFO[Savas.TEAMS[i]]
-		var l := UIStyle.text(info[1] + "\n" + _trait(Savas.TEAMS[i]), 18)
+	for i in war.kinds.size():
+		var info: Array = TEAM_INFO[war.kinds[i]]
+		var l := UIStyle.text(info[1] + "\n" + _trait(war.kinds[i]), 18)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.add_theme_constant_override("line_spacing", -4)
 		shelf.add_child(l)
@@ -404,15 +416,15 @@ func _input(e: InputEvent):
 # ---------- akış ----------
 func begin():
 	_clear_overlay()
-	war.start(Savas.ENEMIES[enemy], morale, fixed_seed)
+	war.start(Savas.ENEMIES[enemy] if sefer.is_empty() else sefer["strength"], morale, fixed_seed)
 	alan.clear()
 	for p in teams + dice:
 		p.queue_free()
 	teams.clear()
 	dice.clear()
 	picked = null
-	for i in Savas.TEAMS.size():
-		var kind := Savas.TEAMS[i]
+	for i in war.kinds.size():
+		var kind: String = war.kinds[i]
 		var info: Array = TEAM_INFO[kind]
 		alan.add_team(i, kind)
 		var p := Parca.new()
@@ -471,7 +483,7 @@ func _charge():
 	charging = true
 	fast = false
 	var res := war.charge()
-	var archers: Array = range(Savas.TEAMS.size()).filter(func(i): return Savas.TEAMS[i] == "archer").map(func(i): return war.teams[i])
+	var archers: Array = range(war.kinds.size()).filter(func(i): return war.kinds[i] == "archer").map(func(i): return war.teams[i])
 	# tahtadaki sancak yazısı canlandırmayla birlikte değişsin
 	var after := war.flags.duplicate()
 	for f in 3:
@@ -631,7 +643,7 @@ func show_result():
 	var res := war.result()
 	var col := _open_overlay("invite_grand" if res > 0 else "invite")
 	col.add_child(_centered(UIStyle.text({1: "Meydan bizim!", 0: "Berabere", -1: "Bu sefer onlar güçlüydü"}[res], 44, true, true)))
-	col.add_child(_centered(UIStyle.text({1: "İki cephede sancağımız önde. Bira bizden.", 0: "Kimse iki cephede öne geçemedi. Herkes evine döner.", -1: "İki cephede geri itildik. Kimse yaralanmadı, tekrar deneriz."}[res], 22, true)))
+	col.add_child(_centered(UIStyle.text({1: "İki cephede sancağımız önde. Bira bizden.", 0: "Kimse iki cephede öne geçemedi. Herkes evine döner.", -1: "İki cephede geri itildik. Kimse yaralanmadı, tekrar deneriz." if sefer.is_empty() else "İki cephede geri itildik. Oradaki takımlar dinlenecek, sonra yine deneriz."}[res], 22, true)))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -655,7 +667,8 @@ func show_result():
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
 	col.add_child(row)
-	for d in [["ayar", "Başka düşman", "btn", show_setup], ["again", "Bir daha", "btn_main", begin]]:
+	var ends := [["eve", "Eve dön", "btn_main", go_home]] if not sefer.is_empty() else [["ayar", "Başka düşman", "btn", show_setup], ["again", "Bir daha", "btn_main", begin]]
+	for d in ends:
 		var b := Button.new()
 		b.name = d[0]
 		UIStyle.button(b, 26, d[2])
@@ -666,3 +679,9 @@ func show_result():
 	play_sfx("chime" if res > 0 else "collect", -8.0)
 	if res > 0:
 		alan.cheer()
+
+
+# Sefer bitti: sonuç ağaçta oyuna döner
+func go_home():
+	get_tree().set_meta("sefer_sonuc", {"result": war.result(), "lost": range(war.teams.size()).filter(func(i): return war.flags[war.teams[i]] < 0)})
+	get_tree().change_scene_to_file("res://Scenes/UI/main.tscn")
