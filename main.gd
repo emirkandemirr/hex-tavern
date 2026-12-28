@@ -254,6 +254,7 @@ var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
 var trader_panel: Control
+var dice_board: Control      # Scripts/UI/dice_ui.gd: zar tablosu
 var army_board: Control      # Scripts/UI/army_ui.gd: kışla ve Taşkale
 var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
 var sound_icon: TextureRect
@@ -346,6 +347,7 @@ func _ready():
 	ou.menu_btn.pressed.connect(func():
 		if village_board.visible: village_board.toggle()
 		if army_board.visible: army_board.toggle()
+		if dice_board.visible: dice_board.toggle()
 		menu_board.toggle())
 	village_board = preload("res://Scripts/UI/village_ui.gd").new()
 	village_board.setup(self)
@@ -355,6 +357,9 @@ func _ready():
 	trader_panel = trader
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
+	dice_board = preload("res://Scripts/UI/dice_ui.gd").new()
+	dice_board.setup(self)
+	$CanvasLayer.add_child(dice_board)
 	army_board = preload("res://Scripts/UI/army_ui.gd").new()
 	army_board.setup(self)
 	$CanvasLayer.add_child(army_board)
@@ -457,6 +462,8 @@ func hint_text(cell: Vector2i, res) -> String:
 		if tr_ != "":
 			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
+	if res == null and cell == tower_cell():
+		return "Zar kulesi, son atış: %s\nSol tık: zar tablosu" % (str(GameManager.last_roll) if GameManager.last_roll > 0 else "yok")
 	if res == null:
 		return village.describe(cell)
 	var s = "%s: %d/%d" % [GameManager.ORDER_NAMES[res.resource_type], maxi(res.amount_left, 0), res.max_amount]
@@ -464,7 +471,7 @@ func hint_text(cell: Vector2i, res) -> String:
 	if tk != null:
 		var dots = 6 - absi(7 - tk.number)
 		s += "\nJeton %d: yaklaşık %d saniyede bir +%d %s. Sağ tık: geri al" % [tk.number,
-			roundi(36.0 / dots * $WorldMap/DiceTower/Timer.wait_time),
+			roundi(36.0 / dots * roll_time()),
 			int(GameManager.TOKEN_BONUS * GameManager.perk_mult("token")), GameManager.RES_TR[res.resource_type]]
 	return s
 
@@ -521,6 +528,9 @@ func _unhandled_input(event):
 		if over_tavern(event.position):      # kaynak aramasından önce: oduncu tavernaya yürümesin
 			interior_ui.enter()
 			return
+		if tc == tower_cell() and GameManager.token_hand == 0:
+			dice_board.toggle()
+			return
 		var ev = village.thing_at(tc)
 		if not ev.is_empty() and GameManager.token_hand == 0:
 			village.pick(ev)
@@ -555,6 +565,12 @@ func refresh_token_button():
 	elif GameManager.tokens_bought >= GameManager.MAX_TOKENS:
 		status = limit_text(GameManager.MAX_TOKENS)
 	refresh_card(token_button, {"gold": GameManager.token_cost()}, status)
+
+func tower_cell() -> Vector2i:
+	return global_to_cell($WorldMap/DiceTower.global_position)
+
+func roll_time() -> float:      # kulenin iki atışı arası (sn)
+	return $WorldMap/DiceTower/Timer.wait_time
 
 func token_of(res: Node) -> Node2D:
 	return res.get_node_or_null("Token")
@@ -833,7 +849,7 @@ func info_text(id: String) -> String:
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
 				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. Taverna en üst seviyede." % [price * lv, tav.batch_size()]
 			return "Yeni masaya yer açar. Bütün fiyatlar %%%d artar, turda işlenen bira %d yerine %d" % [price, tav.batch_size(), tav.batch_size() + 1]
-		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
+		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Hangi sayı sık gelir: kuleye tıkla. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
 	match id:
 		"road": return "Tavernadan başlar, istediğin yere uzar. Yol hücresine yapı kurulmaz. Döşeliye tıklarsan taşın geri gelir."
 		"house": return "3 kişi yerleşir, işçi alma bedeli düşer. Yola ya da başka eve komşu olur. Kurulu: %d/%d" % [GameManager.houses, GameManager.house_limit()]

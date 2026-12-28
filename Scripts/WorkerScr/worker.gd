@@ -26,7 +26,7 @@ const BOSTA = "bos"
 const GARSON = "garson"
 
 func bosta() -> bool:
-	return assigned_job in [BOSTA, GARSON]
+	return assigned_job in [BOSTA, GARSON] or GameManager.on_break(assigned_job)
 
 # İş değişir; eldeki yük ya da yarım toplama önce teslim edilir
 func is_ver(meslek: String):

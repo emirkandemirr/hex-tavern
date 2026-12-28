@@ -101,6 +101,47 @@ const GUESTS := {
 	},
 }
 
+# Aynı kişilerin başka işleri; bekleme ve ret sözü kişinin kendisinden (by) gelir
+const TASKS := {
+	"cook": {"by": "promise", "title": "Damak Tadı",
+		"offer": [
+			"Başkentte yemeği söylemeden getiriyorlar demiştim. Yemek yokmuş meğer. Burada var mı, bir hafta bakacağım.",
+			"Geçen handa çorba istedim, sandalye geldi. Bu hafta tabak görmek istiyorum. Dolusunu.",
+		],
+		"accept": ["Peçetemi getirdim. Peçete benim değil.", "Tuzunu ben söylerim. Az derim, çok anlarsınız."],
+		"win": ["Doydum. Bunu nasıl şikâyet edeceğimi bilmiyorum.", "Tabağı geri verdim. İçim elvermedi ama verdim."],
+		"fail": ["Tabaklar temiz kaldı. Yıkayana sevindim.", "Aç değilim. Kırgınlık tok tutuyor."],
+	},
+	"caravan": {"by": "rival", "title": "Gece Kervanı",
+		"offer": [
+			"Hafta sonu bir kervan geçecek. Karşı hana uğramıyor, sordum. Yani sordular. Ne kadar mal hazır edersin?",
+			"Kervancı tanıdık. Kim olduğumu bilmiyor, iyi anlaşıyoruz. Akşama yük istiyor, sen miktarı söyle.",
+		],
+		"accept": ["Söyledim. Fısıldadım, duymadıysa bağırırım.", "Tamam. Kervan gece gelir, ben gündüz bakarım."],
+		"win": ["Yük gitti. Kervancı seni sordu, tanımam dedim.", "Tam saydılar. İki kere. İkincisi bendim."],
+		"fail": ["Kervan boş gitti. Hafif gitti diyelim.", "Yük eksikti. Kervancı develere anlatamadı."],
+	},
+	"fallow": {"by": "dice", "title": "Mola Haftası",
+		"offer": [
+			"Bir işin adamları çok yoruldu. Biliyorum, baktım, ben de yoruldum. Bir hafta otursunlar.",
+			"Dinlenmek de iştir. Yıllardır yapıyorum. Birilerine öğreteyim, bir hafta yeter.",
+		],
+		"accept": ["Oturdular. İlk ders tamam.", "Güzel. Ben de onlarla dinleneyim, yalnız kalmasınlar."],
+		"win": ["Dinlendiler. Biri uyandırılmak istemedi, bendim.", "Bir hafta hiçbir şey olmadı. Çok güzel oldu."],
+		"fail": ["Tam oturmuştuk.", "Dinlenmek yarım kaldı. O da yordu."],
+	},
+}
+
+static func task(id: String) -> Dictionary:      # {} = tanınmıyor
+	if GUESTS.has(id):
+		return GUESTS[id]
+	if not TASKS.has(id):
+		return {}
+	return GUESTS[TASKS[id]["by"]].merged(TASKS[id], true)
+
+static func who(id: String) -> String:           # işi getiren kişi
+	return TASKS[id]["by"] if TASKS.has(id) else id
+
 # Sıradan misafirler: [metin, koşul], koşul boşsa her zaman
 const CHATTER := [
 	["Bir biraya dört buğday gidiyormuş. Ziyan olmamış.", ""],

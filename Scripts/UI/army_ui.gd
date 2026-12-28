@@ -61,7 +61,7 @@ func _ready():
 func toggle():
 	visible = not visible and GameManager.army.open() and not leaving
 	if visible:
-		for b in [main.menu_board, main.village_board, main.trader_panel]:
+		for b in [main.menu_board, main.village_board, main.trader_panel, main.dice_board]:
 			if b.visible: b.toggle()
 	UIStyle.sfx(self, "collect", -10.0)
 
@@ -240,7 +240,7 @@ func _war():
 			b.custom_minimum_size = Vector2(226, 74)
 	var row := _slip()
 	if a.sortie.is_empty():
-		_words(row, "", "Karşı güç her tur %d. Sefere dinlenmiş %d takım çıkar, bir zar en az 1 güç eder.%s" % [a.strength(), n, " Bira masaya gitmiyor, birikiyor: %d/%d." % [a.beer_room(), a.beer_for(a.dice)] if a.hold and a.beer_room() < a.beer_for(a.dice) else ""], "", 400.0)
+		_words(row, "", "Karşı güç her tur %d. Sefere dinlenmiş %d takım çıkar, zar 5-6 gelirse 2, yoksa 1 güç eder. Toplamı 7 olan iki zar +1.%s" % [a.strength(), n, " Bira masaya gitmiyor, birikiyor: %d/%d." % [a.beer_room(), a.beer_for(a.dice)] if a.hold and a.beer_room() < a.beer_for(a.dice) else ""], "", 400.0)
 	else:
 		_words(row, "", "Ordu meydanda seni bekliyor. Birası ödendi.")
 	if a.sortie.is_empty() and n >= a.LEAST_TEAMS and a.beer_room() < a.beer_for(a.dice):

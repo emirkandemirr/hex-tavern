@@ -206,7 +206,8 @@ func show_summary():
 	sum_box.add_child(grid)
 	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["grill", "Sunulan porsiyon", str(ws["served"])],
 			["slip", "Memnun masa", str(ws["orders"])], ["lost", "Kalkıp giden masa", str(ws["failed"])],
-			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]]:
+			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]] \
+			+ ([["dice_tower", "Zar jetonlarının getirdiği", str(ws["tokens"])]] if GameManager.placed_tokens > 0 else []):
 		grid.add_child(Art.Slip.new(r[0] == "lost") if r[0] in ["slip", "lost"] else UIStyle.icon(r[0], 36))
 		var l = UIStyle.text(r[1], 22)
 		l.custom_minimum_size.x = 260

@@ -146,13 +146,18 @@ func sync(walk := true):
 		if not waiting.is_empty():      # seçilmeden hafta bitti
 			var who := waiting
 			waiting = {}
+			if not GameManager.week_pending:
+				get_tree().call_group("tips", "notify", "Misafirler gitti. %d hafta sonra yine uğrarlar." % (GameManager.quest_next - GameManager.week))
 			var sad: String = who.keys().pick_random()
 			_say(who[sad], sad, "refuse")
 			for id in who:
 				_leave(who[id], TALK if id == sad else 0.5)
 	elif waiting.is_empty():
 		for o in GameManager.quest_offers:
-			waiting[o["id"]] = _spawn(o["id"], walk)
+			var by: String = Lines.who(o["id"])
+			waiting[by] = _spawn(by, walk)
+		if walk:
+			get_tree().call_group("tips", "notify", "Üç misafirin senden bir isteği var. Öğleden sonra giderler.")
 		quest_ui.set_guests(waiting.values())
 		idle = randf_range(6.0, 12.0)
 
@@ -164,12 +169,13 @@ func _on_accepted(i: int, choice: int):
 	if not GameManager.accept_quest(i, choice):
 		waiting = who
 		return
-	var others := who.keys().filter(func(k): return k != id)
+	var by := Lines.who(id)
+	var others := who.keys().filter(func(k): return k != by)
 	var sad: String = others.pick_random()
-	_say(who[id], id, "accept")
+	_say(who[by], id, "accept")
 	_say(who[sad], sad, "refuse")
 	for k in who:
-		_leave(who[k], {id: TALK, sad: TALK * 2.0}.get(k, 0.5))
+		_leave(who[k], {by: TALK, sad: TALK * 2.0}.get(k, 0.5))
 
 
 # Yeni hafta başladı: görevi veren sonucu söyler, gider
@@ -177,14 +183,14 @@ func _on_told(r: Dictionary):
 	if r.is_empty():
 		return
 	var id: String = r["id"]
-	var s := _spawn(id, false)
+	var s := _spawn(Lines.who(id), false)
 	_say(s, id, "win" if r["ok"] else "fail", {"text": quest_ui.done_text(r), "ok": r["ok"]}, r.get("missed", false))
 	_leave(s, TALK)
 
 
 func lines_of(id: String, kind: String, missed := false) -> Array:
 	var own: Array = Lines.INDOOR_WAIT.get(id, []) if kind == "wait" and main.inside else []      # içerideki eşyaya bakar
-	return own.filter(func(l): return has_item(l[1])).map(func(l): return l[0]) + Lines.GUESTS[id][kind].filter(func(l): return l is String or missed == (l[1] == "missed")).map(func(l): return l if l is String else l[0])
+	return own.filter(func(l): return has_item(l[1])).map(func(l): return l[0]) + Lines.task(id)[kind].filter(func(l): return l is String or missed == (l[1] == "missed")).map(func(l): return l if l is String else l[0])
 
 
 func _say(who: Node2D, id: String, kind: String, result := {}, missed := false):

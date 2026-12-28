@@ -30,6 +30,7 @@ func _on_roll(n):
 	var type = res.resource_type
 	var gain = 1 if seven else int(GameManager.TOKEN_BONUS * GameManager.perk_mult("token"))
 	GameManager.add_resource(type, gain)
+	GameManager.week_stats["tokens"] += gain
 	# geri bildirim: sıçrama + kıvılcım + yüzen yazı
 	var tw = create_tween()
 	tw.tween_property(self, "scale", scale * 1.5, 0.12)

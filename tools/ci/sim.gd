@@ -62,7 +62,7 @@ const TABLE_CELLS = {
 }
 var furnish := OS.get_environment("DOSEME")
 var buys_rooms := OS.get_environment("ODA") != ""      # salon bitince oda ve oda eşyası alır
-var tried := {"promise": 0, "rival": 0, "dice": 0}
+var tried := {"promise": 0, "rival": 0, "dice": 0, "cook": 0, "caravan": 0, "fallow": 0}
 var earned := 0           # kazanılan hatır
 var spent_favor := 0
 var legend_week := 0      # 15 yıldıza ulaşılan hafta (0 = ulaşılmadı)
@@ -198,7 +198,7 @@ func act():
 	if not g.quest_offers.is_empty() and not no_quest:
 		var pick := rng.randi() % 3
 		if who == "usta" and OS.get_environment("GOREV") != "karisik": pick = 1 if g.feast.is_empty() else 0
-		g.accept_quest(pick, g.DICE_CHOICES[rng.randi() % 3]["value"])
+		g.accept_quest(pick, g.quest_offers[pick].get("choices", g.DICE_CHOICES)[rng.randi() % 3]["value"])
 	g.give_feast("goods"); feast_beer += g.give_feast("beer")
 	for i in g.orders.size():
 		var o: Dictionary = g.orders[i]

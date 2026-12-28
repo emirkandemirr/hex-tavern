@@ -101,7 +101,7 @@ var week_time: float = 0.0
 var week_pending: bool = false     # özet paneli açık, seçim bekleniyor
 var perk: String = ""
 var made_last = {}         # geçen hafta toplanan mal (haftanın eli buna bakar)
-var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0}
+var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0, "tokens": 0}
 const PERKS = {
 	"crowd": {"name": "Kalabalık gece", "desc": "Müşteriler %30 fazla öder"},
 	"bounty": {"name": "Bereketli zarlar", "desc": "Zar jetonu bonusu iki katı"},
@@ -147,6 +147,9 @@ func tick_week(delta: float):
 	else:
 		if quest_due and week_time >= QUEST_ARRIVE:
 			draw_quests()
+		elif week_time >= QUEST_LEAVE and not quest_offers.is_empty():
+			quest_offers = []
+			quest_changed.emit()
 		army.tick()
 
 var perk_offer: Array = []   # özet açıkken önerilen üç avantaj; kapat-aç yenisini çektirmez
@@ -170,7 +173,7 @@ func start_next_week(chosen: String):
 	if week >= FEAST_FIRST_WEEK:
 		draw_feast_offers()
 	week += 1
-	quest_due = quests_open()
+	quest_due = quests_open() and week >= quest_next
 	week_time = 0.0
 	traded = {}
 	week_pending = false
@@ -198,7 +201,7 @@ func start_next_week(chosen: String):
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
-		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0}
+		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0, "tokens": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
 # Hafta sonunda bir davet seçilir: altın peşin, bira ve mal hafta içinde verilir. 15 yıldız = efsane.
@@ -347,6 +350,11 @@ func load_feast(data: Dictionary):
 const GuestLines = preload("res://Scripts/Managers/guest_lines.gd")
 const QUEST_FIRST_WEEK = 4      # hedefler daha önce biterse o haftadan sonra
 const QUEST_ARRIVE = 15.0       # hafta başından misafirlere (sn)
+const QUEST_LEAVE = 90.0        # seçilmezse giderler (sn); elçi de bu saatten sonra gelir
+const QUEST_GAP = 2             # iki haftada bir gelirler (kullanıcı: hep kapıda olmasın)
+const COOK_QTY = [6, 24]        # Damak Tadı'nda porsiyon sınırları
+const CARAVAN = [[0.4, 1, "rahat"], [0.8, 2, "sıkı"], [1.1, 3, "zor"]]      # geçen hafta toplananın katı, hatır
+const CARAVAN_MIN = 60
 const FAVOR_MAX = 3
 const PROMISE_ORDERS = 3
 const PROMISE_MISSES = 1        # bu kadarı kaçabilir, bir fazlası sözü bozar
@@ -358,6 +366,8 @@ const TAVERN_TURN = 3.0         # tavernanın üretim ve satış aralığı (sn)
 var quest: Dictionary = {}          # süren görev; {} = yok
 var quest_offers: Array = []        # kapıda bekleyen teklifler
 var quest_due := false              # bu hafta misafirler henüz gelmedi
+var quest_next: int = 0             # misafirler bu haftadan önce gelmez
+var quest_shown: Dictionary = {}    # kişi -> son getirdiği iş
 var quest_last: Dictionary = {}     # biten haftanın sonucu, özet için
 var quests_done: Dictionary = {}    # id -> tutan sayısı
 var favors: int = 0
@@ -377,44 +387,92 @@ func beers_this_week() -> int:      # satılan + şölene verilen; Karşı Hanc�
 	return stats["beers_sold"] - week_stats["beers_start"] + week_stats["feast_beers"]
 
 # seen: misafirler gelmeden bu hafta satılan; o da sayılır. Bekleyip geç kabul etmek sayılmaz.
-func make_quest(id: String, quote: String, target := 0, last := 0, seen := 0) -> Dictionary:
-	var w = GuestLines.GUESTS[id]
+func make_quest(id: String, quote: String, target := 0, last := 0, seen := 0, item := "") -> Dictionary:
+	var w = GuestLines.task(id)
 	var q = {"id": id, "guest": w["guest"], "name": w["name"], "title": w["title"], "quote": quote, "target": target, "last": last, "seen": seen}
+	if item != "":
+		q["item"] = item
 	match id:
 		"promise": q.merge({"condition": "Hafta sonuna kadar en az %d masaya servis yap, en çok %d masa kızıp kalkabilir." % [PROMISE_ORDERS, PROMISE_MISSES], "reward": 1})
 		"rival": q.merge({"condition": "Bu hafta en az %d bira sat, şölene verdiğin de sayılır. (Geçen\u00a0hafta:\u00a0%d)" % [target, last], "reward": 2, "penalty": "gelecek hafta müşterinin dörtte biri ona gider"})
 		"dice": q.merge({"condition": "8, 10 veya 12 seç. Zar kulesi hafta sonuna kadar o sayıyı %d kez atmalı." % DICE_HITS, "choices": DICE_CHOICES})
+		"cook": q.merge({"condition": "Hafta sonuna kadar en az %d porsiyon %s sun. Menüde asılı kalsın." % [target, RECIPES[item]["name"]], "reward": 1})
+		"caravan": q.merge({"condition": "Bu hafta topladığın %s kervana ver, miktarı seç. (Geçen\u00a0hafta:\u00a0%d)" % [{"wood": "odunu", "stone": "taşı"}[item], last],
+			"choices": CARAVAN.map(func(c): return {"value": caravan_need(last, c[0]), "reward": c[1], "odds": c[2], "icon": item})})
+		"fallow": q.merge({"condition": "%s hafta sonuna kadar çalışmaz. İstersen başka işe verirsin." % {"wood": "Oduncular", "stone": "Taşçılar"}[item], "reward": 2})
 	return q
 
+func caravan_need(last: int, share: float) -> int:
+	return maxi(roundi(CARAVAN_MIN * share), roundi(last * share / 10.0) * 10)
+
+# Bu hafta verilebilecek işin ayrıntısı; {} = şimdi olmaz
+func task_terms(id: String) -> Dictionary:
+	match id:
+		"cook":
+			var food = menu.filter(func(r): return not RECIPES[r].get("drink", false))
+			return {} if food.is_empty() else {"item": food.pick_random(), "target": clampi(ceili(beers_last_week * 0.12), COOK_QTY[0], COOK_QTY[1])}
+		"caravan", "fallow":
+			var item = "wood" if resources["wood"] < resources["stone"] else "stone"
+			var last = int(made_last.get(item, 0))
+			return {} if last < CARAVAN_MIN else {"item": item, "last": last, "seen": week_stats[item]}
+	return {"target": rival_target(beers_last_week), "last": beers_last_week, "seen": beers_this_week()}
+
+# Üç kişi gelir. İlk gelişte bilinen işlerini, sonra her seferinde bir öncekinden başka bir iş getirirler.
 func draw_quests():
 	quest_due = false
+	quest_next = week + QUEST_GAP
 	quest_offers = []
-	for id in GuestLines.GUESTS:
-		quest_offers.append(make_quest(id, GuestLines.GUESTS[id]["offer"].pick_random(), rival_target(beers_last_week), beers_last_week, beers_this_week()))
+	for by in GuestLines.GUESTS:
+		var id = by
+		if quest_shown.has(by):
+			var fresh = ([by] + GuestLines.TASKS.keys()).filter(func(t): return GuestLines.who(t) == by and t != quest_shown[by] and not task_terms(t).is_empty())
+			if not fresh.is_empty():
+				id = fresh.pick_random()
+		quest_shown[by] = id
+		var d = task_terms(id)
+		quest_offers.append(make_quest(id, GuestLines.task(id)["offer"].pick_random(), d.get("target", 0), d.get("last", 0), d.get("seen", 0), d.get("item", "")))
 	quest_changed.emit()
 
-# choice: yalnız Zarın Sözü'nde seçilen sayı
+# choice: seçenekli işlerde (Zarın Sözü, Gece Kervanı) seçilen sayı
 func accept_quest(i: int, choice := 0) -> bool:
 	if not quest.is_empty() or i < 0 or i >= quest_offers.size():
 		return false
 	var o = quest_offers[i]
 	var reward = o.get("reward", 0)
-	if o["id"] == "dice":
-		var picked = DICE_CHOICES.filter(func(c): return c["value"] == choice)
+	if o.has("choices"):
+		var picked = o["choices"].filter(func(c): return c["value"] == choice)
 		if picked.is_empty():
 			return false
 		reward = picked[0]["reward"]
-	quest = {"id": o["id"], "reward": reward, "need": {"promise": PROMISE_ORDERS, "rival": o["target"], "dice": DICE_HITS}[o["id"]],
+	var need = o["target"]
+	match o["id"]:
+		"promise": need = PROMISE_ORDERS
+		"dice": need = DICE_HITS
+		"caravan": need = choice
+		"fallow": need = quest_days()
+	quest = {"id": o["id"], "reward": reward, "need": need,
 		"orders": stats["orders_done"], "failed": week_stats["failed"], "beers": beers_this_week() - o["seen"], "number": choice, "hits": 0}
+	if o.has("item"):
+		quest["item"] = o["item"]
+	if o["id"] == "caravan":
+		quest["beers"] = week_stats[o["item"]] - o["seen"]
 	quest_offers = []
 	quest_changed.emit()
 	return true
+
+func quest_days() -> int:           # hafta sonuna kalan gün (haftada yedi)
+	return ceili((WEEK_LENGTH - week_time) / (WEEK_LENGTH / 7.0))
 
 func quest_have() -> int:
 	match quest["id"]:
 		"promise": return stats["orders_done"] - quest["orders"]
 		"rival": return beers_this_week() - quest["beers"]
+		"caravan": return mini(week_stats[quest["item"]] - quest["beers"], resources[quest["item"]])      # harcanan verilemez
+		"fallow": return quest["need"] - quest_days()
 	return quest["hits"]
+
+func on_break(job: String) -> bool:      # Mola Haftası: bu iş durur
+	return quest.get("id", "") == "fallow" and quest["item"] == job
 
 func quest_misses() -> int:         # söz verildikten sonra kaçan sipariş
 	return week_stats["failed"] - quest["failed"] if quest["id"] == "promise" else 0
@@ -429,9 +487,11 @@ func resolve_quest():
 		var id = quest["id"]
 		var ok = quest_have() >= quest["need"] and not quest_broken()
 		var gain = mini(quest["reward"], FAVOR_MAX - favors) if ok else 0
-		quest_last = {"id": id, "title": GuestLines.GUESTS[id]["title"], "ok": ok, "reward": gain, "missed": quest_misses() > 0,
+		quest_last = {"id": id, "title": GuestLines.task(id)["title"], "ok": ok, "reward": gain, "missed": quest_misses() > 0,
 			"penalty": "gelecek hafta müşterinin dörtte biri ona gider" if id == "rival" and not ok else ""}
 		favors += gain
+		if ok and id == "caravan":
+			spend({quest["item"]: quest["need"]})
 		if ok:
 			quests_done[id] = quests_done.get(id, 0) + 1
 		elif id == "rival":
@@ -470,24 +530,36 @@ func quest_state() -> Dictionary:
 	var active = {}
 	if not quest.is_empty():
 		var id = quest["id"]
-		active = {"title": GuestLines.GUESTS[id]["title"], "icon": {"promise": "slip", "rival": "beer", "dice": "token"}[id],
+		active = {"title": GuestLines.task(id)["title"], "icon": quest.get("item", {"promise": "slip", "rival": "beer", "dice": "token"}.get(id, "")),
 			"number": quest["number"], "have": quest_have(), "need": quest["need"]}
 		if quest_broken():
 			active.merge({"note": "söz bozuldu", "failed": true})
 		elif quest_misses() == PROMISE_MISSES:
 			active["note"] = "son hakkın"
-	return {"offers": quest_offers, "active": active, "favors": favors, "time_left": WEEK_LENGTH - week_time, "week_length": WEEK_LENGTH}
+		elif id == "fallow":
+			active["note"] = "mola"
+	return {"offers": quest_offers, "active": active, "favors": favors, "time_left": WEEK_LENGTH - week_time, "week_length": WEEK_LENGTH, "stay": QUEST_LEAVE - week_time}
+
+func _known_quest(q: Dictionary) -> bool:
+	match q.get("id", ""):
+		"cook": return RECIPES.has(q.get("item", ""))
+		"caravan", "fallow": return q.get("item", "") in ["wood", "stone"]
+	return GuestLines.GUESTS.has(q.get("id", ""))
 
 # Kayıttaki sayılar ondalık gelir; tanınmayan görev yok sayılır
 func load_quests(data: Dictionary):
 	quest = {}
 	var q = data.get("quest", {})
-	if q is Dictionary and GuestLines.GUESTS.has(q.get("id", "")):
+	if q is Dictionary and _known_quest(q):
 		quest = {"id": q["id"]}
 		for k in ["reward", "need", "orders", "failed", "beers", "number", "hits"]:
 			quest[k] = int(q.get(k, 0))
-	quest_offers = data.get("quest_offers", []).filter(func(o): return GuestLines.GUESTS.has(o.get("id", ""))).map(func(o):
-		return make_quest(o["id"], str(o.get("quote", "")), int(o.get("target", RIVAL_MIN)), int(o.get("last", 0)), int(o.get("seen", 0))))
+		if q.has("item"):
+			quest["item"] = q["item"]
+	quest_offers = data.get("quest_offers", []).filter(_known_quest).map(func(o):
+		return make_quest(o["id"], str(o.get("quote", "")), int(o.get("target", RIVAL_MIN)), int(o.get("last", 0)), int(o.get("seen", 0)), str(o.get("item", ""))))
+	quest_next = int(data.get("quest_next", 0))
+	quest_shown = data.get("quest_shown", {}).duplicate()
 	quest_due = bool(data.get("quest_due", false))
 	quest_last = data.get("quest_last", {}).duplicate()
 	if not quest_last.is_empty():
@@ -792,6 +864,9 @@ func fulfill_order(i: int) -> bool:
 	if o["item"] == "beer":
 		stats["beers_sold"] += o["qty"]
 	stats["served"] += o["qty"]
+	if quest.get("id", "") == "cook" and quest["item"] == o["item"]:
+		quest["hits"] += o["qty"]
+		quest_changed.emit()
 	stats["orders_done"] += 1
 	happy += 1
 	if happy >= REP_TABLES:
@@ -1029,7 +1104,7 @@ func save_game(extra: Dictionary):
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
 		"feasts_failed": feasts_failed, "medals": medals, "medal_offer": medal_offer, "feast_last": feast_last, "legend_shown": legend_shown,
-		"quest": quest, "quest_offers": quest_offers, "quest_due": quest_due, "quest_last": quest_last, "quests_done": quests_done,
+		"quest": quest, "quest_offers": quest_offers, "quest_due": quest_due, "quest_next": quest_next, "quest_shown": quest_shown, "quest_last": quest_last, "quests_done": quests_done,
 		"favors": favors, "quest_penalty_week": quest_penalty_week, "beers_last_week": beers_last_week,
 	}
 	data.merge(extra)

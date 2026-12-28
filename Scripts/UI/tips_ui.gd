@@ -19,7 +19,7 @@ const TIPS = {
 	"tukendi": "Bu kaynak tükendi. 3 saniyede yenilenir, işçin bekleyip geri döner.",
 	"uzum": "Üzüm fıçıda bekleyip şarap olur. Taverna seviyesi 3 olunca Döşe ve büyüt, Odalar: kiler aç, fıçı istifi koy.",
 	"koy": "Yolcular köy kurmak istiyor. Soldaki Köy düğmesine bas: yol döşe, üç ev kur, kuruluş şöleni ver.",
-	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta ne kadar çoksa o kadar sık gelir.",
+	"jeton": "Jetonu bir kaynağa koy. Kule o sayıyı atınca bonus kazanırsın. Nokta çoksa sık gelir. Kuleye tıkla, tablosuna bak.",
 	"buyut": "Salonu büyütmek için sağ alttaki Döşe ve büyüt düğmesine bas.",
 	"aksam": "Akşam oldu. İşçiler tavernaya döner, müşteri kalabalıklaşır.",
 	"hafta": "Gün bitiyor. Akşam hesap görülecek ve gelecek hafta için bir avantaj seçeceksin.",

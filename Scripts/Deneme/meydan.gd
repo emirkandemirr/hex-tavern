@@ -309,7 +309,7 @@ func _refresh():
 			main_btn.text = "Zarları at"
 			main_btn.disabled = not war.can_roll()
 			if war.round_no == 1:
-				hint.text = "Takımlarını cephelere koy: sürükle ya da tıkla. Eksiği zarlar kapatır."
+				hint.text = "Takımlarını cephelere koy: sürükle ya da tıkla. Eksiği zarlar kapatır: 5-6 iki güç, ötekiler bir."
 			elif moved == Savas.TRAY:
 				hint.text = "Düşman yer değiştirdi. İstersen bir takımı oynat."
 			else:

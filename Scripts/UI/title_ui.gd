@@ -143,7 +143,7 @@ func _unhandled_key_input(e: InputEvent):
 func busy() -> bool:
 	return get_tree().paused or main.inside or main.current_ghost != null or main.turning_dice or main.is_menu_open \
 			or GameManager.token_hand > 0 or GameManager.week_flow_pending() \
-			or main.menu_board.visible or main.village_board.visible or main.trader_panel.visible or main.army_board.visible or main.army_board.leaving
+			or main.menu_board.visible or main.village_board.visible or main.trader_panel.visible or main.army_board.visible or main.dice_board.visible or main.army_board.leaving
 
 
 func _is_full() -> bool:

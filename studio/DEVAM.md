@@ -20,7 +20,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.8.2 kodu bitti, son dilim Şehir:** 14 ev, iki mahalle ve 300 biralık şölen; üçüncü mahalle, kapı, taş sokaklar, bir halka büyüyen harita. Sınama `tests/test_sehir.gd`; botta `KASABA=sehir` bedava şehir. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.8.3 giriş ekranı** (`Scripts/UI/title_ui.gd`): açılışta gelir, oyunda "Ana menü" düğmesi ya da Esc açar. Testler ve `-s` betikleri görmez. Savaş denemesi de buradan açılır.
 - **0.9.0 kodu bitti, ordunun ilk dilimi Taşkale:** kasabadan sonra elçi gelir (ticaret, meydan, yol parası), kışla, üç takım, bira = zar, meydan savaşı, yenilgi kuralı. Kural `Scripts/Managers/army.gd`, tahta `Scripts/UI/army_ui.gd`, sınama `tests/test_ordu.gd`; sefer meydana ağaç meta'sıyla gider gelir. Botta `ORDU=savas|baris|yok`. Kullanıcı 25 Aralık'ta denemeyi oynayıp "orduya geç" dedi. **Kalan:** kullanıcının oynaması, sürüm paketi.
-- **Sonra:** 0.9.1 Kuruçay, Yedikuyu, ziyafet, Dört Köy Sofrası; 0.9.2 surlar ve savunma savaşı. Tasarımı onaylı (`tasarim/ordu.md`). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi ve gönüllüler, Taşkale'ye özel meydan arkası.
+- **0.9.1 kodu bitti, görevler ve zar:** misafirler iki haftada bir (`GameManager.QUEST_GAP`), üç yeni iş (`guest_lines.gd` TASKS), zar tablosu (`dice_ui.gd`). Sınama `tests/test_gorev_isleri.gd`. Hikâyeli görev taslağı `tasarim/gorev_hikayeleri.md` **onay bekliyor**.
+- **Sonra:** 0.9.2 Kuruçay, Yedikuyu, ziyafet, Dört Köy Sofrası; 0.9.3 surlar ve savunma savaşı. Tasarımı onaylı (`tasarim/ordu.md`). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi ve gönüllüler, Taşkale'ye özel meydan arkası.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 
 ## Kullanıcının tercihleri

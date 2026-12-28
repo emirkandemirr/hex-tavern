@@ -86,7 +86,7 @@ func _row(id: String, icon: String, name_: String, quote: String) -> Control:
 func toggle():
 	visible = not visible
 	if visible:
-		for b in [main.menu_board, main.army_board]:
+		for b in [main.menu_board, main.army_board, main.dice_board]:
 			if b.visible: b.toggle()
 	stale = true
 	UIStyle.sfx(self, "collect", -10.0)

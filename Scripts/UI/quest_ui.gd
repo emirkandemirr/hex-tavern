@@ -211,7 +211,8 @@ func _place_marks():
 func refresh():
 	var time := time_text(state.get("time_left", 0.0), state.get("week_length", 1.0))
 	if is_open():
-		_put(card_time, "Hafta sonuna %s var. Birini seçersen öbürleri gider." % time)
+		var stay := " Misafirler %d sn daha bekler." % maxi(0, ceili(state["stay"])) if state.has("stay") else ""
+		_put(card_time, "Hafta sonuna %s var. Birini seçersen öbürleri gider.%s" % [time, stay])
 	var a: Dictionary = state.get("active", {})
 	tracker.visible = not a.is_empty()
 	if a.is_empty():
@@ -376,7 +377,7 @@ func _offer(i: int, o: Dictionary) -> Control:
 				b.text = "Kabul et: %d" % c["value"]))
 	var bad: String = o.get("penalty", "")
 	v.add_child(_para("Tutmazsa ceza yok." if bad == "" else "Tutmazsa " + bad + ".", 18, width))
-	b.text = "Kabul et" if choices.is_empty() else "Önce sayı seç"
+	b.text = "Kabul et" if choices.is_empty() else "Önce sayı seç" if not choices[0].has("icon") else "Önce miktar seç"
 	b.disabled = not choices.is_empty()
 	UIStyle.button(b, 20)
 	b.custom_minimum_size = Vector2(210, 56)
@@ -400,13 +401,24 @@ func _choice(c: Dictionary, group: ButtonGroup, width: float, on_pick: Callable)
 	b.pressed.connect(on_pick)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", -2)
-	v.add_child(Art.Token.new(c["value"], 48))
-	for t in [c["odds"], "%d hatır" % c["reward"]]:
+	if c.has("icon"):      # miktar: malın resmi ve sayısı
+		v.add_child(_centered(UIStyle.icon(c["icon"], 40)))
+	else:
+		v.add_child(Art.Token.new(c["value"], 48))
+	for t in [str(c["value"]) if c.has("icon") else c["odds"], "%d hatır" % c["reward"]]:
 		var l := UIStyle.text(t, 18, true, t != c["odds"])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
+	b.tooltip_text = c["odds"]
 	UIStyle.inside(b, v, Rect2(4, 8, width - 8.0, tall - 20.0))
 	return b
+
+
+func _centered(c: Control) -> Control:
+	var box := CenterContainer.new()
+	box.custom_minimum_size.y = 48
+	box.add_child(c)
+	return box
 
 
 func _para(text: String, size: int, width: float, bold := false) -> Label:
