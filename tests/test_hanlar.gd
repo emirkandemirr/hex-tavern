@@ -8,12 +8,12 @@ func clean(g):
 	if FileAccess.file_exists(g.inns.BOOK): DirAccess.remove_absolute(g.inns.BOOK)
 	g.inns.now = "yol"; g.inns.opened = false; g.inns.done = {}
 
-func debtor(t) -> Node:
+func debtor(t, id := "borc") -> Node:
 	var g = t.gm()
 	clean(g)
 	var m = await t.open_game()
 	g.inns.opened = true
-	t.ok(g.inns.switch("borc"), "Borçlu Han açılır")
+	t.ok(g.inns.switch(id), id + " açılır")
 	t.change_scene_to_file("res://Scenes/UI/main.tscn")
 	await t.frames(6)
 	m = t.current_scene
@@ -125,5 +125,82 @@ func test_tabela_ve_kutlama(t):
 	t.ok(m.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text == "Borç kapandı"), "kutlama ekranı")
 	await t.click("Oynamaya devam et")
 	t.ok(g.inns.cheered and not g.inns.cheer_due(), "bir kez")
+	t.paused = false
+	clean(g)
+
+func sign_of(m) -> Node:
+	return m.get_node("CanvasLayer").get_children().filter(func(c): return "total" in c and "when" in c)[0]
+
+func count(m) -> Dictionary:
+	var out := {}
+	for s in 40:
+		m.map_seed = s * 7919 + 3
+		for x in range(-2, 14):
+			for y in range(-2, 12):
+				var k: String = m.cell_type(Vector2i(x, y))
+				out[k] = out.get(k, 0) + 1
+	return out
+
+func test_dag(t):
+	var m = await debtor(t, "dag")
+	var g = t.gm()
+	t.ok(m.wild.has("game") and not m.wild.has("fish") and m.cell_type(m.wild["game"]) == "game", "yakında av, göl yok: %s" % m.wild)
+	m.wild = {}
+	var n := count(m)
+	t.ok(not n.has("fish") and n["stone"] > n["wheat"] * 2, "taş çok, göl yok: %s" % n)
+	g.week = 5
+	g.seasons.part = {}
+	t.ok(g.seasons.yield_of("stone", 10) == 15 and g.seasons.yield_of("wood", 10) == 10, "taş bir buçuk kat")
+	g.week = 1; g.seasons.part = {}
+	t.ok(g.seasons.yield_of("wheat", 8) == 6, "buğday dörtte üç")
+	var was: int = g.workers_total
+	m.worker_al("fish")
+	t.ok(g.workers_total == was, "göl yoksa balıkçı alınmaz")
+	var sign := sign_of(m)
+	sign.refresh()
+	t.ok(sign.visible and not sign.btn.visible and sign.when.text == "Şehir ol: şimdi taverna\nSur kolu: 0/3", sign.when.text)
+	g.stage = 3
+	end(g, 20, 500)
+	t.ok(g.inns.won == 0, "surlar eksik")
+	for id in g.army.WALLS: g.army.walls[id] = false
+	end(g, 21, 500)
+	t.ok(g.inns.won == 21 and g.inns.done["dag"] == 21, "şehir ve üç kol")
+	await t.frames(3)
+	await t.click("Devam")
+	t.ok(m.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree() and l.text == "Dağın şehri"), "kutlama ekranı")
+	t.paused = false
+	clean(g)
+
+func test_liman(t):
+	var m = await debtor(t, "liman")
+	var g = t.gm()
+	var lakes: Array = m.wild.keys().filter(func(k): return m.cell_type(m.wild[k]) == "fish")
+	t.ok(lakes.size() == 3 and m.wild.has("game") and m.wild.has("grape"), "üç göl: %s" % m.wild)
+	m.try_unlock(m.wild["fish2"])
+	g.resources["gold"] = 5000
+	m.try_unlock(m.wild["fish3"])
+	t.ok(m.unlocked.any(func(u): return u[2] == "fish"), "göl açılır")
+	g.week = 2
+	g.resources.merge({"wood": 400, "wheat": 0, "stone": 0, "fish": 30, "gold": 0}, true)
+	g.week_time = 90.0
+	t.ok(not g.trader_here(), "iki geliş arası yok")
+	g.week_time = 50.0
+	t.ok(g.trader_sell("wood", 999) == 200 and g.trader_room("wood") == 0, "ilk geliş 100 odun, iki kat")
+	t.ok(g.trader_sell("fish", 30) == 120, "balık da alır")
+	g.week_time = 110.0
+	await t.frames(2)
+	t.ok(g.trader_here() and m.trader_panel.btn.visible and g.trader_sell("wood", 999) == 200, "ikinci geliş")
+	t.ok(g.inns.sold == 520 and g.resources["gold"] == 520, "satış sayılır: %d" % g.inns.sold)
+	sign_of(m).refresh()
+	t.ok(sign_of(m).total.text == "Satış: 520/6.000", sign_of(m).total.text)
+	m.save_now()
+	var wild: Dictionary = m.wild.duplicate()
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	t.ok(g.inns.sold == 520 and t.current_scene.wild == wild, "kayıttan")
+	g.inns.sale(5480)
+	t.ok(g.inns.won == 2 and g.inns.cheer_due(), "amaç")
+	g.inns.now = "yol"
+	t.ok(g.trader_prices() == g.TRADER and g.inns.land(5) == "" and g.inns.harvest("stone") == 1.0, "Yol Hanı değişmedi")
 	t.paused = false
 	clean(g)

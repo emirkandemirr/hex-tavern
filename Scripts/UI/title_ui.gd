@@ -102,11 +102,14 @@ func _inn_card(id: String) -> Control:
 	var mid := VBoxContainer.new()
 	mid.add_theme_constant_override("separation", 0)
 	row.add_child(mid)
-	mid.add_child(UIStyle.text(i["name"], 28, true, true))
-	for t in [i["line"], "Kural: " + i["rule"], "Amaç: " + i["aim"]]:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 18)
+	mid.add_child(top)
+	top.add_child(UIStyle.text(i["name"], 27, true, true))
+	for t in ["Kural: " + i["rule"], "Amaç: " + i["aim"]]:
 		var l := UIStyle.text(t, 19, true)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size.x = 640
+		l.custom_minimum_size.x = 800
 		mid.add_child(l)
 	var saved: Dictionary = inns.peek(id)
 	var notes := []
@@ -117,7 +120,9 @@ func _inn_card(id: String) -> Control:
 	if inns.done.has(id):
 		notes.append("Tamamlandı, %d. hafta" % int(inns.done[id]))
 	if not notes.is_empty():
-		mid.add_child(UIStyle.text(" · ".join(notes), 19, true, true))
+		var note := UIStyle.text(" · ".join(notes), 19, true)
+		note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(note)
 	var b := Button.new()
 	b.text = "Oynuyorsun" if id == inns.now and not saved.is_empty() else ("Başla" if saved.is_empty() else "Devam et")
 	UIStyle.button(b, 21, "btn_main")

@@ -118,3 +118,4 @@
 | 2026-12-29 | "Olaylara geç": dört mevsim olayı, 0.9.8. Görevler tek, olaylar çift haftalarda; kapıya her hafta biri gelebiliyor, kullanıcı çok bulursa olaylar seyreltilir | kullanıcı |
 | 2026-12-29 | Farklı başlangıçlar taslağı yazıldı (`tasarim/hanlar.md`): Borçlu, Dağ, Liman; her hanın ayrı kaydı. Onaysız koda geçilmez | kullanıcıda |
 | 2026-12-29 | "Borçlu Han'a başla": hanlar tasarımı onaylandı, 1. dilim 0.9.9. Taslak taksitler ölçümde tuttu, değişmedi | kullanıcı |
+| 2026-12-29 | "Dağ ve Liman'a geç": 2. dilim 0.9.10. Taslak sayılar ölçümde %25 sınırının içinde kaldı, değişmedi. Limanda satılmayan pay haftanın ikinci gelişine kalır | kullanıcı |

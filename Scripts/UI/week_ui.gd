@@ -272,12 +272,18 @@ func show_sofra():
 		gm.army.changed.emit()
 		next_step(), "btn_main"))
 
-# Borçlu Han'ın sonu
+# Hanın amacı tuttu. Yol Hanı'nınki Dört Köy Sofrası.
 func show_inn_done():
 	var inns = GameManager.inns
-	sum_box.add_child(_lbl("Borç kapandı", 42, true))
-	sum_box.add_child(_lbl("Alacaklı defteri kapattı, bir bira içti, parasını da ödedi. Han artık senin.", 24))
-	sum_box.add_child(_lbl("%d haftada kapattın%s." % [inns.won, ", ilk yıl bitmeden" if inns.won <= inns.YEAR else ". Geç oldu ama temiz oldu"], 22))
+	var words: Array = {
+		"borc": ["Borç kapandı", "Alacaklı defteri kapattı, bir bira içti, parasını da ödedi. Han artık senin.",
+			"%d haftada kapattın%s." % [inns.won, ", ilk yıl bitmeden" if inns.won <= inns.YEAR else ". Geç oldu ama temiz oldu"]],
+		"dag": ["Dağın şehri", "Yamaçta tek bir han vardı. Şimdi üç kol surun arkasında koca bir şehir duruyor.", "%d haftada kurdun." % inns.won],
+		"liman": ["Limanın hanı", "Tüccar artık önce senin kapını çalıyor, sonra rıhtıma uğruyor.", "%d haftada %s altınlık mal sattın." % [inns.won, inns.money(inns.sold)]],
+	}[inns.now]
+	sum_box.add_child(_lbl(words[0], 42, true))
+	sum_box.add_child(_lbl(words[1], 24))
+	sum_box.add_child(_lbl(words[2], 22))
 	sum_box.add_child(_lbl("En iyi sonucun: %d hafta. Tavernan açık kalıyor, istediğin kadar sürdürebilirsin." % int(inns.done[inns.now]), 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		inns.cheered = true

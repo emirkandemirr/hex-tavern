@@ -1,7 +1,7 @@
-# Farklı başlangıçlar: hanlar (ONAYLI, 29 Aralık 2026; 1. dilim 0.9.9'da yapıldı)
+# Farklı başlangıçlar: hanlar (ONAYLI, 29 Aralık 2026; 0.9.9 ve 0.9.10'da yapıldı)
 
 **Amaç:** oyunu bir kez oynayan yeniden başlasın. Bugün her oyun aynı açılıyor, amaç hep aynı, yeni oyun eskisini siliyor.
-Dağ ve Liman sayıları öneridir. Borçlu Han ölçüldü (16 hafta, 6 tohum, köysüz): usta bot 6/6 tohumda 8. haftada, acemi 10-16. haftada kapatıyor.
+Usta ve acemi botla, 16 hafta ve 6 tohum, köysüz: gelir Yol Hanı'na göre Dağ −%13/−%15, Liman +%2/+%15. Liman satışını usta 6-8., acemi 13-16. haftada tamamlıyor. Borçlu Han ölçüldü (16 hafta, 6 tohum, köysüz): usta bot 6/6 tohumda 8. haftada, acemi 10-16. haftada kapatıyor.
 
 ## Ortak kural
 - Yeni oyunda han seçilir. Her hanın **bir kuralı, bir amacı ve kendi kaydı** var: yenisine başlamak öbürünü silmez.

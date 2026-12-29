@@ -660,21 +660,25 @@ const TRADER_TIME = [40.0, 85.0]        # hafta içinde kapıda durduğu saniyel
 var traded := {}                        # mal -> bu hafta satılan
 
 func trader_here() -> bool:
-	return week >= TRADER_WEEK and not week_pending and week_time >= TRADER_TIME[0] and week_time < TRADER_TIME[1]
+	return week >= TRADER_WEEK and not week_pending and (week_time >= TRADER_TIME[0] and week_time < TRADER_TIME[1] or inns.second_visit())
+
+func trader_prices() -> Dictionary:
+	return inns.prices(TRADER)
 
 func trader_left(id: String) -> int:
-	return TRADER_LIMIT - int(traded.get(id, 0))
+	return TRADER_LIMIT * (2 if inns.second_visit() else 1) - int(traded.get(id, 0))
 
 func trader_room(id: String) -> int:    # siparişe ayrılan satılmaz
 	return clampi(resources[id] - reserved(id), 0, trader_left(id))
 
 func trader_sell(id: String, n: int) -> int:
-	n = mini(n, trader_room(id)) if trader_here() and TRADER.has(id) else 0
+	n = mini(n, trader_room(id)) if trader_here() and trader_prices().has(id) else 0
 	if n > 0:
 		traded[id] = int(traded.get(id, 0)) + n
 		spend({id: n})
-		add_resource("gold", n * TRADER[id])
-	return n * TRADER.get(id, 0)
+		add_resource("gold", n * trader_prices()[id])
+		inns.sale(n * trader_prices()[id])
+	return n * trader_prices().get(id, 0)
 
 func order_needs(o: Dictionary) -> Dictionary:
 	if not RECIPES.has(o["item"]):

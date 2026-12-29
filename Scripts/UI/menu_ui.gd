@@ -122,6 +122,8 @@ func refresh():
 
 
 func _missing(id: String) -> String:
+	if GameManager.RECIPES[id]["needs"].has("fish") and not GameManager.inns.has_lake():
+		return "bu dağda göl yok"
 	for w in [["fish", "balıkçı ister"], ["game", "avcı ister"]]:
 		if GameManager.RECIPES[id]["needs"].has(w[0]) and main.workers_of(w[0]).is_empty():
 			return w[1]

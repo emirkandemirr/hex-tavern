@@ -31,9 +31,9 @@ func _ready():
 	UIStyle.button(close, 19, "btn")
 	close.pressed.connect(toggle)
 	head.add_child(close)
-	for id in GameManager.TRADER:
+	for id in GameManager.trader_prices():
 		v.add_child(_row(id))
-	v.add_child(UIStyle.text("Her maldan haftada en çok %d alır." % GameManager.TRADER_LIMIT, 19))
+	v.add_child(UIStyle.text(("Her gelişinde her maldan en çok %d alır." if GameManager.inns.now == "liman" else "Her maldan haftada en çok %d alır.") % GameManager.TRADER_LIMIT, 19))
 	btn = Button.new()
 	btn.text = "Tüccar kapıda: mal sat"
 	UIStyle.button(btn, 19, "btn_main")
@@ -56,7 +56,7 @@ func _row(id: String) -> Control:
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.add_theme_constant_override("separation", 0)
 	row.add_child(mid)
-	mid.add_child(UIStyle.text("%s, tanesi %d altın" % [GameManager.ORDER_NAMES[id], GameManager.TRADER[id]], 20, true, true))
+	mid.add_child(UIStyle.text("%s, tanesi %d altın" % [GameManager.ORDER_NAMES[id], GameManager.trader_prices()[id]], 20, true, true))
 	var left := UIStyle.text("", 18, true)
 	mid.add_child(left)
 	var out := {"left": left}
@@ -98,7 +98,7 @@ func _process(_dt: float):
 		stale = false
 		for id in rows:
 			var n := GameManager.trader_room(id)
-			rows[id]["left"].text = "%d tane daha alır" % GameManager.trader_left(id) if n > 0 else ("bu hafta doldu" if GameManager.trader_left(id) == 0 else "elde fazla yok")
+			rows[id]["left"].text = "%d tane daha alır" % GameManager.trader_left(id) if n > 0 else ("şimdilik doldu" if GameManager.trader_left(id) == 0 else "elde fazla yok")
 			for k in ["one", "all"]:
 				var m := mini(n, STEP) if k == "one" else n
 				rows[id][k].text = "%d sat" % (m if m > 0 else STEP)

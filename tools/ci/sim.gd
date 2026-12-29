@@ -9,7 +9,7 @@ extends SceneTree
 # Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
 # DOSEME=sen: önce sahneyi ve zar masasını alır, masaları yanlarına koyar, her hafta elini atar.
 # DOSEME=sicak | kuytu | karisik: tavernanın içini de döşer; masaları o türe taşır, para ve yer oldukça yenisini alır. Boş: masalara dokunmaz.
-# HAN=borc: Borçlu Han, taksiti ödemek için altın saklar.
+# HAN=borc | dag | liman: o hanla oynar. Borçta taksit için altın saklar, limanda tüccara daha çok satar.
 # MEVSIM=0: mevsimler kapalı. STOK=1: sonbahar ve kışın buğday satmaz.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
@@ -88,7 +88,7 @@ func _initialize():
 func start():
 	await process_frame
 	g = root.get_node("GameManager")
-	g.inns.now = "borc" if OS.get_environment("HAN") == "borc" else "yol"
+	g.inns.now = OS.get_environment("HAN") if g.inns.ALL.has(OS.get_environment("HAN")) else "yol"
 	g.reset_game()
 	g.seasons.on = OS.get_environment("MEVSIM") != "0"
 	change_scene_to_file("res://Scenes/UI/main.tscn")
@@ -210,6 +210,7 @@ func finish():
 	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
 	print("HIKAYE %s" % ", ".join(g.stories.state.keys().map(func(k): return "%s %d%s" % [k, g.stories.state[k]["done"], "+" if g.stories.state[k]["on"] else ""])))
 	if g.inns.now == "borc": print("BORC %s bitti hafta %d kalan %d" % [who, g.inns.won, g.inns.debt])
+	if g.inns.now == "liman": print("LIMAN %s satis %d bitti hafta %d" % [who, g.inns.sold, g.inns.won])
 	print("OLAY %d" % picks_made)
 	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
@@ -459,9 +460,9 @@ func wine() -> bool:
 
 # Tüccara fazlası: elde 150 kalır (yapı, masa, mutfak)
 func trade():
-	for id in g.TRADER:
+	for id in g.trader_prices():
 		if id == "wheat" and OS.get_environment("STOK") != "" and g.seasons.now() in ["autumn", "winter"]: continue
-		traded += g.trader_sell(id, maxi(0, g.resources[id] - 150))
+		traded += g.trader_sell(id, maxi(0, g.resources[id] - (20 if id == "fish" else (60 if g.inns.now == "liman" else 150))))
 
 # Yeni masa: yeri olan ilk hücreye
 func table() -> bool:
@@ -518,7 +519,7 @@ func unlock():
 	if cells.is_empty(): return
 	cells.sort_custom(func(a, b): return m.cell_to_world(a).distance_to(home) < m.cell_to_world(b).distance_to(home))
 	for k in ["fish", "game"]:
-		if m.wild[k] in cells: m.try_unlock(m.wild[k]); return
+		if m.wild.has(k) and m.wild[k] in cells: m.try_unlock(m.wild[k]); return
 	if only_wheat or p.has("hoard") and rng.randf() < 0.7:   # izi buğday olan en yakın bölge
 		for c in cells:
 			if m.cell_type(c) == "wheat": m.try_unlock(c); return

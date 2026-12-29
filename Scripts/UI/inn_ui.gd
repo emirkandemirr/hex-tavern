@@ -1,5 +1,5 @@
 extends PanelContainer
-# Borçlu Han'ın borç tabelası, sağ üstte. Kural Scripts/Managers/inns.gd'de.
+# Hanın amaç tabelası, sağ üstte: borç, dağda şehir ve sur, limanda satış. Kural Scripts/Managers/inns.gd'de.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 
@@ -45,8 +45,19 @@ func _pay():
 
 func refresh():
 	var inns = GameManager.inns
-	visible = inns.debt > 0 and not main.inside
+	visible = inns.now != "yol" and (inns.debt > 0 or inns.won == 0) and not main.inside
 	if not visible:
+		return
+	btn.visible = inns.now == "borc"
+	if inns.now == "dag":
+		total.text = "Dağ Hanı"
+		when.text = "Şehir ol: %s\nSur kolu: %d/%d" % ["tamam" if GameManager.stage >= 3 else "şimdi " + ["taverna", "köy", "kasaba"][GameManager.stage], GameManager.army.walls.size(), inns.ARMS]
+		reset_size()
+		return
+	if inns.now == "liman":
+		total.text = "Satış: %s/%s" % [inns.money(inns.sold), inns.money(inns.SALES)]
+		when.text = "Tüccar kapıda" if GameManager.trader_here() else ("Tüccar gelecek hafta gelir" if GameManager.week < GameManager.TRADER_WEEK or GameManager.week_time >= inns.HARBOR_VISIT[1] else "Tüccar yolda")
+		reset_size()
 		return
 	var wait: int = inns.due_week() - GameManager.week
 	total.text = "Borç: %s altın" % inns.money(inns.debt)

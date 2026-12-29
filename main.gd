@@ -148,10 +148,12 @@ func cell_hash(c: Vector2i) -> int:
 func cell_type(c: Vector2i) -> String:      # 22:16:12:8:8
 	for k in wild:
 		if wild[k] == c:
-			return k
+			return k.rstrip("23")      # limanda "fish2", "fish3"
 	if (cell_hash(c) / 6600) % 100 < 9:          # bağ; öbür hücrelerin izi eski kayıttaki gibi kalır
 		return "grape"
 	var t = cell_hash(c) % 66
+	if GameManager.inns.land(t) != "":
+		return GameManager.inns.land(t)
 	return "wood" if t < 22 else ("wheat" if t < 38 else ("stone" if t < 50 else ("fish" if t < 58 else "game")))
 
 func sure_cell(c: Vector2i) -> bool:         # boş çıkmaz
@@ -183,7 +185,7 @@ func pick_food(gift: bool):
 	if not gift:                 # ilk sekizden, haritanın tohumuna göre
 		near = near.slice(0, 8)
 		near.sort_custom(func(a, b): return cell_hash(a) < cell_hash(b))
-	for k in ["fish", "game"]:
+	for k in GameManager.inns.sure():
 		if near.is_empty():
 			return
 		wild[k] = near.pop_front()
@@ -379,7 +381,7 @@ func _ready():
 	dice_board = preload("res://Scripts/UI/dice_ui.gd").new()
 	dice_board.setup(self)
 	$CanvasLayer.add_child(dice_board)
-	var debt = preload("res://Scripts/UI/debt_ui.gd").new()
+	var debt = preload("res://Scripts/UI/inn_ui.gd").new()
 	debt.setup(self)
 	$CanvasLayer.add_child(debt)
 	army_board = preload("res://Scripts/UI/army_ui.gd").new()
@@ -399,6 +401,9 @@ func _ready():
 		get_tree().create_timer(1.0, false).timeout.connect(tips.tip.bind("hosgeldin"))
 		if GameManager.inns.debt > 0:
 			tips.news("Borçlu Han: ilk taksit 2. haftanın sonunda, 1.000 altın. Sağ üstteki tabeladan erken de ödeyebilirsin.")
+		elif GameManager.inns.now != "yol":
+			var inn = GameManager.inns.ALL[GameManager.inns.now]
+			tips.news("%s: %s %s" % [inn["name"], inn["line"], inn["rule"]])
 	if GameManager.save_was_corrupt:
 		tips.notify("Kayıt dosyası bozuk olduğu için açılamadı. Bir kopyası saklandı.", "hata")
 	setup_clouds()
@@ -1261,6 +1266,9 @@ func worker_al(meslek: String):
 		save_now.call_deferred()
 		return
 	if meslek in ["fish", "game", "grape"] and get_tree().get_nodes_in_group("resources").all(func(r): return r.resource_type != meslek):
+		if meslek == "fish" and not GameManager.inns.has_lake():
+			error("Bu dağda göl yok, balıkçıya iş çıkmaz.")
+			return
 		error("Önce %s bul: haritanın kenarındaki izlere bak." % {"fish": "bir göl", "game": "bir av yeri", "grape": "bir bağ"}[meslek])
 		return
 	var fiyat = GameManager.worker_cost()
@@ -1800,7 +1808,7 @@ func setup_new_game_panel():
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	new_game_panel.add_child(v)
-	for t in [["Yeni oyuna başlansın mı?", 28], [{"yol": "Yol Hanı'ndaki", "borc": "Borçlu Han'daki"}[GameManager.inns.now] + " ilerlemen silinir. Öbür hanlar kalır.\nBu geri alınamaz.", 22]]:
+	for t in [["Yeni oyuna başlansın mı?", 28], [{"yol": "Yol Hanı'ndaki", "borc": "Borçlu Han'daki", "dag": "Dağ Hanı'ndaki", "liman": "Liman Hanı'ndaki"}[GameManager.inns.now] + " ilerlemen silinir. Öbür hanlar kalır.\nBu geri alınamaz.", 22]]:
 		var l = UIStyle.text(t[0], t[1], false, t[1] == 28)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
