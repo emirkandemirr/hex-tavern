@@ -202,8 +202,10 @@ func luck_protected() -> bool:               # ilk bölge ve boştan sonraki bö
 # Kadir'in kampı: sisin kıyısında, tavernanın sağında; göl, av ve bağ olmasın
 func camp_cells() -> Array:
 	var all = near_fog().filter(func(c): return not c in wild.values())
-	all = all.slice(0, ceili(all.size() / 2.0))
-	all.sort_custom(func(a, b): return cell_to_world(a).x > cell_to_world(b).x)      # solda ve altta tabelaların arkasında kalıyor
+	var home: Vector2 = $WorldMap/Tavern.position
+	var right = all.filter(func(c): return cell_to_world(c).x > home.x)
+	if not right.is_empty(): all = right
+	all.sort_custom(func(a, b): return absf(cell_to_world(a).y - home.y) < absf(cell_to_world(b).y - home.y))      # solda, üstte ve altta tabelaların arkasında kalıyor
 	return all.slice(0, 1)
 
 func roll_resource(c: Vector2i) -> String:
