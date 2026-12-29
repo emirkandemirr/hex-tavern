@@ -97,7 +97,7 @@ func make_slip(o: Dictionary) -> Control:
 	b.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
 	row.add_child(UIStyle.icon(o["item"], 36))
-	var qty = UIStyle.text(str(o["qty"]), 20, true, true)
+	var qty = UIStyle.text(("Nazmi " if o.has("vip") else "") + str(o["qty"]), 20, true, true)
 	qty.custom_minimum_size.x = 24
 	row.add_child(qty)
 	var bar = ProgressBar.new()

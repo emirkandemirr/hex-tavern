@@ -199,6 +199,11 @@ func cell_trace(c: Vector2i) -> String:
 func luck_protected() -> bool:               # ilk bölge ve boştan sonraki bölge boş çıkmaz
 	return unlocked.is_empty() or str(unlocked.back()[2]) == ""
 
+# Kadir'in kampı: sisin kıyısında, tavernaya ne en yakın ne en uzak; göl, av ve bağ olmasın
+func camp_cells() -> Array:
+	var all = near_fog().filter(func(c): return not c in wild.values())
+	return all.slice(all.size() / 2, all.size() / 2 + 1)
+
 func roll_resource(c: Vector2i) -> String:
 	if (cell_hash(c) / 66) % 100 < 34 and not sure_cell(c):
 		return ""
@@ -214,6 +219,7 @@ func spawn_resource(cell: Vector2i, type: String):
 func do_unlock(cell: Vector2i, type: String):
 	tile_map.set_cell(cell, 1, Vector2i(0, 0))
 	unlocked.append([cell.x, cell.y, type])
+	GameManager.stories.opened(cell)
 	GameManager.stats["unlocked"] = unlocked.size()
 	GameManager.check_goals()
 	spawn_resource(cell, type)
@@ -458,6 +464,8 @@ func hint_text(cell: Vector2i, res) -> String:
 		return "Elindeki jeton [%d]: bir kaynağa tıkla" % GameManager.token_hand
 	if fog_layer.get_cell_source_id(cell) != -1:
 		var h = "Bölgeyi aç: %d altın" % unlock_cost()
+		if cell == GameManager.stories.camp():
+			h += "\nKadir'in işaretlediği kamp"
 		var tr_ = cell_trace(cell)
 		if tr_ != "":
 			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
@@ -581,6 +589,11 @@ func update_token_count():
 		if token_of(r) != null:
 			n += 1
 	GameManager.placed_tokens = n
+	var kinds = {}
+	for r in get_tree().get_nodes_in_group("resources"):
+		if token_of(r) != null:
+			kinds[r.resource_type] = true
+	GameManager.token_kinds = kinds.size()
 	GameManager.check_goals()
 	update_goal_ui()
 
@@ -1245,6 +1258,13 @@ func worker_al(meslek: String):
 		pulse_gold()
 	else:
 		error(missing_text({"gold": fiyat}))
+
+func free_waiter():         # karşı handan gelen garson
+	var w = worker_scene.instantiate()
+	w.assigned_job = "garson"
+	w.position = $WorldMap/Tavern.position + GameManager.DOOR
+	world_map.add_child(w)
+	update_worker_counts()
 
 func pulse_gold():
 	gold_label.pivot_offset = Vector2(0, gold_label.size.y / 2.0)

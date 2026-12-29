@@ -41,6 +41,11 @@ func _ready():
 	add_child(speech_ui)
 	GameManager.quest_changed.connect(sync)
 	GameManager.quest_told.connect(_on_told)
+	GameManager.stories.told.connect(_on_story)
+	var story = preload("res://Scripts/UI/story_ui.gd").new()
+	story.setup(main)
+	main.orders_panel.add_child(story)
+	main.orders_panel.move_child(story, main.orders_panel.list.get_index())
 	sync(false)      # kayıttan gelen misafirler zaten kapıda
 
 
@@ -125,6 +130,8 @@ func _process(delta):
 	_trader()
 	_envoy()
 	_guards()
+	if GameManager.stories.needs_camp():
+		GameManager.stories.set_camp(main.camp_cells())
 	acc += delta
 	if acc >= 0.25:
 		acc = 0.0
@@ -186,6 +193,21 @@ func _on_told(r: Dictionary):
 	var s := _spawn(Lines.who(id), false)
 	_say(s, id, "win" if r["ok"] else "fail", {"text": quest_ui.done_text(r), "ok": r["ok"]}, r.get("missed", false))
 	_leave(s, TALK)
+
+
+# Bölüm bitti: kişi kapıya gelir, sözünü söyler, gider. Son bölümde kazancı da verilir.
+func _on_story(by: String, chapter: int):
+	var s: Sprite2D = waiting[by] if waiting.has(by) else _spawn(by, false)
+	var last: bool = chapter >= GameManager.stories.CHAPTERS
+	_say(s, "s_%s_%d" % [by, chapter - 1], "win", {"text": "Hikâye bitti" if last else "Bölüm tamam: %d/%d" % [chapter, GameManager.stories.CHAPTERS], "ok": true})
+	if not waiting.has(by):
+		_leave(s, TALK)
+	if by == "rival" and last:
+		main.free_waiter()
+	get_tree().call_group("tips", "notify", {"promise": "Nazmi artık her hafta gelir, iki kat öder. Şapkası Döşe ve büyüt, Özel sekmesinde.",
+		"rival": "Karşı han kapandı. Garsonu artık senin yanında çalışıyor.",
+		"dice": "Kule onarıldı. Kuleye tıkla, haftada bir ona sayı söylet."}[by] if last else "%s: bölüm tamam. Gelecek gelişinde sürecek." % Lines.STORIES[by]["title"], "iyi")
+	main.save_now.call_deferred()
 
 
 func lines_of(id: String, kind: String, missed := false) -> Array:

@@ -408,6 +408,12 @@ def altin_kupa(b):
     for x, z, r in ((-.05, .07, .05), (.02, .09, .062), (.085, .07, .048)): k.blob((x, -.07, z), r, "plaster+", seed=3, sub=0, jitter=.05)
     for p, q in (((-.06, .02), (-.13, .02)), ((-.13, .035), (-.13, -.09)), ((-.13, -.075), (-.06, -.075))): k.beam((p[0], -.06, p[1]), (q[0], -.06, q[1]), .03, "wheat")
     put(b, k, (0, -.02, .95))
+def sapka_nazmi(b):
+    """Nazmi'nin tüylü şapkası, duvarda askıda (chars.guest_a ile aynı biçim)"""
+    k = B(); k.frustum((0, 0, 0), .24, .25, .025, "timber", n=8, top="timber+"); k.frustum((0, 0, .025), .145, .14, .035, "wheat", n=8); k.frustum((0, 0, .06), .14, .1, .1, "timber+", n=8)
+    q = [(0, 0), (.045, .06), (.07, .14), (.055, .23), (.015, .175), (-.012, .085)]; n = len(q)
+    k.add([(.13 + u, d + v * .3, .03 + v) for d in (-.014, .014) for u, v in q], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], "cream+")
+    b.box((0, -.03, 1.0), (.09, .05, .09), "timber"); put(b, k, (0, -.05, .94), (PI / 2 - .35, 0, 0))
 def direk_fener(b): lamp_post(b, 0, 0, .62)
 def saksi(b):
     b.frustum((0, 0, 0), .09, .13, .17, "roof", n=8, top="dirt2-"); b.frustum((0, 0, .15), .14, .14, .03, "roof+", n=8, top="dirt2-")
@@ -429,6 +435,7 @@ ITEMS = {
     "raf": ("duvar", 1, "altına tezgâh veya köşe eşyası girer"), "kiler_rafi": ("duvar", 1, "yere basar"), "aski_et": ("duvar", 1, "-"), "aplik": ("duvar", 1, "modül ortası veya iki modülün direği"),
     "flama": ("duvar", 1, "-"), "nisan_yedi": ("duvar", 1, "Yedi Nişanı (`seven`)"), "nisan_ugurlu": ("duvar", 1, "Uğurlu El (`lucky`)"), "nisan_dost": ("duvar", 1, "Sadık Dostlar (`loyal`)"), "nisan_comert": ("duvar", 1, "Cömert Sofra (`safety`)"),
     "altin_kupa": ("duvar", 1, "büyük ocağın davlumbazına da asılır: y -0.41, z +0.22"),
+    "sapka_nazmi": ("duvar", 1, "Nazmi'nin hikâyesinin kazancı"),
     "tabure": ("köşe", 6, "1 kişi, oturma z 0.145"), "bank": ("hücre", 6, "2 kişi: x ±0.24"), "fici": ("köşe", 6, "-"), "kasa": ("köşe", 6, "-"), "cuval": ("köşe", 6, "-"),
     "komodin": ("köşe", 6, "-"), "sandik": ("köşe", 6, "-"), "odun_yigini": ("köşe", 6, "-"), "kazan": ("köşe", 6, "-"), "davul": ("köşe", 6, "kürsü üstüne de konur"),
     "samdan": ("köşe", 6, "-"), "direk_fener": ("köşe", 6, "-"), "saksi": ("köşe", 6, "-"),

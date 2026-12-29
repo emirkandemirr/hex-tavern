@@ -101,7 +101,7 @@ var week_time: float = 0.0
 var week_pending: bool = false     # özet paneli açık, seçim bekleniyor
 var perk: String = ""
 var made_last = {}         # geçen hafta toplanan mal (haftanın eli buna bakar)
-var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0, "tokens": 0}
+var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0, "tokens": 0, "hits": 0}
 const PERKS = {
 	"crowd": {"name": "Kalabalık gece", "desc": "Müşteriler %30 fazla öder"},
 	"bounty": {"name": "Bereketli zarlar", "desc": "Zar jetonu bonusu iki katı"},
@@ -141,6 +141,7 @@ func tick_week(delta: float):
 		week_stats["beers"] = stats["beers_sold"] - week_stats["beers_start"]
 		week_stats["served"] = stats["served"] - week_stats["served_start"]
 		week_stats["orders"] = stats["orders_done"] - week_stats["orders_start"]
+		stories.week_end()
 		resolve_quest()
 		resolve_feast()      # sinyalden önce: özet sonucu göstersin, yeniden yüklemede ikinci kez işlenmesin
 		week_ended.emit()
@@ -151,6 +152,7 @@ func tick_week(delta: float):
 			quest_offers = []
 			quest_changed.emit()
 		army.tick()
+		stories.tick()
 
 var perk_offer: Array = []   # özet açıkken önerilen üç avantaj; kapat-aç yenisini çektirmez
 
@@ -201,7 +203,7 @@ func start_next_week(chosen: String):
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
-		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0, "tokens": 0}
+		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0, "tokens": 0, "hits": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
 # Hafta sonunda bir davet seçilir: altın peşin, bira ve mal hafta içinde verilir. 15 yıldız = efsane.
@@ -363,6 +365,8 @@ const DICE_CHOICES = [{"value": 8, "reward": 1, "odds": "çok olası"}, {"value"
 const RIVAL_GROWTH = 1.0       # geçen haftanın katı
 const RIVAL_MIN = 20            # geçen hafta bira şölene gittiyse hedef sıfıra inmesin
 const TAVERN_TURN = 3.0         # tavernanın üretim ve satış aralığı (sn)
+var stories = preload("res://Scripts/Managers/stories.gd").new(self)
+var token_kinds: int = 0            # jeton duran ayrı kaynak türü; main yazar
 var quest: Dictionary = {}          # süren görev; {} = yok
 var quest_offers: Array = []        # kapıda bekleyen teklifler
 var quest_due := false              # bu hafta misafirler henüz gelmedi
@@ -389,6 +393,8 @@ func beers_this_week() -> int:      # satılan + şölene verilen; Karşı Hanc�
 # seen: misafirler gelmeden bu hafta satılan; o da sayılır. Bekleyip geç kabul etmek sayılmaz.
 func make_quest(id: String, quote: String, target := 0, last := 0, seen := 0, item := "") -> Dictionary:
 	var w = GuestLines.task(id)
+	if id.begins_with("s_"):
+		return {"id": id, "guest": w["guest"], "name": w["name"], "title": w["title"], "quote": quote}.merged(stories.terms(id))
 	var q = {"id": id, "guest": w["guest"], "name": w["name"], "title": w["title"], "quote": quote, "target": target, "last": last, "seen": seen}
 	if item != "":
 		q["item"] = item
@@ -422,12 +428,21 @@ func draw_quests():
 	quest_due = false
 	quest_next = week + QUEST_GAP
 	quest_offers = []
+	var teller = stories.next_teller()
 	for by in GuestLines.GUESTS:
+		if by == teller:
+			var chapter = stories.offer_id(by)
+			quest_offers.append(make_quest(chapter, GuestLines.task(chapter)["offer"].pick_random()))
+			continue
 		var id = by
 		if quest_shown.has(by):
-			var fresh = ([by] + GuestLines.TASKS.keys()).filter(func(t): return GuestLines.who(t) == by and t != quest_shown[by] and not task_terms(t).is_empty())
+			var fresh = ([by] + GuestLines.TASKS.keys()).filter(func(t): return GuestLines.who(t) == by and (t != quest_shown[by] or stories.finished("rival") and t == "caravan") and not task_terms(t).is_empty())
 			if not fresh.is_empty():
 				id = fresh.pick_random()
+		if id == "rival" and stories.finished("rival"):      # karşı han kapandı: yalnız kervan getirir
+			if task_terms("caravan").is_empty():
+				continue
+			id = "caravan"
 		quest_shown[by] = id
 		var d = task_terms(id)
 		quest_offers.append(make_quest(id, GuestLines.task(id)["offer"].pick_random(), d.get("target", 0), d.get("last", 0), d.get("seen", 0), d.get("item", "")))
@@ -438,6 +453,11 @@ func accept_quest(i: int, choice := 0) -> bool:
 	if not quest.is_empty() or i < 0 or i >= quest_offers.size():
 		return false
 	var o = quest_offers[i]
+	if o["id"].begins_with("s_"):      # hikâye haftalık işin yerini tutmaz, onunla birlikte yürür
+		stories.accept(o["id"])
+		quest_offers = []
+		quest_changed.emit()
+		return true
 	var reward = o.get("reward", 0)
 	if o.has("choices"):
 		var picked = o["choices"].filter(func(c): return c["value"] == choice)
@@ -543,6 +563,7 @@ func quest_state() -> Dictionary:
 func _known_quest(q: Dictionary) -> bool:
 	match q.get("id", ""):
 		"cook": return RECIPES.has(q.get("item", ""))
+		var id when str(id).begins_with("s_"): return not GuestLines.task(id).is_empty()
 		"caravan", "fallow": return q.get("item", "") in ["wood", "stone"]
 	return GuestLines.GUESTS.has(q.get("id", ""))
 
@@ -720,7 +741,8 @@ func tip_mult() -> float:
 # Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Taşkale yolu kestiyse bir yer hep boş kalır.
 func free_seats() -> Array:
 	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
-	if army.road_cut() and orders.size() + eating.size() >= maxi(1, all.size() - 1):
+	var shut = int(army.road_cut()) + int(stories.keeps_table())      # Nazmi'ye ayrılan masa da boş durur
+	if shut > 0 and orders.size() + eating.size() >= maxi(1, all.size() - shut):
 		return []
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
 
@@ -781,7 +803,12 @@ func new_order(seat: Dictionary, round := 1) -> Dictionary:
 	aged -= old
 	var reward = roundi((qty + old * (AGED_PRICE - 1.0)) * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
 	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
-	return {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round, "aged": old}
+	var o = {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round, "aged": old}
+	if round == 1 and seat["no"] >= 0 and stories.vip_comes():
+		stories.vip_week = week
+		o["reward"] = roundi(reward * stories.VIP_PAY)
+		o["vip"] = true
+	return o
 
 func add_order(o: Dictionary):
 	orders.append(o)
@@ -864,6 +891,7 @@ func fulfill_order(i: int) -> bool:
 	if o["item"] == "beer":
 		stats["beers_sold"] += o["qty"]
 	stats["served"] += o["qty"]
+	stories.on_dish(o["item"], o["qty"])
 	if quest.get("id", "") == "cook" and quest["item"] == o["item"]:
 		quest["hits"] += o["qty"]
 		quest_changed.emit()
@@ -1099,7 +1127,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(),
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(),
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -1170,6 +1198,7 @@ func load_game() -> Dictionary:
 	tips_seen = data.get("tips_seen", {"*": true})
 	order_cooldown = float(data.get("order_cooldown", 4.0))
 	load_feast(data)
+	stories.from_save(data.get("stories", {}))
 	load_quests(data)
 	perk_offer = data.get("perk_offer", []).filter(func(id): return PERKS.has(id))
 	reset_week_stats()
@@ -1184,6 +1213,8 @@ func load_game() -> Dictionary:
 		orders.append({"item": str(o["item"]), "qty": int(o["qty"]), "reward": int(o["reward"]), "left": float(o["left"]), "total": float(o.get("total", maxf(ORDER_TIME, float(o["left"])))), "table": int(o.get("table", -1))})
 		if SEATS.has(o.get("kind", "")):
 			orders[-1].merge({"kind": o["kind"], "round": int(o.get("round", 1)), "aged": int(o.get("aged", 0))})
+		if o.get("vip", false):
+			orders[-1]["vip"] = true
 	eating = []
 	for e in data.get("eating", []):
 		if SEATS.has(e.get("kind", "")):
@@ -1250,6 +1281,8 @@ func reset_game():
 	order_cooldown = 4.0
 	perk_offer = []
 	load_feast({})
+	stories.reset()
+	token_kinds = 0
 	load_quests({})
 	last_roll = 0
 	stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
@@ -1308,9 +1341,9 @@ func is_feast_luck(sayi: int) -> bool:
 # Zar sonucunu tüm oyuna duyur
 var last_roll: int = 0
 
-func zar_sonucu_islesin(sayi: int):
+func zar_sonucu_islesin(sayi: int, chosen := false):      # chosen: oyuncu söyletti, Zarın Sözü'ne sayılmaz
 	last_roll = sayi
-	if quest.get("id", "") == "dice" and quest["number"] == sayi:
+	if not chosen and quest.get("id", "") == "dice" and quest["number"] == sayi:
 		quest["hits"] += 1
 		quest_changed.emit()
 	if is_feast_luck(sayi):

@@ -187,6 +187,7 @@ func finish():
 	if last["income"] < l["income"][0] or last["income"] > l["income"][1]: fail("son hafta geliri aralık dışı: %d" % last["income"])
 	for t in bad: print("FAIL ", who, ": ", t)
 	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
+	print("HIKAYE %s" % ", ".join(g.stories.state.keys().map(func(k): return "%s %d%s" % [k, g.stories.state[k]["done"], "+" if g.stories.state[k]["on"] else ""])))
 	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
 		("hafta %d" % legend_week) if legend_week > 0 else "yok", g.feast_stars, g.feasts_done, g.feasts_done + g.feasts_failed, first_beer, quests, earned, spent_favor])
@@ -196,9 +197,12 @@ func finish():
 # ---------- kararlar: her çağrıda en fazla bir harcama ----------
 func act():
 	if not g.quest_offers.is_empty() and not no_quest:
-		var pick := rng.randi() % 3
+		var pick := rng.randi() % g.quest_offers.size()
 		if who == "usta" and OS.get_environment("GOREV") != "karisik": pick = 1 if g.feast.is_empty() else 0
+		for i in g.quest_offers.size():      # HIKAYE=0: hikâye almaz
+			if g.quest_offers[i]["id"].begins_with("s_"): pick = i if OS.get_environment("HIKAYE") != "0" else (i + 1) % g.quest_offers.size()
 		g.accept_quest(pick, g.quest_offers[pick].get("choices", g.DICE_CHOICES)[rng.randi() % 3]["value"])
+	tales()
 	g.give_feast("goods"); feast_beer += g.give_feast("beer")
 	for i in g.orders.size():
 		var o: Dictionary = g.orders[i]
@@ -458,6 +462,20 @@ func build(id: String):
 	if m.current_ghost == null: fail("bina başlamadı: " + id); return
 	m.current_ghost.position = m.cell_to_world(cell)
 	m.place_building()
+
+# Misafir hikâyeleri: elden verileni verir, kampı açar, kuleye en çok jetonu olan sayıyı söyletir
+func tales():
+	var s = g.stories
+	for by in s.state: s.pay(by)
+	if s.camp() != Vector2i.MAX and g.resources["gold"] >= m.unlock_cost() and g.week_progress() < 0.5: m.try_unlock(s.camp())
+	if s.can_call():
+		var n := 8; var most := 0; var at := {}
+		for r in get_nodes_in_group("resources"):
+			var t = m.token_of(r)
+			if t != null:
+				at[t.number] = at.get(t.number, 0) + 1
+				if at[t.number] > most: most = at[t.number]; n = t.number
+		s.call_number(n)
 
 func unlock():
 	if g.resources["gold"] < m.unlock_cost(): return

@@ -359,7 +359,9 @@ func _offer(i: int, o: Dictionary) -> Control:
 	var b := Button.new()
 	var choices: Array = o.get("choices", [])
 	var pick := [0]
-	if choices.is_empty():
+	if o.has("gain"):      # hikâye bölümü
+		v.add_child(_para(o["gain"], 20, width))
+	elif choices.is_empty():
 		var gain := HBoxContainer.new()
 		gain.add_theme_constant_override("separation", 8)
 		gain.add_child(favor_seals(o["reward"], o["reward"], 34))
@@ -376,7 +378,7 @@ func _offer(i: int, o: Dictionary) -> Control:
 				b.disabled = false
 				b.text = "Kabul et: %d" % c["value"]))
 	var bad: String = o.get("penalty", "")
-	v.add_child(_para("Tutmazsa ceza yok." if bad == "" else "Tutmazsa " + bad + ".", 18, width))
+	v.add_child(_para("Süresi yok, haftalık işle birlikte yürür." if o.has("gain") else "Tutmazsa ceza yok." if bad == "" else "Tutmazsa " + bad + ".", 18, width))
 	b.text = "Kabul et" if choices.is_empty() else "Önce sayı seç" if not choices[0].has("icon") else "Önce miktar seç"
 	b.disabled = not choices.is_empty()
 	UIStyle.button(b, 20)

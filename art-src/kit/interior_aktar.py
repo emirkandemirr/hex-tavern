@@ -24,4 +24,4 @@ def shells(path):
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if a[:1] == ["kabuk"]: shells(os.path.abspath(a[1]))
-    else: kit.export({"ic_" + n: I.geo(n) for n in I.NAMES if n not in SKIP})
+    else: kit.export({"ic_" + n: I.geo(n) for n in (a or I.NAMES) if n not in SKIP})

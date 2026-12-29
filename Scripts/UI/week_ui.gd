@@ -228,6 +228,10 @@ func show_summary():
 		sum_box.add_child(_lbl(fame_text(), 22))
 	if not GameManager.quest_last.is_empty():
 		sum_box.add_child(QuestUI.result_line(GameManager.quest_last))
+	var teller: Array = GameManager.stories.state.keys().filter(GameManager.stories.ready)
+	if not teller.is_empty():      # merak: sıradaki hikâye ne zaman
+		var n: int = GameManager.quest_next - GameManager.week
+		sum_box.add_child(_lbl("%s %s bir haberle gelecek." % [GameManager.GuestLines.GUESTS[teller[0]]["name"], "gelecek hafta" if n <= 1 else "%d hafta sonra" % n], 20))
 	sum_box.add_child(_btn("Devam", Vector2(260, 64), func():
 		summary_seen = true
 		next_step(), "btn_main"))

@@ -132,7 +132,41 @@ const TASKS := {
 	},
 }
 
+# Hikâyeler (stories.gd): bölüm sırasıyla
+const STORIES := {
+	"promise": {"title": "Başkentteki Han", "chapters": [
+		{"offer": ["Başkentteki handa on iki yemek vardı. On biri çorbaydı. Sende iki ayrı şey yesem orayı unutacağım."],
+			"accept": ["Bir kaşığım var. İkincisi için yer açtım."], "win": ["İki ayrı tabak. Başkentte buna ziyafet derler."]},
+		{"offer": ["İtiraf edeyim, o handan kovuldum. Çok şikâyet ettim diye. Bir hafta kimsenin kızmadığı bir yer göreyim."],
+			"accept": ["Kızanları sayacağım. Kendimi saymam."], "win": ["Kimse kızmadı. Ben bile. Alışık değilim."]},
+		{"offer": ["Hiçbir handa bana masa ayırmadılar. Bir masa boş dursun, iki hafta. Oturmasam da benim olduğunu bileyim."],
+			"accept": ["Köşedeki olsun. Ya da öbürü. Şaşırtın beni."], "win": ["Şapkamı bırakıyorum. Artık gidemem, başım üşür."]},
+	]},
+	"rival": {"title": "Karşı Han", "chapters": [
+		{"offer": ["Karşı hanın yeri gizli. Haritaya bir kamp çizdim, oradan görünüyor. Ben hiç görmedim, tarif ettiler."],
+			"accept": ["Sisin içinde. Işığı ben yakmadım."], "win": ["Buldun. Şaşırdım. Şaşırmış gibi yaptım."]},
+		{"offer": ["Tamam, karşı hancı benim. Kimse anlamadı, değil mi? İki hafta üst üste beni geç, sözüm söz."],
+			"accept": ["Bu kez saklanmıyorum. Pelerin üşüdüğüm için."], "win": ["İki hafta. Benim handa bir sandalye kaldı, o da küs."]},
+		{"offer": ["Hanı kapatıyorum. Son akşam boş kadeh olmasın istiyorum ama bira sende. Garsonum da iş arıyor."],
+			"accept": ["Tabelayı indirdim. Ağırmış."], "win": ["Güzel vedaydı. Garson sende, ben de sendeyim."]},
+	]},
+	"dice": {"title": "Zarın Dili", "chapters": [
+		{"offer": ["Kule konuşur ama tek kulağın varsa az duyarsın. Jetonlarını üç ayrı işe koy, üç kulağın olsun."],
+			"accept": ["Acele etme. Kule de etmiyor."], "win": ["Üç kulak oldu. Şimdi fısıltısı bile işe yarar."]},
+		{"offer": ["Altı ile sekiz çok konuşur, iki ile on iki susar. Jetonunu konuşanın yanına koy, on beş kere duy."],
+			"accept": ["Say. Ben parmakta kalırım, onda biter."], "win": ["On beş. Kule seni sevdi, bana hiç böyle demedi."]},
+		{"offer": ["Kule yoruldu, taşı oynuyor. Onarırsan sana borçlanır. Borçlu kule istediğin sayıyı söyler."],
+			"accept": ["Harcı ben karardım ama kupam dolu."], "win": ["Kule sözünü dinliyor. Bana da öğretsene."]},
+	]},
+}
+
 static func task(id: String) -> Dictionary:      # {} = tanınmıyor
+	if id.begins_with("s_"):
+		var c := int(id.get_slice("_", 2))
+		var s: Dictionary = STORIES.get(who(id), {})
+		if s.is_empty() or c < 0 or c >= s["chapters"].size():
+			return {}
+		return GUESTS[who(id)].merged(s["chapters"][c], true).merged({"title": "%s, %d. bölüm" % [s["title"], c + 1]}, true)
 	if GUESTS.has(id):
 		return GUESTS[id]
 	if not TASKS.has(id):
@@ -140,7 +174,7 @@ static func task(id: String) -> Dictionary:      # {} = tanınmıyor
 	return GUESTS[TASKS[id]["by"]].merged(TASKS[id], true)
 
 static func who(id: String) -> String:           # işi getiren kişi
-	return TASKS[id]["by"] if TASKS.has(id) else id
+	return id.get_slice("_", 1) if id.begins_with("s_") else (TASKS[id]["by"] if TASKS.has(id) else id)
 
 # Sıradan misafirler: [metin, koşul], koşul boşsa her zaman
 const CHATTER := [

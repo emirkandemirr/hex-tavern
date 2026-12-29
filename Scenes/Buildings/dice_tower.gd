@@ -17,9 +17,10 @@ func _on_timer_timeout():
 # İki zar at (2-12; 7 en sık, 2 ve 12 en nadir) ve herkese bildir.
 # Kaynak hücrelerdeki zar jetonları (resource_token.gd) eşleşirse bonus verir.
 func zar_at():
-	var toplam = randi_range(1, 6) + randi_range(1, 6)
+	var said = GameManager.stories.take_call()      # Rıza'nın hikâyesi: oyuncunun söylettiği sayı
+	var toplam = said if said > 0 else randi_range(1, 6) + randi_range(1, 6)
 	label.text = str(toplam)
 	var tw = create_tween()
 	tw.tween_property(label, "scale", Vector2(1.6, 1.6), 0.08)
 	tw.tween_property(label, "scale", Vector2.ONE, 0.18)
-	GameManager.zar_sonucu_islesin(toplam)
+	GameManager.zar_sonucu_islesin(toplam, said > 0)

@@ -68,6 +68,8 @@ var main: Node
 var world_map: Node2D
 var tile_map: TileMapLayer
 var fog_layer: TileMapLayer
+var camp_at := Vector2i.MAX
+var camp_node: MeshInstance3D = null
 var cam2d: Camera2D
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -395,7 +397,7 @@ func rebuild_traces():
 		lists[k] = []
 	for c in fog_layer.get_used_cells():
 		var t: String = main.cell_trace(c)
-		if lists.has(t):
+		if lists.has(t) and c != camp_at:
 			lists[t].append(c)
 	for k in traces:
 		var mm: MultiMesh = traces[k].multimesh
@@ -593,6 +595,19 @@ func sync():
 	sync_camera()
 	sync_nodes()
 	sync_placement()
+	var at: Vector2i = GameManager.stories.camp()      # Kadir'in sisteki kampı
+	if at != camp_at:
+		camp_at = at
+		if camp_node != null:
+			camp_node.queue_free()
+			camp_node = null
+		if at != Vector2i.MAX and has_model("prop_camp"):
+			camp_node = MeshInstance3D.new()
+			camp_node.mesh = model_mesh("prop_camp")
+			camp_node.scale = Vector3.ONE * 1.5
+			camp_node.position = cell_pos(at)
+			add_child(camp_node)
+			ground_dirty = true      # izin üstüne binmesin
 	if main.unlocked.size() != unlocked_seen:
 		unlocked_seen = main.unlocked.size()
 		ground_dirty = true

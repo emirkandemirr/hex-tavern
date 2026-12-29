@@ -76,7 +76,17 @@ func _column(n: int) -> Control:
 	icons.add_theme_constant_override("separation", 0)
 	icons.custom_minimum_size.y = 26
 	v.add_child(icons)
-	cols[n] = {"bar": bar, "icons": icons}
+	var b := Button.new()          # onarılan kuleye haftada bir sayı söyletilir
+	b.text = "Söylet"
+	UIStyle.button(b, 14, "btn_main", Vector4(3, 2, 3, 4))
+	b.visible = false
+	b.pressed.connect(func():
+		if GameManager.stories.call_number(n):
+			UIStyle.sfx(self, "dice", -8.0)
+			refresh()
+			main.save_now.call_deferred())
+	v.add_child(b)
+	cols[n] = {"bar": bar, "icons": icons, "call": b}
 	return v
 
 
@@ -117,6 +127,7 @@ func refresh():
 		for i in c["icons"].get_children():
 			c["icons"].remove_child(i)
 			i.queue_free()
+		c["call"].visible = GameManager.stories.can_call()
 		var kinds: Array = at.get(n, [])
 		for k in kinds.slice(0, 2):
 			c["icons"].add_child(UIStyle.icon(k, 24))
@@ -129,6 +140,13 @@ func refresh():
 	else:
 		note.text = last + "Jetonların haftada yaklaşık %s getirir. Bu hafta gelen: %d. Yeşil çubuklar senin sayıların; sık gelen sayıyı en çok lazım olan mala taşı (sağ tık: geri al)." % [
 			", ".join(w.keys().map(func(k): return "%d %s" % [roundi(w[k]), GameManager.RES_TR[k]])), GameManager.week_stats["tokens"]]
+
+
+	var st = GameManager.stories
+	if st.can_call():
+		note.text += " Bu hafta kuleye bir sayı söyletebilirsin: sonraki %d atış o sayı gelir." % st.CALLS
+	elif st.called.get("left", 0) > 0:
+		note.text += " Kule sözünü dinliyor: %d atış daha %d." % [st.called["left"], st.called["n"]]
 
 
 func _process(_delta):
