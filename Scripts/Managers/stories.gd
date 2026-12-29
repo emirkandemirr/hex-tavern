@@ -4,7 +4,7 @@ extends RefCounted
 # Teklif ve sözler haftalık işlerle aynı yoldan geçer (GameManager.quest_offers, guest_lines.gd STORIES); iş adı "s_<kişi>_<bölüm>".
 
 const Lines = preload("res://Scripts/Managers/guest_lines.gd")
-const WINS := 2
+const WINS := 1
 const CHAPTERS := 3
 const DISHES := 2              # Nazmi 1: bu kadar ayrı yemekten
 const PORTIONS := 8            #          bu kadar porsiyon
@@ -243,7 +243,8 @@ func take_call() -> int:             # sıradaki atış; 0 = kule kendi atar
 func rows() -> Array:
 	return active().map(func(by):
 		var s: Dictionary = state[by]
-		var note := ""
+		var note: String = {"promise": ["ayrı yemekten porsiyon", "", "masası boş duruyor"], "rival": ["sisteki kampı aç", "", "veda sofrasına bira"],
+			"dice": ["ayrı kaynakta jeton", "bu hafta jeton isabeti", "%d taş, %d odun" % [REPAIR["stone"], REPAIR["wood"]]]}[by][s["done"]]
 		if by == "rival" and s["done"] == 1:
 			note = "bu hafta %d/%d bira" % [bank.beers_this_week(), s["goal"]]
 		elif by == "promise" and s["done"] == 1:

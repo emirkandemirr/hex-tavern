@@ -197,7 +197,7 @@ func finish():
 # ---------- kararlar: her çağrıda en fazla bir harcama ----------
 func act():
 	if not g.quest_offers.is_empty() and not no_quest:
-		var pick := rng.randi() % g.quest_offers.size()
+		var pick: int = rng.randi() % g.quest_offers.size()
 		if who == "usta" and OS.get_environment("GOREV") != "karisik": pick = 1 if g.feast.is_empty() else 0
 		for i in g.quest_offers.size():      # HIKAYE=0: hikâye almaz
 			if g.quest_offers[i]["id"].begins_with("s_"): pick = i if OS.get_environment("HIKAYE") != "0" else (i + 1) % g.quest_offers.size()

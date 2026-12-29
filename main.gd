@@ -199,10 +199,12 @@ func cell_trace(c: Vector2i) -> String:
 func luck_protected() -> bool:               # ilk bölge ve boştan sonraki bölge boş çıkmaz
 	return unlocked.is_empty() or str(unlocked.back()[2]) == ""
 
-# Kadir'in kampı: sisin kıyısında, tavernaya ne en yakın ne en uzak; göl, av ve bağ olmasın
+# Kadir'in kampı: sisin kıyısında, tavernanın sağında; göl, av ve bağ olmasın
 func camp_cells() -> Array:
 	var all = near_fog().filter(func(c): return not c in wild.values())
-	return all.slice(all.size() / 2, all.size() / 2 + 1)
+	all = all.slice(0, ceili(all.size() / 2.0))
+	all.sort_custom(func(a, b): return cell_to_world(a).x > cell_to_world(b).x)      # solda ve altta tabelaların arkasında kalıyor
+	return all.slice(0, 1)
 
 func roll_resource(c: Vector2i) -> String:
 	if (cell_hash(c) / 66) % 100 < 34 and not sure_cell(c):

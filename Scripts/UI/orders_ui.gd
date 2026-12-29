@@ -88,7 +88,7 @@ func rebuild():
 func make_slip(o: Dictionary) -> Control:
 	var b = Button.new()
 	UIStyle.button(b, 20, "card")
-	b.custom_minimum_size = Vector2(330, 58)
+	b.custom_minimum_size = Vector2(400 if o.has("vip") else 330, 58)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(_deliver.bind(o))
 	var row = HBoxContainer.new()

@@ -1,4 +1,6 @@
-# Misafir hikâyeleri (TASLAK, 28 Aralık 2026; kullanıcı onayı bekliyor)
+# Misafir hikâyeleri (ONAYLANDI 28 Aralık 2026, 0.9.2'de yapıldı)
+
+**Kod:** `Scripts/Managers/stories.gd`, sözler `guest_lines.gd` STORIES, fiş `Scripts/UI/story_ui.gd`, sınama `tests/test_hikaye.gd`. Geçerli sayılar kodda, sapmalar `KARARLAR.md` içinde.
 
 **İstek (kullanıcı):** "Görevlerin içini genişletmek lazım, biraz daha oyuncuyu tutmak lazım."
 

@@ -413,7 +413,7 @@ def sapka_nazmi(b):
     k = B(); k.frustum((0, 0, 0), .24, .25, .025, "timber", n=8, top="timber+"); k.frustum((0, 0, .025), .145, .14, .035, "wheat", n=8); k.frustum((0, 0, .06), .14, .1, .1, "timber+", n=8)
     q = [(0, 0), (.045, .06), (.07, .14), (.055, .23), (.015, .175), (-.012, .085)]; n = len(q)
     k.add([(.13 + u, d + v * .3, .03 + v) for d in (-.014, .014) for u, v in q], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], "cream+")
-    b.box((0, -.03, 1.0), (.09, .05, .09), "timber"); put(b, k, (0, -.05, .94), (PI / 2 - .35, 0, 0))
+    b.box((0, -.03, 1.0), (.09, .05, .09), "timber"); b.box((0, -.13, .86), (.3, .24, .03), "timber"); put(b, k, (0, -.17, .885), (.3, 0, 0), .8)
 def direk_fener(b): lamp_post(b, 0, 0, .62)
 def saksi(b):
     b.frustum((0, 0, 0), .09, .13, .17, "roof", n=8, top="dirt2-"); b.frustum((0, 0, .15), .14, .14, .03, "roof+", n=8, top="dirt2-")

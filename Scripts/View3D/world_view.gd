@@ -604,7 +604,7 @@ func sync():
 		if at != Vector2i.MAX and has_model("prop_camp"):
 			camp_node = MeshInstance3D.new()
 			camp_node.mesh = model_mesh("prop_camp")
-			camp_node.scale = Vector3.ONE * 1.5
+			camp_node.scale = Vector3.ONE * 0.62
 			camp_node.position = cell_pos(at)
 			add_child(camp_node)
 			ground_dirty = true      # izin üstüne binmesin

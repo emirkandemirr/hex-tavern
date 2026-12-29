@@ -77,8 +77,14 @@ func _column(n: int) -> Control:
 	icons.custom_minimum_size.y = 26
 	v.add_child(icons)
 	var b := Button.new()          # onarılan kuleye haftada bir sayı söyletilir
-	b.text = "Söylet"
-	UIStyle.button(b, 14, "btn_main", Vector4(3, 2, 3, 4))
+	b.text = "Seç"
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", preload("res://Assets/Fonts/baslik.tres"))
+	b.add_theme_font_size_override("font_size", 21)
+	for state in ["font_color", "font_pressed_color"]: b.add_theme_color_override(state, UIStyle.RED)
+	b.add_theme_color_override("font_hover_color", UIStyle.INK)
 	b.visible = false
 	b.pressed.connect(func():
 		if GameManager.stories.call_number(n):
