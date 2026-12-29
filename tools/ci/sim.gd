@@ -52,6 +52,7 @@ var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
 var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
 var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
+var feast_log := {}       # yıldız -> [tutan, kaçan]
 var feast_beer := 0       # şölene verilen bira
 var waiting := 0.0        # bekleyen sipariş x sn
 var picks_made := 0
@@ -161,6 +162,9 @@ func end_week():
 	if g.legend_shown and legend_week == 0: legend_week = g.week
 	var line := "%s %5d %6d %7d %6d %5d %7d %5d %6d %5d %4d %5d %3d %6d" % [who, g.week, income, spent, g.resources["gold"], s["beers"], s["orders"], s["failed"],
 		g.reputation, mini(g.goal_index + 1, g.GOALS.size()), g.workers_total, m.unlocked.size(), g.tavern_level, g.feast_stars]
+	if not g.feast_last.is_empty():
+		var fl: Array = feast_log.get_or_add(g.feast_last["stars"], [0, 0])
+		fl[int(not g.feast_last["ok"])] += 1
 	line += " %5s" % ("-" if g.feast_last.is_empty() else ("+%d" % g.feast_last["stars"] if g.feast_last["ok"] else "kaçtı"))
 	if OS.get_environment("AYRINTI") != "":
 		var f := {"wheat": 0, "wood": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}; var j := f.duplicate(); j["garson"] = 0; var bos := 0
@@ -192,6 +196,7 @@ func end_week():
 	if g.favors == g.FAVOR_MAX and not g.feast_offers.is_empty() and g.feast_offers[-1]["goods"] == "stone": g.reroll(); spent_favor += 1
 	for i in range(g.feast_offers.size() - 1, -1, -1):
 		if g.week <= no_feast: break
+		if OS.get_environment("DAVET") != "" and i != int(OS.get_environment("DAVET")) - 1: continue      # DAVET=1|2|3: hep o yıldız
 		if g.accept_feast(i): break
 	if g.week_flow_pending(): g.skip_feast()
 	if g.week_flow_pending(): fail("hafta sonu akışı takıldı"); finish(); return
@@ -211,6 +216,7 @@ func finish():
 	print("HIKAYE %s" % ", ".join(g.stories.state.keys().map(func(k): return "%s %d%s" % [k, g.stories.state[k]["done"], "+" if g.stories.state[k]["on"] else ""])))
 	if g.inns.now == "borc": print("BORC %s bitti hafta %d kalan %d" % [who, g.inns.won, g.inns.debt])
 	if g.inns.now == "liman": print("LIMAN %s satis %d bitti hafta %d" % [who, g.inns.sold, g.inns.won])
+	print("SOLEN %s" % [feast_log])
 	print("OLAY %d" % picks_made)
 	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],

@@ -98,7 +98,7 @@ func refresh():
 		r["label"].add_theme_color_override("font_color", UIStyle.INK if left > 0 else UIStyle.GREEN)
 		r["bar"].max_value = maxi(total, 1)
 		r["bar"].value = total - left
-		var n = mini(GameManager.resources[res], left)
+		var n = GameManager.feast_room(kind)
 		r["btn"].visible = left > 0
 		r["btn"].text = "Ver %d" % n if n > 0 else "Ver"
 		r["btn"].disabled = n == 0
@@ -110,11 +110,13 @@ func refresh():
 	last_goods = f["goods_left"]
 	token.visible = f["goods_left"] > 0
 	hold_btn.visible = f["beer_left"] > 0
-	hold_btn.text = "Birayı şölene ayır: %s" % ("Açık" if f["hold"] else "Kapalı")
+	hold_btn.text = "Şölene ayır: %s" % ("Açık" if f["hold"] else "Kapalı")
 	if f["beer_left"] == 0 and f["goods_left"] == 0:
 		note.text = "Sofra hazır! Yıldızlar hafta sonunda."
 	elif f["goods_left"] > 0:
-		note.text = "gelince %s ihtiyacı %d azalır" % [GameManager.RES_TR[f["goods"]], 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT]
+		note.text = "gelince %s ihtiyacı %d azalır" % [GameManager.RES_TR[f["goods"]], GameManager.feast_luck()]
+		if f["fresh"]:
+			note.text += "\nBu hafta toplanan sayılır."
 	else:
 		note.text = "%s tamam, sıra birada." % GameManager.ORDER_NAMES[f["goods"]]
 	reset_size.call_deferred()

@@ -1,4 +1,4 @@
-# Geç oyun: denk şölenler ve büyük yapılar (TASLAK, 29 Aralık 2026, kullanıcı onayı bekliyor)
+# Geç oyun: denk şölenler ve büyük yapılar (ONAYLI, 29 Aralık 2026; A bölümü 0.9.11'de yapıldı)
 
 **Neden:** kullanıcı 17. haftada 58.459 altın, 7.831 taş, 5.448 odun biriktirdi; "her görevi çat diye bitirebiliyorum, şölenleri de" dedi. Sayılar öneridir, ölçülmedi.
 
@@ -9,13 +9,15 @@
 
 | Davet | Bira (en iyi haftanın payı) | Mal (en iyi haftada toplananın payı) |
 |---|---|---|
-| 1 yıldız | %30 | %40 |
-| 2 yıldız | %55 | %70 |
-| 3 yıldız | %80 | %100 |
+| 1 yıldız | %35 | %50 |
+| 2 yıldız | %70 | %85 |
+| 3 yıldız | %100 | %120 |
 
 - **Mal o hafta toplanır:** depodaki eski yığın şölene sayılmaz (Gece Kervanı'nın bugünkü kuralı). Bira depodan verilebilir.
 - **Damak Tadı:** en iyi haftadaki servisin %25'i, en az bugünkü sayı. **Kadir:** en iyi haftanın %10 fazlası; kışın yine düşer.
 - Zar ve söz görevleri aynı kalır, onlar güce bağlı değil.
+- **Ölçümden sonra:** taslak paylarla (%30/55/80, %40/70/100) 2 yıldız %99, 3 yıldız %85 tutuyordu, yükseltildi. Güce bakma 9. haftada başlar: ilk yılda usta botu %22 yavaşlatıyordu. Kadir en iyi haftanın kendisini ister (%10 fazlası değil). Buğday payı %15/30/40, çünkü biraya da gider. Uğurlu sayı ihtiyacın %4'ünü siler (en az 3). Mal ve bira hafta sonunda kendiliğinden verilir ("Şölene ayır" açıksa).
+- **Sonuç (`yigan`, 24 hafta, 6 tohum):** 3 yıldız %66, 2 yıldız %95 tutuyor. Usta ve acemi ilk 8 haftada +%1 ve +%2. Elde 24. haftada hâlâ 13-31 bin altın kalıyor (hep 3 yıldız alanda): B bölümü gerekli.
 - Süren şölen ve görev eski sayısıyla biter.
 
 ## B. Büyük yapılar

@@ -175,6 +175,7 @@ func start_next_week(chosen: String):
 	var told = quest_last
 	quest_last = {}
 	beers_last_week = beers_this_week()
+	keep_week()
 	perk = chosen
 	perk_offer = []
 	feast_last = {}
@@ -241,13 +242,70 @@ var medal_offer: Array = []       # doluysa seçim bekleniyor
 var feast_last: Dictionary = {}   # biten haftanın sonucu {ok, stars}
 var legend_shown := false
 
+# Hanın gücü: son üç haftanın kaydı. Şölen ve görev hedefleri en iyisine bakar, bir hafta az üretmek hedefi düşürmez.
+# (studio/tasarim/buyuk_isler.md A) Eski sayılar alt sınırdır.
+const FORM_WEEKS = 3
+const FEAST_SHARE = {"beer": [0.35, 0.7, 1.0], "goods": [0.5, 0.85, 1.2], "wheat": [0.15, 0.3, 0.4]}      # buğday biraya da gider
+const LUCK_SHARE = 0.04             # uğurlu sayı ihtiyacın bu kadarını siler, en az FEAST_LUCK_AMOUNT
+const COOK_SHARE = 0.25
+const RIVAL_SHARE = 1.0
+const FORM_FROM = 9                 # ilk yıl (8 hafta) eski sayılarla: han daha kuruluyor
+var form: Array = []                # [{week, beers, served, wood, stone, wheat}], en yenisi sonda
+
+func keep_week():
+	var w = {"week": week, "beers": beers_this_week(), "served": stats["served"] - week_stats["served_start"]}
+	for k in ["wood", "stone", "wheat"]:
+		w[k] = week_stats[k]
+	form.append(w)
+	form = form.slice(-FORM_WEEKS)
+
+# En iyi hafta, for_week'in mevsimine çevrilmiş: kışın sonbahardaki kadar istenmez
+func strength(kind: String, for_week: int) -> float:
+	if for_week < FORM_FROM:
+		return 0.0
+	var grows = {"beers": "wheat", "served": "wheat"}.get(kind, kind)
+	var best = 0.0
+	for w in form:
+		best = maxf(best, w[kind] * minf(1.0, seasons.mult(grows, for_week) / seasons.mult(grows, w["week"])))
+	return best
+
+func form_from_save(data: Dictionary):
+	form = []
+	for w in data.get("form", []):
+		var clean = {}
+		for k in ["week", "beers", "served", "wood", "stone", "wheat"]:
+			clean[k] = int(w.get(k, 0))
+		form.append(clean)
+	if form.is_empty() and int(data.get("beers_last_week", 0)) > 0:      # 0.9.11'den önceki kayıt: elde yalnız geçen hafta var
+		var made = data.get("made_last", {})
+		form.append({"week": week - 1, "beers": int(data["beers_last_week"]), "served": int(data["beers_last_week"]),
+			"wood": int(made.get("wood", 0)), "stone": int(made.get("stone", 0)), "wheat": int(made.get("wheat", 0))})
+
+func feast_luck() -> int:
+	var base = 5 if "lucky" in medals else FEAST_LUCK_AMOUNT
+	return base if feast.is_empty() else luck_of(feast)
+
+func luck_of(f: Dictionary) -> int:
+	var base = 5 if "lucky" in medals else FEAST_LUCK_AMOUNT
+	return maxi(base, roundi(f["goods_total"] * LUCK_SHARE * base / FEAST_LUCK_AMOUNT))
+
+# Şölene şimdi verilebilecek mal. fresh: yalnız bu hafta toplanan sayılır, depodaki eski yığın değil.
+func feast_room(kind: String) -> int:
+	if feast.is_empty():
+		return 0
+	var res = "beer" if kind == "beer" else feast["goods"]
+	var n = mini(resources[res], feast[kind + "_left"])
+	if kind == "goods" and feast["fresh"]:
+		n = mini(n, week_stats[res] - feast["given"])
+	return maxi(0, n)
+
 func make_feast(m: int, goods: String, lucky: int) -> Dictionary:
 	var s = mini(feast_stars, FEAST_TARGET)
 	var k = 1.0 + FEAST_GOODS_STEP * s
 	var beer = roundi(FEAST_BEER * k * m)
 	var total = roundi(FEAST_GOODS * k * m * (FEAST_STONE if goods == "stone" else 1.0))
 	return {"stars": m, "gold": roundi(FEAST_GOLD * (1.0 + FEAST_GOLD_STEP * s) * m / 50.0) * 50,
-		"beer": beer, "beer_left": beer, "goods": goods, "goods_total": total, "goods_left": total, "lucky": lucky, "hold": true}
+		"beer": beer, "beer_left": beer, "goods": goods, "goods_total": total, "goods_left": total, "lucky": lucky, "hold": true, "fresh": true, "given": 0}
 
 func draw_feast_offers():
 	feast_offers = []
@@ -259,6 +317,14 @@ func draw_feast_offers():
 			var n = roundi(f["beer" if part == "beer" else "goods_total"] * k)
 			f["beer" if part == "beer" else "goods_total"] = n
 			f[part + "_left"] = n
+	for f in feast_offers:      # hanın gücüne denk
+		var i = f["stars"] - 1
+		var next = week + 1 if week_pending else week
+		var share = FEAST_SHARE["wheat" if f["goods"] == "wheat" else "goods"][i]
+		f["beer"] = maxi(f["beer"], roundi(strength("beers", next) * FEAST_SHARE["beer"][i]))
+		f["goods_total"] = maxi(f["goods_total"], roundi(strength(f["goods"], next) * share / 5.0) * 5)
+		f["beer_left"] = f["beer"]
+		f["goods_left"] = f["goods_total"]
 
 func can_accept_feast(i: int) -> bool:
 	return feast.is_empty() and i >= 0 and i < feast_offers.size() and resources["gold"] >= feast_offers[i]["gold"]
@@ -280,8 +346,10 @@ func give_feast(kind: String) -> int:
 	if feast.is_empty() or not kind in ["beer", "goods"]:
 		return 0
 	var res = "beer" if kind == "beer" else feast["goods"]
-	var n = clampi(resources[res], 0, feast[kind + "_left"])
+	var n = feast_room(kind)
 	if n > 0:
+		if kind == "goods":
+			feast["given"] += n
 		feast[kind + "_left"] -= n
 		add_resource(res, -n)
 		if kind == "beer":
@@ -314,6 +382,9 @@ func draw_medal_offer():
 func resolve_feast():
 	if feast.is_empty():
 		return
+	if feast["hold"]:      # hafta sonunda eldeki kendiliğinden sofraya gider
+		for kind in ["goods", "beer"]:
+			give_feast(kind)
 	var f = feast
 	feast = {}
 	var ok = f["beer_left"] == 0 and f["goods_left"] == 0
@@ -341,7 +412,7 @@ func week_flow_pending() -> bool:
 func feast_from_save(d) -> Dictionary:
 	if not d is Dictionary or not d.get("goods", "") in ["wood", "stone", "wheat"]:
 		return {}
-	var f = {"goods": d["goods"], "hold": bool(d.get("hold", true))}
+	var f = {"goods": d["goods"], "hold": bool(d.get("hold", true)), "fresh": bool(d.get("fresh", false)), "given": int(d.get("given", 0))}
 	for k in ["stars", "gold", "beer_left", "goods_left", "lucky"]:
 		f[k] = int(d.get(k, 0))
 	f["beer"] = int(d.get("beer", f["beer_left"]))
@@ -413,7 +484,7 @@ func make_quest(id: String, quote: String, target := 0, last := 0, seen := 0, it
 		q["item"] = item
 	match id:
 		"promise": q.merge({"condition": "Hafta sonuna kadar en az %d masaya servis yap, en çok %d masa kızıp kalkabilir." % [PROMISE_ORDERS, PROMISE_MISSES], "reward": 1})
-		"rival": q.merge({"condition": "Bu hafta en az %d bira sat, şölene verdiğin de sayılır. (Geçen\u00a0hafta:\u00a0%d)" % [target, last], "reward": 2, "penalty": "gelecek hafta müşterinin dörtte biri ona gider"})
+		"rival": q.merge({"condition": "Bu hafta en az %d bira sat, şölene verdiğin de sayılır. (En\u00a0iyi\u00a0haftan:\u00a0%d)" % [target, last], "reward": 2, "penalty": "gelecek hafta müşterinin dörtte biri ona gider"})
 		"dice": q.merge({"condition": "8, 10 veya 12 seç. Zar kulesi hafta sonuna kadar o sayıyı %d kez atmalı." % DICE_HITS, "choices": DICE_CHOICES})
 		"cook": q.merge({"condition": "Hafta sonuna kadar en az %d porsiyon %s sun. Menüde asılı kalsın." % [target, RECIPES[item]["name"]], "reward": 1})
 		"caravan": q.merge({"condition": "Bu hafta topladığın %s kervana ver, miktarı seç. (Geçen\u00a0hafta:\u00a0%d)" % [{"wood": "odunu", "stone": "taşı"}[item], last],
@@ -429,12 +500,15 @@ func task_terms(id: String) -> Dictionary:
 	match id:
 		"cook":
 			var food = menu.filter(func(r): return not RECIPES[r].get("drink", false))
-			return {} if food.is_empty() else {"item": food.pick_random(), "target": clampi(ceili(beers_last_week * 0.12), COOK_QTY[0], COOK_QTY[1])}
+			return {} if food.is_empty() else {"item": food.pick_random(), "target": maxi(clampi(ceili(beers_last_week * 0.12), COOK_QTY[0], COOK_QTY[1]), roundi(strength("served", week) * COOK_SHARE))}
 		"caravan", "fallow":
 			var item = "wood" if resources["wood"] < resources["stone"] else "stone"
 			var last = int(made_last.get(item, 0))
 			return {} if last < CARAVAN_MIN else {"item": item, "last": last, "seen": week_stats[item]}
-	return {"target": rival_target(beers_last_week), "last": beers_last_week, "seen": beers_this_week()}
+	var best = beers_last_week
+	for w in form:
+		best = maxi(best, w["beers"])
+	return {"target": maxi(rival_target(beers_last_week), ceili(strength("beers", week) * RIVAL_SHARE)), "last": best, "seen": beers_this_week()}
 
 func _quest_week(w: int) -> int:       # olay haftasında gelmezler: kapıda iki iş birden olmasın
 	return w + int(happenings.is_week(w))
@@ -1219,7 +1293,7 @@ func save_game(extra: Dictionary):
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
 		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(), "happening": happenings.to_save(), "inn": inns.to_save(),
-		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
+		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last, "form": form,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
 		"feasts_failed": feasts_failed, "medals": medals, "medal_offer": medal_offer, "feast_last": feast_last, "legend_shown": legend_shown,
@@ -1300,6 +1374,7 @@ func load_game() -> Dictionary:
 	for k in data.get("week_stats", {}):
 		if k in week_stats:
 			week_stats[k] = int(data["week_stats"][k])
+	form_from_save(data)
 	made_last = {}
 	for k in data.get("made_last", {}):
 		made_last[k] = int(data["made_last"][k])
@@ -1388,6 +1463,7 @@ func clear():
 	last_roll = 0
 	stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
 	reset_week_stats()
+	form = []
 	made_last = {}
 	workers_total = 0
 
@@ -1448,6 +1524,6 @@ func zar_sonucu_islesin(sayi: int, chosen := false):      # chosen: oyuncu söyl
 		quest["hits"] += 1
 		quest_changed.emit()
 	if is_feast_luck(sayi):
-		feast["goods_left"] = maxi(0, feast["goods_left"] - (5 if "lucky" in medals else FEAST_LUCK_AMOUNT))
+		feast["goods_left"] = maxi(0, feast["goods_left"] - feast_luck())
 		feast_changed.emit()
 	emit_signal("zar_atildi", sayi)

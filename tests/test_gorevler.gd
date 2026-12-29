@@ -56,7 +56,7 @@ func test_gelis(t):
 	arrive(g)
 	t.ok(g.quest_offers.map(func(o): return o["id"]) == IDS and not t.paused, "üç misafir, oyun durmadan")
 	t.ok(m.guests.waiting.size() == 3 and m.get_node("WorldMap/Tavern").guests_alive == 0, "kapıda üç kişi, müşteri sayımına girmez")
-	t.ok("en az 100 bira" in g.quest_offers[1]["condition"] and "hafta:\u00a0100" in g.quest_offers[1]["condition"], g.quest_offers[1]["condition"])
+	t.ok("en az 100 bira" in g.quest_offers[1]["condition"] and "haftan:\u00a0100" in g.quest_offers[1]["condition"], g.quest_offers[1]["condition"])
 	m = await reopen(t)
 	t.ok(g.quest_offers.size() == 3 and m.guests.waiting.size() == 3 and not g.quest_due, "teklifler kayıttan")
 	var quotes = g.quest_offers.map(func(o): return o["quote"])

@@ -326,7 +326,7 @@ const FEAST_NAMES := {1: "Küçük şölen", 2: "Büyük şölen", 3: "Görkemli
 
 func show_offers():
 	sum_box.add_child(_lbl("Şölen davetleri", 34, true))
-	sum_box.add_child(_lbl(fame_text() + ". Altını şimdi öde, bira ve malı hafta içinde ver.", 20))
+	sum_box.add_child(_lbl(fame_text() + ". Altını şimdi öde. Malı o hafta topla, depodaki eski mal sayılmaz.", 20))
 	var row = _row(14)
 	var best := -1      # kırmızı düğme yalnız parası yeten en büyük davette
 	for i in GameManager.feast_offers.size():
@@ -360,11 +360,11 @@ func offer_card(i: int, main_choice: bool) -> Control:
 	v.add_child(needs)
 	needs.add_child(need_row("gold", f["gold"]))
 	needs.add_child(need_row("beer", f["beer"]))
-	needs.add_child(need_row(f["goods"], f["goods_total"]))
+	needs.add_child(need_row(f["goods"], f["goods_total"], true))
 	var luck = HBoxContainer.new()
 	luck.add_theme_constant_override("separation", 12)
 	luck.add_child(Art.Token.new(f["lucky"], 54 + 6 * UIStyle.small))
-	var amount = 5 if "lucky" in GameManager.medals else GameManager.FEAST_LUCK_AMOUNT
+	var amount = GameManager.luck_of(f)
 	luck.add_child(UIStyle.text("gelince ihtiyaç\n%d %s azalır" % [amount, GameManager.RES_TR[f["goods"]]], 18, true))
 	needs.add_child(luck)
 	var foot = HBoxContainer.new()
@@ -387,7 +387,7 @@ func offer_card(i: int, main_choice: bool) -> Control:
 	return card
 
 # İkon + ihtiyaç; altında eldeki miktar ve yetip yetmediği. Altın hemen gerekir, ötekiler hafta içinde toplanır.
-func need_row(res: String, need: int) -> Control:
+func need_row(res: String, need: int, fresh := false) -> Control:      # fresh: depodaki sayılmaz
 	var have: int = GameManager.resources[res]
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -397,6 +397,12 @@ func need_row(res: String, need: int) -> Control:
 	row.add_child(v)
 	v.add_child(UIStyle.text("%d %s" % [need, GameManager.RES_TR[res]], 24, true, true))
 	var low = UIStyle.text("Eldeki %d, " % have + ("yeter" if have >= need else "%d eksik" % (need - have)), 18, true)
+	if fresh:
+		var best := 0
+		for w in GameManager.form:
+			best = maxi(best, w[res])
+		low.text = "En iyi haftan: %d" % best if best > 0 else "bu hafta toplanacak"
+		have = 0
 	low.add_theme_color_override("font_color", UIStyle.GREEN if have >= need else (UIStyle.RED if res == "gold" else UIStyle.INK))
 	v.add_child(low)
 	return row
