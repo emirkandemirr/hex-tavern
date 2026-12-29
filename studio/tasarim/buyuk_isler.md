@@ -1,4 +1,4 @@
-# Geç oyun: denk şölenler ve büyük yapılar (ONAYLI, 29 Aralık 2026; A bölümü 0.9.11'de yapıldı)
+# Geç oyun: denk şölenler ve büyük yapılar (ONAYLI, 29 Aralık 2026; A bölümü 0.9.11'de, Su Kemeri 0.9.12'de yapıldı)
 
 **Neden:** kullanıcı 17. haftada 58.459 altın, 7.831 taş, 5.448 odun biriktirdi; "her görevi çat diye bitirebiliyorum, şölenleri de" dedi. Sayılar öneridir, ölçülmedi.
 
@@ -33,6 +33,8 @@ Kasabadan sonra açılır. Aynı anda biri yapılır, her biri üç aşama, haft
 - Üçü bitince Dört Köy Sofrası ekranında yapıların adı da geçer. Hedef zincirine zorunlu halka eklenmez.
 - **Borçlu Han:** borç bitmeden büyük yapı başlamaz.
 - **Görünüm:** üç yapının üçer aşaması için yeni model gerekir; Blender'da kendi paletimizle yapılır, yeni renk ve dış varlık yok.
+
+- **Su Kemeri (0.9.12):** taş 600/1.000/1.400. Aşama ödendiği andan başlayarak bir hafta sürer. Bağlı yolun, evin ya da tarlanın yanına kurulur (yalnız yol denince botta yer kalmadı). Kemer varken kış şöleni de küçülmez.
 
 ## Dilimler
 1. A bölümü (küçük, model istemez).

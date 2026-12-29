@@ -121,3 +121,4 @@
 | 2026-12-29 | "Dağ ve Liman'a geç": 2. dilim 0.9.10. Taslak sayılar ölçümde %25 sınırının içinde kaldı, değişmedi. Limanda satılmayan pay haftanın ikinci gelişine kalır | kullanıcı |
 | 2026-12-29 | Kullanıcının kaydı (17. hafta, 58 bin altın) ve "her görevi çat diye bitirebiliyorum" yorumu: güce denk şölen/görev ve üç büyük yapı taslağı (`tasarim/buyuk_isler.md`). Onaysız koda geçilmez. Geç oyun bundan sonra `yigan` botla ölçülür | kullanıcıda |
 | 2026-12-29 | "Şölenlerle başla": büyük yapılar tasarımı onaylandı, denk şölen ve görev 0.9.11. Paylar ölçümle ayarlandı (`buyuk_isler.md`) | kullanıcı |
+| 2026-12-29 | "Su Kemeri'ne geç": büyük yapıların 2. dilimi 0.9.12 | kullanıcı |

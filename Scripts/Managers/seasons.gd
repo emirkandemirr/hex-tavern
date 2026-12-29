@@ -41,6 +41,8 @@ func mult(what: String, week: int = bank.week) -> float:
 	if not on:
 		return 1.0
 	var s: Dictionary = ALL[now(week)]
+	if what in ["wheat", "grape"] and s["hard"].has(what) and bank.work_built("aqueduct"):
+		return 1.0
 	return s["good"].get(what, 1.0 if gentle(week) else s["hard"].get(what, 1.0))
 
 
@@ -61,6 +63,8 @@ func beer_form() -> float:
 
 func words(week: int = bank.week) -> String:
 	var s: Dictionary = ALL[now(week)]
+	if now(week) == "winter" and bank.work_built("aqueduct"):
+		return "%s: %s, su kemeri tarlaları koruyor." % [s["name"], s["good_text"]]
 	return "%s: %s." % [s["name"], s["good_text"] if gentle(week) else s["good_text"] + ", " + s["hard_text"]]
 
 
@@ -68,4 +72,4 @@ func words(week: int = bank.week) -> String:
 func forecast() -> String:
 	if now(bank.week + 1) != now():
 		return "Haftaya mevsim değişiyor\n" + words(bank.week + 1)
-	return "Kışa bir hafta kaldı. Buğday biriktir." if now() == "autumn" else ""
+	return "Kışa bir hafta kaldı. Buğday biriktir." if now() == "autumn" and not bank.work_built("aqueduct") else ""

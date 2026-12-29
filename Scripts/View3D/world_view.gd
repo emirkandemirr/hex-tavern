@@ -1007,6 +1007,11 @@ func update_view(n: Node2D, v: Dictionary):
 			set_model(v, want)
 			v["ghost"] = false
 			v["smoke"].position = sp.position + to2(model_top(v["model_node"]))
+	elif v["kind"] == "building_aqueduct_3" and main.current_ghost != n:      # süren aşamanın modeli
+		var want := "building_aqueduct_%d" % n.get_meta("step", 3)
+		if v["model"] != want and has_model(want):
+			set_model(v, want)
+			v["ghost"] = false
 	elif v["kind"] == "building_tavern":      # kasabada han da büyür, meydanın en yükseği kalır
 		var big := 1.12 if GameManager.stage >= 2 else 1.0
 		root.scale *= big

@@ -8,7 +8,7 @@ const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const HOUSE := "res://Scenes/Buildings/House.tscn"
 const KINDS := ["building_house_a", "building_house_b", "building_house_c"]
 const GATE_RING := 4            # kapı, tavernadan bu kadar uzaktaki yol hücresinin dış kenarında: ilerideki sur çizgisi
-const PLACES := {"barracks": "building_barracks", "gate": "building_gate", "market": "building_market", "bakers": "building_guild_bakers", "coopers": "building_guild_coopers",
+const PLACES := {"aqueduct": "building_aqueduct_3", "barracks": "building_barracks", "gate": "building_gate", "market": "building_market", "bakers": "building_guild_bakers", "coopers": "building_guild_coopers",
 	"carpenters": "building_guild_carpenters", "dicers": "building_guild_dicers", "minstrels": "building_guild_minstrels"}
 
 signal changed                 # yol ya da ev değişti: görünüm yeniden kurulur
@@ -143,6 +143,8 @@ func describe(c: Vector2i) -> String:
 		s = "Şehir kapısı. Surlar: %d/3 kol" % GameManager.army.WALLS.keys().filter(GameManager.army.whole).size()
 	elif p["id"] == "barracks":
 		s = "Kışla: %d/%d takım" % [GameManager.army.teams.size(), GameManager.army.MAX_TEAMS]
+	elif GameManager.WORKS.has(p["id"]):
+		s = "%s, %d/3 aşama" % [GameManager.WORKS[p["id"]]["name"], GameManager.works.get(p["id"], 0)] if not GameManager.work_built(p["id"]) else GameManager.WORKS[p["id"]]["name"]
 	elif p["id"] != "house":
 		s = GameManager.DISTRICTS[p["id"]]["name"]
 	return s + "\nTıkla: bedava taşı"
@@ -161,6 +163,10 @@ func why(id: String, c: Vector2i) -> String:
 		if c in front():
 			return "Tavernanın önü meydan kalsın. Pazarı onun yanına kur."
 		return "" if near(c).any(func(n): return linked.has(n) or n in front()) else "Pazar meydana ya da yola komşu olur."
+	if GameManager.WORKS.has(id):
+		var farms := get_tree().get_nodes_in_group("resources").filter(func(r): return r.resource_type == "wheat").map(func(r): return main.global_to_cell(r.get_node("Sprite2D").global_position))
+		var ok := near(c).any(func(n): return linked.has(n) or not house_at(n).is_empty() or n in farms)
+		return "" if ok else "%s bağlı bir yolun, bir evin ya da tarlanın yanına kurulur." % GameManager.WORKS[id]["name"]
 	if id == "barracks":
 		return "" if near(c).any(func(n): return linked.has(n) or not house_at(n).is_empty()) else "Kışla bağlı bir yolun ya da bir evin yanına kurulur."
 	if PLACES.has(id):
@@ -177,6 +183,8 @@ func cost(id: String) -> Dictionary:
 		"market": return GameManager.MARKET_COST
 		"gate": return GameManager.gate_cost()
 		"barracks": return GameManager.army.masons(GameManager.army.BARRACKS_COST)
+	if GameManager.WORKS.has(id):
+		return GameManager.work_cost(id)
 	return GameManager.district_cost()
 
 
@@ -191,6 +199,9 @@ func start(id: String):
 		return
 	if id == "barracks" and (not GameManager.army.open() or GameManager.army.barracks):
 		return
+	if GameManager.WORKS.has(id) and GameManager.why_work(id) != "":
+		main.error(GameManager.why_work(id))
+		return
 	if id == "gate" and (GameManager.stage < 3 or GameManager.gate):
 		return
 	if id == "gate" and not linked.keys().any(func(c): return ring(c) == GATE_RING):
@@ -201,6 +212,12 @@ func start(id: String):
 		return
 	if not GameManager.can_afford(cost(id)):
 		main.error(main.missing_text(cost(id)))
+		return
+	if places.any(func(p): return p["id"] == id):      # büyük yapının sonraki aşaması: yeri belli
+		if GameManager.WORKS.has(id):
+			GameManager.spend(cost(id))
+			GameManager.start_work(id)
+			_work_begins(id)
 		return
 	if main.is_menu_open:
 		main.toggle_build_menu()
@@ -253,6 +270,9 @@ func place():
 				main.tips.notify("Kışla kuruldu. Ordu tahtasından gönüllü topla.", "iyi")
 			elif id == "gate":
 				main.tips.notify("Şehir kapısı dikildi. Misafirler artık buradan girer.", "iyi")
+			elif GameManager.WORKS.has(id):
+				GameManager.start_work(id)
+				_work_begins(id)
 			else:
 				GameManager.build_district(id)
 				main.tips.notify("%s mahallesi kuruldu. %s" % [GameManager.DISTRICTS[id]["name"], GameManager.DISTRICTS[id]["text"]], "iyi")
@@ -266,6 +286,43 @@ func place():
 		main.play_sfx("build", -3.0)
 	refresh()
 	main.save_now.call_deferred()
+
+
+func _work_begins(id: String):
+	main.play_sfx("build", -3.0)
+	main.tips.notify("%s: %d. aşama başladı. %d işçi bir hafta şantiyede." % [GameManager.WORKS[id]["name"], GameManager.works[id] + 1, GameManager.WORK_CREW], "iyi")
+	refresh()
+	main.save_now.call_deferred()
+
+
+func work_finished(id: String, step: int):
+	var w: Dictionary = GameManager.WORKS[id]
+	refresh()
+	for p in places:
+		if p["id"] == id:
+			FXLib.confetti(p["node"], Vector2(0, -40))
+	main.play_sfx("chime")
+	main.tips.notify("%s bitti! %s" % [w["name"], w["text"].replace("Bitince b", "Artık b")] if GameManager.work_built(id) else "%s: %d. aşama bitti. İşçiler tarlaya döndü." % [w["name"], step], "iyi")
+	main.save_now.call_deferred()
+
+
+# Süren işin yeri; yoksa Vector2.INF
+func site() -> Vector2:
+	for p in places:
+		if p["id"] == GameManager.work.get("id", ""):
+			return p["node"].global_position
+	return Vector2.INF
+
+
+var _dust := 0.0
+
+func _process(dt: float):
+	if GameManager.work.is_empty() or GameManager.is_evening():
+		return
+	_dust += dt
+	if _dust > 1.6 and site() != Vector2.INF:      # şantiyede çalışıldığı belli olsun
+		_dust = 0.0
+		FXLib.burst(main.world_map, main.world_map.to_local(site()) + Vector2(randf_range(-28, 28), -18), UIStyle.CREAM, 6, 60.0, 0.18)
 
 
 func cancel():
@@ -323,6 +380,11 @@ func refresh():
 	GameManager.market = places.any(func(p): return p["id"] == "market")
 	GameManager.gate = not gate().is_empty()
 	GameManager.army.barracks = places.any(func(p): return p["id"] == "barracks")
+	for p in places:
+		if GameManager.WORKS.has(p["id"]):      # süren aşama 3 değilse iskelesiyle görünür; suyun akması işin bitmesini bekler
+			var step: int = GameManager.works.get(p["id"], 0)
+			p["node"].set_meta("step", 3 if step >= 3 else maxi(1, mini(2, step + int(GameManager.work.get("id", "") == p["id"]))))
+	main.assign_builders()
 	for i in houses.size():      # kasabada üç evden ikisi, şehirde hepsi iki kata çıkar
 		houses[i]["node"].set_meta("tall", GameManager.stage >= 3 or GameManager.stage == 2 and i % 3 != 2)
 	GameManager.road_length = linked.size()

@@ -25,8 +25,11 @@ const BOSTA = "bos"
 # Garson içeride çalışır (GameManager.tick_waiters): haritada görünmez, boştaki gibi tavernadadır
 const GARSON = "garson"
 
+# Şantiyedeki işçi (GameManager.work): işi durur, şantiyeye yürür. INF = şantiyede değil
+var santiye := Vector2.INF
+
 func bosta() -> bool:
-	return assigned_job in [BOSTA, GARSON] or GameManager.on_break(assigned_job)
+	return santiye != Vector2.INF or assigned_job in [BOSTA, GARSON] or GameManager.on_break(assigned_job)
 
 # İş değişir; eldeki yük ya da yarım toplama önce teslim edilir
 func is_ver(meslek: String):
@@ -41,6 +44,15 @@ func is_ver(meslek: String):
 			eve_don()
 	else:
 		sabah()
+
+func santiyeye(yer: Vector2):
+	if santiye == yer:
+		return
+	santiye = yer
+	if yer == Vector2.INF or tasinan_miktar > 0 or current_state in [State.HARVESTING, State.RETURNING]:
+		return
+	visible = true
+	eve_don()
 
 # -- HAFIZA VE GÖRSEL --
 var tasinan_kaynak_turu = ""
@@ -84,7 +96,7 @@ func _physics_process(delta):
 			if not GameManager.is_evening() and not bosta():
 				sabah()
 			else:
-				move_and_check_arrival(teslim_noktasi(home_base), delta, "home")
+				move_and_check_arrival(teslim_noktasi(home_base) if santiye == Vector2.INF else santiye, delta, "home")
 
 		State.RESTING:
 			# hepsi aynı anda kapıdan çıkmasın

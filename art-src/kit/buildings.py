@@ -985,6 +985,59 @@ def barracks():
     lamp_post(b, -.54, -.10, .46, .08)
     return b
 
+def aqueduct(step):
+    """Su Kemeri, üç aşama. 1: iki ayak ve iskele, 2: ayaklar ve ilk kemerler, 3: akan su. Kemer X boyunca, su soldaki havuza düşer."""
+    b = K(); X = (-.42, -.02, .38); y, d = .10, .24; zs, za = .50, .74          # ayak x'leri; kemer başlangıcı, oluk tabanı
+    r = .5 * (X[1] - X[0]) - .055
+    def pier(x, h):
+        b.box((x, y, .05), (.23, d + .12, .10), S2); n = max(1, round(h / .10))
+        for i in range(n):
+            z = .10 + (h - .10) * (i + .5) / n
+            b.box((x, y, z), (.155 - .008 * (i % 2), d - .010 * (i % 2), (h - .10) / n), ST)
+    def scaffold(x0, x1, h):
+        for x in (x0, x1):
+            for s in (-1, 1): b.box((x, y + s * .20, h / 2), (.028, .028, h), T)
+        for z in (h * .52, h * .95):
+            b.box(((x0 + x1) / 2, y - .20, z), (x1 - x0 + .10, .024, .024), WD); b.box(((x0 + x1) / 2, y - .165, z + .018), (x1 - x0 + .06, .10, .016), WD)
+        b.beam((x0, y - .215, .02), (x1, y - .215, h * .5), .020, T)
+    def blocks(x, yy, n):
+        for i in range(n): b.box((x + (i % 3) * .105 - .1, yy + .02 * (i % 2), .04 + .08 * (i // 3)), (.095, .11, .075), ST, rot=(0, 0, .12 * ((i * 7) % 3 - 1)))
+    def arches(xs):
+        for k in xs:
+            c = (X[k] + X[k + 1]) / 2; arch(b, c, y, zs, r + .02, d, "stone+", n=7, t=.07)
+            n = 6                                                     # kemerle oluk arası dolgu
+            for i in range(n):
+                u = -r - .055 + (2 * r + .11) * (i + .5) / n; q = max(0, (r + .04) ** 2 - u * u) ** .5
+                b.box((c + u, y, (zs + q + za) / 2), ((2 * r + .11) / n, d - .04, za - zs - q), ST)
+    if step == 1:
+        pier(X[0], .46); pier(X[1], .30); b.box((X[2], y, .04), (.23, d + .12, .08), S2); scaffold(-.56, .10, .62); blocks(.30, -.30, 5)
+        b.box((-.30, -.36, .03), (.34, .16, .04), WD); b.frustum((-.06, -.40, 0), .055, .07, .08, WD, n=7, top="stone2+")     # kalas ve harç kovası
+        b.beam((.42, .30, 0), (.42, .30, .80), .05, T); b.beam((.47, .30, .78), (.02, .16, .86), .040, WD)      # vinç
+        b.beam((.06, .17, .84), (.06, .17, .50), .012, "wheat"); b.box((.06, .17, .45), (.10, .10, .08), "stone+")
+        return b
+    for x in X: pier(x, zs if step == 2 else za)
+    if step == 2:
+        arches([0]); scaffold(.02, .44, .78); blocks(.34, -.34, 4); b.box((-.22, y, za + .03), (.62, d + .05, .06), S2)
+        for x in (.08, .30): b.beam((x, y - .10, zs - .02), (.18, y - .10, zs + .15), .026, WD)          # kalıp
+        b.box((-.36, -.34, .03), (.30, .15, .04), WD)
+        return b
+    arches([0, 1])
+    b.box((-.02, y, za + .025), (1.02, d + .06, .05), S2)
+    for s in (-1, 1): b.box((-.02, y + s * .115, za + .095), (1.02, .055, .10), ST, top="stone+")
+    b.box((-.02, y, za + .075), (1.02, .18, .06), "water", top="water+")
+    b.box((.47, y, .43), (.18, .32, .86), ST); b.box((.47, y, .88), (.24, .38, .05), S2); b.frustum((.47, y, .905), .20, 0, .20, "roof", n=4, phase=PI / 4)   # su başı kulesi
+    window(b, .47, y - .162, .55, .09, .13)
+    b.box((-.555, y, .47), (.055, .15, .66), "water", top="water+"); b.box((-.565, y, .30), (.050, .08, .34), "water+")      # düşen su
+    q = (-.52, -.08)                                                     # havuz
+    b.frustum((q[0], q[1] + .06, 0), .27, .27, .11, ST, n=8, top="stone+", phase=PI / 8); b.frustum((q[0], q[1] + .06, .105), .215, .215, .012, "water", n=8, top="water+", phase=PI / 8)
+    for i, (x, yy) in enumerate(((-.10, -.30), (.12, -.36), (.30, -.24))): b.blob((x, yy, .05), .085, "leaf", seed=i + 3, sub=0, jitter=.1, squash=(1.1, 1, .8), colors=["leaf", "leaf+", "leaf2"])
+    lamp_post(b, .02, -.48, .46, .08)
+    return b
+
+def buyut(b, k, kz):
+    """Büyük yapı değirmenden yüksek dursun, hex'ten taşmasın"""
+    b.v = [Vector((v.x * k, v.y * k, v.z * kz)) for v in b.v]; return b
+
 # ---------- dışa aktarma ----------
 def cull(o):
     """Üstten ve yanlardan (tüm yönlerden) hiçbir ışının ulaşmadığı yüzleri at"""
@@ -1020,6 +1073,7 @@ MODELS = {"building_blacksmith": blacksmith, "building_lumbermill": lumbermill, 
           "building_guild_bakers": guild_bakers, "building_guild_coopers": guild_coopers, "building_guild_carpenters": guild_carpenters,
           "building_guild_dicers": guild_dicers, "building_guild_minstrels": guild_minstrels,
           "building_townhouse_a": townhouse_a, "building_townhouse_b": townhouse_b, "building_townhouse_c": townhouse_c, "building_gate": gate, "building_barracks": barracks,
+          **{"building_aqueduct_%d" % i: (lambda i=i: buyut(aqueduct(i), 1.08, 1.4)) for i in (1, 2, 3)},
           "prop_wall": sur, "prop_wall_torch": sur_mesale, "prop_wall_gap": sur_gecit, "prop_wall_broken": sur_catlak}
 
 if __name__ == "__main__":

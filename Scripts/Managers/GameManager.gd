@@ -159,6 +159,7 @@ func tick_week(delta: float):
 			quest_changed.emit()
 		army.tick()
 		stories.tick()
+	tick_work(delta)
 
 var perk_offer: Array = []   # özet açıkken önerilen üç avantaj; kapat-aç yenisini çektirmez
 
@@ -1173,11 +1174,71 @@ func can_turn_dice() -> bool:
 func free_reroll() -> bool:
 	return "minstrels" in districts and not minstrel_used
 
+# -- BÜYÜK YAPILAR -- (studio/tasarim/buyuk_isler.md B) kasabadan sonra. Üç aşama, aynı anda bir iş, her aşama bir hafta.
+# Yapım sürerken WORK_CREW işçi şantiyededir, mal toplamaz (main.assign_builders).
+const WORKS = {
+	"aqueduct": {"name": "Su Kemeri", "text": "Bitince buğday ve üzüm kışın azalmaz.",
+		"cost": [{"gold": 5000, "stone": 600}, {"gold": 8000, "stone": 1000}, {"gold": 12000, "stone": 1400}]},
+}
+const WORK_CREW = 10
+const WORK_TIME = WEEK_LENGTH
+var works := {}                     # id -> biten aşama
+var work := {}                      # süren iş: {id, left (sn)}; {} = yok
+signal work_done(id: String, step: int)
+
+func work_built(id: String) -> bool:
+	return works.get(id, 0) >= WORKS[id]["cost"].size()
+
+func work_cost(id: String) -> Dictionary:
+	return WORKS[id]["cost"][mini(works.get(id, 0), WORKS[id]["cost"].size() - 1)]
+
+# Sıradaki aşama neden başlamaz; "" = başlar. Bedel ayrıca sorulur.
+func why_work(id: String) -> String:
+	if stage < 2:
+		return "Önce hanın kasaba olsun."
+	if work_built(id):
+		return "Bu yapı bitti."
+	if not work.is_empty():
+		return "Ustalar meşgul. Önce süren aşama bitsin."
+	if inns.debt > 0:
+		return "Önce borcu kapat."
+	if workers_total - waiters < WORK_CREW:
+		return "Şantiyeye %d işçi gerek, garson sayılmaz." % WORK_CREW
+	return ""
+
+func start_work(id: String) -> bool:      # bedeli çağıran öder
+	if why_work(id) != "":
+		return false
+	works[id] = works.get(id, 0)
+	work = {"id": id, "left": WORK_TIME}
+	village_changed.emit()
+	return true
+
+func tick_work(delta: float):
+	if work.is_empty():
+		return
+	work["left"] -= delta
+	if work["left"] <= 0.0:
+		var id: String = work["id"]
+		works[id] += 1
+		work = {}
+		village_changed.emit()
+		work_done.emit(id, works[id])
+
+func load_works(d: Dictionary):
+	works = {}
+	for id in d.get("works", {}):
+		if WORKS.has(id):
+			works[id] = clampi(int(d["works"][id]), 0, WORKS[id]["cost"].size())
+	var w: Dictionary = d.get("work", {})
+	work = {"id": w["id"], "left": float(w["left"])} if works.has(w.get("id", "")) and not work_built(w["id"]) else {}
+
 func town_state() -> Dictionary:
 	return {"market_hold": market_hold, "founding_hold": founding_hold, "featured": featured, "districts": districts, "offer": district_offer, "week": district_week, "dice_week": dice_week,
-		"aged_next": aged_next, "aged": aged, "minstrel_used": minstrel_used}
+		"aged_next": aged_next, "aged": aged, "minstrel_used": minstrel_used, "works": works, "work": work}
 
 func load_town(d: Dictionary):
+	load_works(d)
 	market = false
 	gate = false
 	founding_hold = bool(d.get("founding_hold", false))

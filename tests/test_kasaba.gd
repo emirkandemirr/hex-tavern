@@ -188,7 +188,7 @@ func test_tahta(t):
 	b.toggle()
 	await t.frames(4)
 	var on: Array = b.rows.keys().filter(func(id): return b.rows[id]["slip"].visible)
-	t.ok(on.size() == 5 and "barracks" in on and "market" in on and "coopers" in on, "satırlar %s" % [on])
+	t.ok(on.size() == 6 and "aqueduct" in on and "barracks" in on and "market" in on and "coopers" in on, "satırlar %s" % [on])
 	t.ok(m.get_viewport().get_visible_rect().encloses(b.get_global_rect()), "tahta sığar %s" % b.get_global_rect())
 	b.rows["coopers"]["btn"].pressed.emit()
 	t.ok(g.aged_next == 30, "düğme birayı ayırır")

@@ -341,6 +341,7 @@ func _ready():
 	restore_from_save(save)
 	village.from_save(save.get("village", {}))
 	GameManager.founded.connect(village.found)
+	GameManager.work_done.connect(village.work_finished)
 	GameManager.aged_ready.connect(func(n): tips.notify("Fıçıcıların %d birası hazır, bu hafta %%60 pahalı gider." % n, "iyi"))
 	pick_wild(not save.is_empty())
 	if not save.is_empty() and not save.has("wild"):
@@ -1341,7 +1342,32 @@ func update_ui_all():
 	if beer_label: beer_label.text = str(GameManager.resources["beer"])
 	for type in food_labels: food_labels[type].text = str(GameManager.resources[type])
 
+# Şantiye ekibi: önce boştakiler, sonra en kalabalık işlerden birer birer. Ekip iş bitene dek değişmez.
+func assign_builders():
+	if village == null:
+		return
+	var at: Vector2 = village.site()
+	var all = world_map.get_children().filter(func(n): return "assigned_job" in n and not n.assigned_job in ["none", "garson"] and not n.is_queued_for_deletion())
+	for w in world_map.get_children():
+		if "santiye" in w and (at == Vector2.INF or not w in all):
+			w.santiyeye(Vector2.INF)
+	if at == Vector2.INF:
+		return
+	var crew = all.filter(func(w): return w.santiye != Vector2.INF)
+	var rest = all.filter(func(w): return w.santiye == Vector2.INF)
+	while crew.size() < GameManager.WORK_CREW and not rest.is_empty():
+		var n = {}
+		for w in rest:
+			n[w.assigned_job] = n.get(w.assigned_job, 0) + 1
+		var job = "bos" if n.has("bos") else n.keys().reduce(func(a, b): return b if n[b] > n[a] else a)
+		var w = rest.filter(func(x): return x.assigned_job == job)[-1]
+		rest.erase(w)
+		crew.append(w)
+	for w in crew:
+		w.santiyeye(at)
+
 func update_worker_counts():
+	assign_builders()
 	var count = {}
 	for job in JOBS:
 		count[job] = workers_of(job).size()

@@ -42,6 +42,8 @@ func _ready():
 	list.add_child(_row("market", "market", "Pazar yeri", "“Dört malın dördünü de bulsam tezgâhı buraya kurarım.”"))
 	list.add_child(_row("barracks", "barracks", "Kışla", "“Köyün gençleri boş duruyor. Bir çatı ver, kalkan tutsunlar.”"))
 	list.add_child(_row("gate", "gate", "Şehir kapısı", "“Şehir dediğin kapısından belli olur.”"))
+	for id in GameManager.WORKS:
+		list.add_child(_row(id, id, GameManager.WORKS[id]["name"], GameManager.WORKS[id]["text"]))
 	list.add_child(_row("feast", "beer", "Kuruluş şöleni", "Herkes tavernanda içer, bira senden."))
 	for id in GameManager.DISTRICTS:
 		list.add_child(_row(id, id, GameManager.DISTRICTS[id]["name"], GameManager.DISTRICTS[id]["text"]))
@@ -196,6 +198,16 @@ func refresh():
 	if g.stage >= 3:
 		rows["gate"]["quote"].visible = not g.gate
 		_show("gate", "Surlar: %d/3 kol. Kapıya tıklarsan bedava taşırsın." % g.army.walls.size() if g.gate else _cost(g.gate_cost()), "Surlar" if g.gate else "Kur", not g.gate and not g.can_afford(g.gate_cost()))
+	if g.stage >= 2:
+		for id in g.WORKS:
+			var step: int = g.works.get(id, 0)
+			var all: int = g.WORKS[id]["cost"].size()
+			if g.work_built(id):
+				_show(id, "Tamam")
+			elif g.work.get("id", "") == id:
+				_show(id, "%d/%d. aşama: %d gün kaldı, %d işçi şantiyede" % [step + 1, all, ceili(g.work["left"] * 7.0 / g.WORK_TIME), g.WORK_CREW])
+			else:
+				_show(id, "%d/%d. %s, %d işçi bir hafta" % [step + 1, all, _cost(g.work_cost(id)), g.WORK_CREW], "Kur" if step == 0 else "Sürdür", g.why_work(id) != "" or not g.can_afford(g.work_cost(id)))
 	if next:
 		var give: bool = not g.can_found() or g.founding_room() > 0
 		_show("feast", (("Ekmek bekliyor, bira şölene kalıyor: %d/%d" if "bread" in g.menu else "Bira masaya gitmiyor, şölene kalıyor: %d/%d") if g.founding_hold else "Verilen bira: %d/%d") % [g.founding, g.found_beer()],
@@ -236,7 +248,7 @@ func _process(_dt: float):
 	if main.inside:
 		visible = false
 		return
-	if stale:
+	if stale or not GameManager.work.is_empty():      # kalan gün işlesin
 		stale = false
 		refresh()
 		reset_size()

@@ -428,10 +428,19 @@ func village() -> bool:
 			g.district_offer = [] if want == "yok" or list.size() <= g.districts.size() else [list[g.districts.size()]]
 		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
 		if g.stage >= 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
+	if OS.get_environment("KEMER") != "0" and works(): return true
 	if OS.get_environment("ORDU") in ["savas", "savunma"] and g.army.open() and not g.army.barracks: return false      # kışlaya biriktir
 	if g.stage == 0 and not g.road_ready: return put_village("road", g.road_cost())
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())
+
+# Büyük yapı: şölen altını kalıyorsa sıradaki aşama. KEMER=0 kapatır
+func works() -> bool:
+	for id in g.WORKS:
+		if g.why_work(id) != "" or not g.can_afford(g.work_cost(id)) or g.resources["gold"] < g.work_cost(id)["gold"] + 4000: continue
+		if g.works.has(id): m.village.start(id); print("  YAPI %s hafta %d" % [id, g.week]); return true
+		if put_village(id, g.work_cost(id)): print("  YAPI %s hafta %d" % [id, g.week]); return true
+	return false
 
 func put_village(id: String, cost: Dictionary) -> bool:
 	if not g.can_afford(cost): return false
