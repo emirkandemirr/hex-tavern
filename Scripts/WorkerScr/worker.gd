@@ -157,8 +157,9 @@ func on_arrival(place):
 			if not is_instance_valid(depo):
 				depo_sec(global_position)
 			var toplam = tasinan_miktar + int(depo.get_meta("bonus", 0))   # komşu bonusu: main.gd refresh_bonuses
+			toplam = GameManager.seasons.yield_of(tasinan_kaynak_turu, toplam)
 			GameManager.add_resource(tasinan_kaynak_turu, toplam)
-			FloatText.over(depo, "+%d %s" % [toplam, GameManager.RES_TR[tasinan_kaynak_turu]])
+			if toplam > 0: FloatText.over(depo, "+%d %s" % [toplam, GameManager.RES_TR[tasinan_kaynak_turu]])
 		depo = null
 		
 		# Yükü indir

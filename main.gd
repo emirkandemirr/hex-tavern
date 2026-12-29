@@ -464,7 +464,7 @@ func hint_text(cell: Vector2i, res) -> String:
 	if current_ghost != null and placing_id == "road":
 		if village.roads.has(cell):
 			return "Sol tık: yolu sök, taşı geri al"
-		return "Sol tık: %d taşa yol döşe\nDöşeli yola tık: sök\nSağ tık veya Esc: bitir" % GameManager.ROAD_COST["stone"]
+		return "Sol tık: %d taşa yol döşe\nDöşeli yola tık: sök\nSağ tık veya Esc: bitir" % GameManager.road_cost()["stone"]
 	if current_ghost != null:
 		return "Sol tık: kur\nSağ tık veya Esc: vazgeç\nWASD: haritayı kaydır"
 	if turning_dice:
@@ -1039,7 +1039,7 @@ func refresh_build_buttons():
 		UIStyle.set_kind(tavern_button, "card", false)      # para yetmese de içeri girilir
 	for id in build_buttons:
 		refresh_card(build_buttons[id], building_cost(id), limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
-	refresh_card(road_button, GameManager.ROAD_COST, "")
+	refresh_card(road_button, GameManager.road_cost(), "")
 	refresh_card(house_button, GameManager.house_cost(), limit_text(GameManager.house_limit()) if GameManager.houses >= GameManager.house_limit() else "")
 	if village_row.visible != GameManager.village_open():
 		village_row.visible = GameManager.village_open()

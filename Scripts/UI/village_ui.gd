@@ -175,7 +175,7 @@ func refresh():
 		var road := "Tamam" if g.road_ready else "Bağlı yol: %d/%d hücre" % [n, g.ROAD_NEED]
 		if not g.road_ready and n >= g.ROAD_NEED:
 			road = "Yol bir işliğe de değmeli: demirci, değirmen ya da kereste"
-		_show("road", road, "Döşe", not g.can_afford(g.ROAD_COST))
+		_show("road", road, "Döşe", not g.can_afford(g.road_cost()))
 	# kasabada sıradaki aşamanın işleri mahalleler bitince görünür
 	var next: bool = g.stage < 2 or g.stage == 2 and g.districts.size() >= g.FOUND_DISTRICTS
 	if next:

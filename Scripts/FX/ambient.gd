@@ -5,6 +5,7 @@ extends Node2D
 const FXLib = preload("res://Scripts/FX/fx.gd")
 
 var flies: CPUParticles2D
+var weather: Node2D         # mevsimin yaprağı ya da karı
 var bird_timer := 18.0
 var birds: Array = []   # {node, speed, phase}
 
@@ -36,6 +37,8 @@ func _ready():
 	flies.color_ramp = g
 	flies.modulate.a = 0.0
 	add_child(flies)
+	weather = preload("res://Scripts/FX/weather.gd").new()
+	add_child(weather)
 
 func _process(delta):
 	var p = GameManager.week_progress()

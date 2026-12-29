@@ -9,6 +9,7 @@ extends SceneTree
 # Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
 # DOSEME=sen: önce sahneyi ve zar masasını alır, masaları yanlarına koyar, her hafta elini atar.
 # DOSEME=sicak | kuytu | karisik: tavernanın içini de döşer; masaları o türe taşır, para ve yer oldukça yenisini alır. Boş: masalara dokunmaz.
+# MEVSIM=0: mevsimler kapalı. STOK=1: sonbahar ve kışın buğday satmaz.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
 	"usta": {"wait": [0.5, 0.5], "order_chance": 1.0, "workers": 12, "regions": 15, "perks": ["crowd", "bounty", "patient", "gift", "fame"]},
@@ -45,6 +46,7 @@ var spent := 0
 var goals_at := -1.0
 var stage_week := 0       # köy işlerinin bittiği hafta
 var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}
+var at_tables := 0        # bu hafta masalardan gelen altın (şölen, tüccar ve iade hariç)
 var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
 var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
 var worker_time := 0.0    # işçi x dakika
@@ -85,6 +87,7 @@ func start():
 	await process_frame
 	g = root.get_node("GameManager")
 	g.reset_game()
+	g.seasons.on = OS.get_environment("MEVSIM") != "0"
 	change_scene_to_file("res://Scenes/UI/main.tscn")
 	for i in 3: await process_frame
 	m = current_scene
@@ -101,7 +104,9 @@ func start():
 		if c.get_script() != null and c.get_script().resource_path.get_file() in ["week_ui.gd", "feast_ui.gd"]: c.free()
 	last_gold = g.resources["gold"]
 	g.resource_changed.connect(_on_resource)
-	g.order_event.connect(func(k, o): if k == "done": sold[o["item"]] = sold.get(o["item"], 0) + o["qty"])
+	g.order_event.connect(func(k, o): if k == "done":
+		sold[o["item"]] = sold.get(o["item"], 0) + o["qty"]
+		at_tables += o["reward"])
 	print("%s hafta  gelir harcama  altin  bira siparis kacan itibar hedef isci bolge tav yildiz solen kalan uretim/isci/dk bekleyen odun tas bira+solen" % who)
 	ready_ = true
 
@@ -152,6 +157,8 @@ func end_week():
 				if w.current_state == 0: bos += 1
 		print("  ordu dostluk %s ticaret %s savas %s takim %d elci %d" % [",".join(g.army.bonds.values().map(func(b): return str(b["steps"]))), g.army.given, ",".join(wars), g.army.teams.size(), g.army.envoy_week])
 		print("  koy asama %d ev %d yol %d isler bitti hafta %d bira %d yol_tamam %s pazar %s mahalle %s" % [g.stage, g.houses, m.village.roads.size(), stage_week, g.founding, g.road_ready, g.market, ",".join(g.districts)])
+		print("  masalar hafta %d altin %d solen %s" % [g.week, at_tables, "-" if g.feast_last.is_empty() else str(int(g.feast_last["ok"]))])
+		at_tables = 0
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
 		sold = {}
 	# şölen haftasında bütün bira sofraya gidebilir; o hafta gelirsiz geçmesi arıza değildir
@@ -354,7 +361,7 @@ func village() -> bool:
 		var rich := {"gold": 99999, "wood": 99999, "stone": 99999, "wheat": 99999, "beer": 999}
 		while not g.road_ready:
 			g.resources.merge(rich, true)
-			if not put_village("road", g.ROAD_COST): break
+			if not put_village("road", g.road_cost()): break
 		g.stage = 1
 		g.resources.merge(rich, true); put_village("market", g.MARKET_COST)
 		while g.houses < 7:
@@ -394,7 +401,7 @@ func village() -> bool:
 		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
 		if g.stage >= 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
 	if OS.get_environment("ORDU") in ["savas", "savunma"] and g.army.open() and not g.army.barracks: return false      # kışlaya biriktir
-	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
+	if g.stage == 0 and not g.road_ready: return put_village("road", g.road_cost())
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())
 
@@ -432,6 +439,7 @@ func wine() -> bool:
 # Tüccara fazlası: elde 150 kalır (yapı, masa, mutfak)
 func trade():
 	for id in g.TRADER:
+		if id == "wheat" and OS.get_environment("STOK") != "" and g.seasons.now() in ["autumn", "winter"]: continue
 		traded += g.trader_sell(id, maxi(0, g.resources[id] - 150))
 
 # Yeni masa: yeri olan ilk hücreye

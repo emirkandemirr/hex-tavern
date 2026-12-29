@@ -1,7 +1,7 @@
-# Mevsimler (TASLAK, 29 Aralık 2026, kullanıcı onayı bekliyor)
+# Mevsimler (ONAYLI, 29 Aralık 2026; 1. dilim 0.9.7'de yapıldı)
 
 **Amaç:** gelecek hafta bu haftadan farklı olsun; oyuncu merak etsin ve hazırlansın.
-Sayılar öneridir, ölçülmedi. Bugünkü oyunda haftaları ayıran tek şey seçilen avantaj ve iki haftada bir gelen misafirler.
+Bugünkü oyunda haftaları ayıran tek şey seçilen avantaj ve iki haftada bir gelen misafirler.
 
 ## Kural
 - Bir mevsim 2 hafta, bir yıl 8 hafta (haftası 150 sn, yıl 20 dakika). Oyun ilkbaharda başlar, ilk kış 7. haftada gelir.
@@ -12,12 +12,13 @@ Sayılar öneridir, ölçülmedi. Bugünkü oyunda haftaları ayıran tek şey s
 |---|---|---|---|---|
 | İlkbahar | 1-2 | Yol ve ev %20 ucuz | Av eti %30 az | Şimdi büyü |
 | Yaz | 3-4 | %15 fazla müşteri | Müşteri %15 az bekler | Garson al, masa koy |
-| Sonbahar | 5-6 | Buğday ve üzüm %40 fazla | %10 az müşteri | Kışa buğday biriktir |
-| Kış | 7-8 | Yahni ve ızgara %30 pahalı | Buğday ve üzüm %60 az | Birayla mı, sıcak yemekle mi? |
+| Sonbahar | 5-6 | Buğday ve üzüm %30 fazla | %10 az müşteri | Kışa buğday biriktir |
+| Kış | 7-8 | Yahni ve ızgara %15 pahalı | Buğday ve üzüm %40 az | Birayla mı, sıcak yemekle mi? |
 
-- Buğdayın yıl toplamı değişmez: 1 + 1 + 1,4 + 0,6 = 4.
+- Buğdayın yıl toplamı neredeyse aynı: 1 + 1 + 1,3 + 0,6 = 3,9. Taslaktaki 1,4 ve 0,4 ölçümde düştü: usta bot kışın hiç bira satamıyordu.
+- Kışın şölen davetleri %40 az bira (ve buğday) ister; geçen haftanın birasına bakan karşı han işleri de kışa girerken iner.
 - İlk yılın ilkbaharında "zor" işlemez: oyuncu daha öğreniyor.
-- Kışın masalar buğday sipariş etmez. Kullanıcının eski şikâyeti (buğday siparişi birayı aksatıyor) kışın büyürdü.
+- Masalar zaten ham buğday istemiyor (yalnız çok eski kayıttan kalan fişler); ayrıca kural gerekmedi.
 
 ## Mevsim olayı (ikinci dilim)
 Her mevsimin ikinci haftasında kapıda bir olay, iki seçenek. Seçmemek serbest, cezasız.
@@ -32,7 +33,7 @@ Misafir haftasıyla çakışırsa olay önce gelir, misafirler bir hafta kayar: 
 
 ## Nerede görünür
 - Hafta tabelası: "Hafta 7 · Kış". Üstüne gelince iki etki yazar.
-- Hafta sonu özeti: mevsim değişecekse "Haftaya kış: buğday %60 az, yahni %30 pahalı." Avantaj bunu bilerek seçilir.
+- Hafta sonu özeti: mevsim değişecekse "Haftaya mevsim değişiyor. Kış: yahni ve ızgara %15 pahalı, buğday ve üzüm %40 az." Avantaj bunu bilerek seçilir.
 - Sonbaharın ilk haftasında bir kez: "Kış iki hafta sonra. Buğday biriktir."
 
 ## Görünüm: kullanıcı karar verir ("görsel tasarımı değiştirmeyin")
@@ -45,6 +46,14 @@ Misafir haftasıyla çakışırsa olay önce gelir, misafirler bir hafta kayar: 
 Sonra istenirse B görünümü.
 
 **Kabul:** yıl geliri mevsimsiz oyundan en çok %10, tek mevsim en çok %25 sapar; kışın hiç kimse birasız kalıp takılmaz; sonbaharda biriktiren bot biriktirmeyenden kışın belirgin iyi kazanır (yoksa mevsim karar üretmiyordur).
+
+## Ölçüm (29 Aralık, köysüz ve ordusuz, 9-16. haftalar, masalardan haftalık altın)
+| Bot | Mevsimsiz | Mevsimli | Kış, mevsimsiz > mevsimli |
+|---|---|---|---|
+| usta, 4 tohum | 3957 | 4193 (+%6) | 5401 > 3744 |
+| yigan, 3 tohum | 9355 | 10109 (+%8) | 11935 > 12551 |
+
+Buğdayı sonbahar ve kışta tüccara satmayan bot kışın %13-15 fazla kazandı (usta 4212, yigan 14392). Tohum az, sapma büyük: usta kışı sınırı (%25) aştı, oynanınca bakılacak. Yaz payı küçük.
 
 ## Şimdilik yok
 Kışın ocağa odun yakma, bozulan mal, mevsime özel yeni kaynak ve yemek, mevsime göre savaş kuralı.

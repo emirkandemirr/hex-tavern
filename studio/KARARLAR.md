@@ -114,3 +114,4 @@
 | 2026-12-29 | Ölçüm, 0.9.5 (400'er deneme, 3 zar, zarların yarısını düşünmeden koyan oyuncu), galibiyet/yenilgi: sefer 12/15/18 gücünde %90/%0, %46/%9, %10/%33; savunma 16/19/22 surlu %98/%0, %91/%1, %66/%7, sursuz %26/%17, %8/%42, %1/%63 | ölçüldü |
 | 2026-12-29 | "Hedef zincirini yap", 0.9.6: sekiz hedeften sonra Köy, Kasaba, Şehir, Sofra başlıklarında 13 hedef (`GameManager.PATH`). İlerleme durumdan okunur, kayda yazılmaz; ödül yok, denge değişmedi. Sırada önerilen: mevsimler (önce tasarımı kullanıcıya göster), sonra farklı başlangıçlar | kullanıcı |
 | 2026-12-29 | Mevsimler taslağı yazıldı (`tasarim/mevsimler.md`). Onaysız koda geçilmez; onayda görünüm de sorulur (A: yalnız uçuşan yaprak ve kar, B: karlı zemin) | kullanıcıda |
+| 2026-12-29 | "Yaprak ve kar": mevsimler A görünümüyle onaylandı, 1. dilim 0.9.7. Sayılar ölçümle yumuşatıldı (kış buğdayı 0,4 yerine 0,6; sıcak yemek 1,3 yerine 1,15; sonbahar 1,3). Sırada 2. dilim: dört mevsim olayı | kullanıcı |

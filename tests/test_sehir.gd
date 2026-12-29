@@ -48,7 +48,7 @@ func test_kurulus(t):
 	t.ok(not g.gate, "kasabada kapı yok")
 	var crowd: float = g.crowd()
 	t.ok(g.can_found() and g.give_founding() == 300 and g.stage == 3, "300 birayla şehir")
-	t.ok(g.crowd() == crowd + 5.0 and g.house_limit() == 18, "masa ve ev artar")
+	t.ok(is_equal_approx(g.crowd(), crowd + 5.0 * g.seasons.mult("crowd")) and g.house_limit() == 18, "masa ve ev artar")
 	t.ok(m.village.houses.all(func(h): return h["node"].get_meta("tall")), "bütün evler iki katlı")
 	t.ok(not g.can_found(), "son aşama")
 	t.ok(g.district_offer.size() == 2, "üçüncü mahalle önerilir")

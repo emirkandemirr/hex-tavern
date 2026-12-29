@@ -49,6 +49,8 @@ var tavern_level: int = 0
 const MAX_TAVERN_LEVEL = 6
 const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
+const Seasons = preload("res://Scripts/Managers/seasons.gd")   # mevsimler: hafta sayısından okunur
+var seasons = Seasons.new(self)
 const Army = preload("res://Scripts/Managers/army.gd")
 var army := Army.new(self)      # kışla, takımlar ve komşu köyler
 
@@ -246,6 +248,12 @@ func draw_feast_offers():
 	feast_offers = []
 	for m in [1, 2, 3]:
 		feast_offers.append(make_feast(m, ["wood", "stone", "wheat"].pick_random(), FEAST_LUCKY.pick_random()))
+	var k = seasons.mult("wheat", week + 1 if week_pending else week)      # kışın sofra küçülür, bereketli mevsimde büyümez
+	for f in feast_offers if k < 1.0 else []:
+		for part in ["beer"] + (["goods"] if f["goods"] == "wheat" else []):
+			var n = roundi(f["beer" if part == "beer" else "goods_total"] * k)
+			f["beer" if part == "beer" else "goods_total"] = n
+			f[part + "_left"] = n
 
 func can_accept_feast(i: int) -> bool:
 	return feast.is_empty() and i >= 0 and i < feast_offers.size() and resources["gold"] >= feast_offers[i]["gold"]
@@ -385,7 +393,7 @@ func beer_batch() -> int:           # tavernanın bir turda işlediği bira
 	return 2 + tavern_level
 
 func rival_target(last: int) -> int:
-	return maxi(RIVAL_MIN, ceili(last * RIVAL_GROWTH))
+	return maxi(RIVAL_MIN, ceili(last * RIVAL_GROWTH * seasons.beer_form()))
 
 func beers_this_week() -> int:      # satılan + şölene verilen; Karşı Hancı'nın hedefi de aynı sayımla kurulur
 	return stats["beers_sold"] - week_stats["beers_start"] + week_stats["feast_beers"]
@@ -733,7 +741,7 @@ func can_brew(wheat: int) -> bool:
 	return resources["wheat"] - reserved("wheat") - (BREAD_WHEAT if "bread" in menu and not saving_beer() else 0) >= wheat and resources["beer"] < beer_goal()
 
 func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türünden önce
-	return RECIPES[id]["price"] * (1.0 + PRICE_LEVEL * tavern_level)
+	return RECIPES[id]["price"] * (1.0 + PRICE_LEVEL * tavern_level) * seasons.mult(id)
 
 func tip_mult() -> float:
 	return 1.0 + interior.comfort() / 100.0
@@ -747,7 +755,7 @@ func free_seats() -> Array:
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
 
 func crowd() -> float:
-	return (CROWD[0] + CROWD[1] * reputation + TOWN_CROWD[stage]) * (CROWD_PENALTY if quest_penalty_week == week else 1.0)
+	return (CROWD[0] + CROWD[1] * reputation + TOWN_CROWD[stage]) * (CROWD_PENALTY if quest_penalty_week == week else 1.0) * seasons.mult("crowd")
 
 func crowd_gap() -> float:                    # iki müşteri arası, sn
 	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
@@ -802,7 +810,7 @@ func new_order(seat: Dictionary, round := 1) -> Dictionary:
 	var old = mini(qty, aged) if item == "beer" else 0      # fıçıda dinlenmiş bira önce gider
 	aged -= old
 	var reward = roundi((qty + old * (AGED_PRICE - 1.0)) * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
-	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0)
+	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0) * seasons.mult("wait")
 	var o = {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round, "aged": old}
 	if round == 1 and seat["no"] >= 0 and stories.vip_comes():
 		stories.vip_week = week
@@ -952,7 +960,11 @@ func house_limit() -> int:
 
 func house_cost() -> Dictionary:
 	var k = pow(HOUSE_GROWTH, maxi(0, houses - HOUSE_FLAT + 1))
+	k *= seasons.mult("build")
 	return carved({"wood": roundi(HOUSE_COST["wood"] * k), "stone": roundi(HOUSE_COST["stone"] * k)})
+
+func road_cost() -> Dictionary:
+	return {"stone": roundi(ROAD_COST["stone"] * seasons.mult("build"))}
 
 func found_beer() -> int:
 	return FOUND_BEER[mini(stage, FOUND_BEER.size() - 1)]

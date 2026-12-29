@@ -117,7 +117,7 @@ func test_kazan_kacir(t):
 			g.reputation = 25
 			g.start_next_week("gift")
 			g.skip_feast()
-			var full: float = g.CROWD[0] + g.CROWD[1] * 25
+			var full: float = (g.CROWD[0] + g.CROWD[1] * 25) * g.seasons.mult("crowd")
 			var less: float = full * (g.CROWD_PENALTY if id == "rival" and not ok else 1.0)
 			g.reputation = 25
 			t.ok(is_equal_approx(g.crowd(), less), "%s: kalabalık %.1f" % [ad, g.crowd()])
@@ -128,7 +128,7 @@ func test_kazan_kacir(t):
 			g.week_pending = true
 			g.start_next_week("gift")
 			g.reputation = 25
-			t.ok(is_equal_approx(g.crowd(), full), "ceza bir hafta sürer")
+			t.ok(is_equal_approx(g.crowd(), (g.CROWD[0] + g.CROWD[1] * 25) * g.seasons.mult("crowd")), "ceza bir hafta sürer")
 			t.paused = false
 
 func test_soz_eksik_ve_onceki(t):

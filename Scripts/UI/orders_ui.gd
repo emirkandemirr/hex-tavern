@@ -8,6 +8,7 @@ var rep_next: Label
 var list: VBoxContainer
 const SHOWN := 5
 var menu_btn: Button
+var last_tables := -1
 var village_btn: Button      # köy işleri başlayınca görünür
 var inside := false      # içeride siparişler masaların üstünde görünür (interior_ui.gd), burada yalnız özeti kalır
 var more: Label         # kaç masa daha bekliyor ya da neden kimse istemiyor
@@ -187,8 +188,10 @@ func _process(delta):
 		village_btn.visible = show_village
 		if show_village and GameManager.stage == 0:
 			get_tree().call_group("tips", "tip", "koy")
-	if last_rep != GameManager.reputation:
+	var tables := roundi(GameManager.crowd())      # mevsim de değiştirir
+	if last_rep != GameManager.reputation or last_tables != tables:
 		last_rep = GameManager.reputation
+		last_tables = tables
 		update_rep()
 
 func _deliver(o: Dictionary):

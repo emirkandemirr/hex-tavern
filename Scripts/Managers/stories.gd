@@ -101,7 +101,7 @@ func terms(id: String) -> Dictionary:
 
 
 func race_goal() -> int:
-	return maxi(bank.RIVAL_MIN, ceili(bank.beers_last_week * RACE_SHARE))
+	return maxi(bank.RIVAL_MIN, ceili(bank.beers_last_week * RACE_SHARE * bank.seasons.beer_form()))
 
 
 func accept(id: String):

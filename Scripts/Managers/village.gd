@@ -172,7 +172,7 @@ func cost(id: String) -> Dictionary:
 	if not moving.is_empty():
 		return {}
 	match id:
-		"road": return GameManager.ROAD_COST
+		"road": return GameManager.road_cost()
 		"house": return GameManager.house_cost()
 		"market": return GameManager.MARKET_COST
 		"gate": return GameManager.gate_cost()
@@ -234,7 +234,7 @@ func place():
 		main.current_ghost.free()
 		main.current_ghost = null
 		main.play_sfx("build", -8.0)
-		if GameManager.can_afford(GameManager.ROAD_COST):
+		if GameManager.can_afford(GameManager.road_cost()):
 			_ghost("road")
 		else:
 			main.placing_id = ""
@@ -285,8 +285,8 @@ func lift_road(c: Vector2i):
 		main.error("Bu yolun üstünde kapı var. Önce kapıyı taşı.")
 		return
 	roads.erase(c)
-	for k in GameManager.ROAD_COST:
-		GameManager.add_resource(k, GameManager.ROAD_COST[k])
+	for k in GameManager.road_cost():
+		GameManager.add_resource(k, GameManager.road_cost()[k])
 	main.play_sfx("collect", -8.0)
 	var g = main.current_ghost      # kurulabilir hücreler yenilensin
 	if g != null:

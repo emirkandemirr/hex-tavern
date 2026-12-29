@@ -92,7 +92,8 @@ func _ready():
 
 func refresh_hud():
 	var p = GameManager.PERKS.get(GameManager.perk)
-	week_label.text = "Hafta %d" % GameManager.week + ("" if GameManager.stage == 0 else " · " + GameManager.STAGE_NAMES[GameManager.stage])
+	week_label.text = "Hafta %d" % GameManager.week + " · " + GameManager.seasons.title()
+	hud.tooltip_text = GameManager.seasons.words()
 	var desc = p["desc"] if p else ""
 	if perk_label.text != desc:
 		perk_label.text = desc
@@ -230,6 +231,9 @@ func show_summary():
 		sum_box.add_child(_lbl(fame_text(), 22))
 	if not GameManager.quest_last.is_empty():
 		sum_box.add_child(QuestUI.result_line(GameManager.quest_last))
+	var ahead: String = GameManager.seasons.forecast()
+	if ahead != "":
+		sum_box.add_child(_lbl(ahead, 22, true))
 	var teller: Array = GameManager.stories.state.keys().filter(GameManager.stories.ready)
 	if not teller.is_empty():      # merak: sıradaki hikâye ne zaman
 		var n: int = GameManager.quest_next - GameManager.week
