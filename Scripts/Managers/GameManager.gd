@@ -210,6 +210,10 @@ func start_next_week(chosen: String):
 	if up["folk"] > 0:
 		add_resource("gold", up["gold"])
 		loft_paid.emit(up)
+	if interior.nobles(1) + interior.nobles(2) >= 4:
+		mark("konaklar")
+	if up["folk"] > 0 or not interior.vats.is_empty():      # hedef paneli ve fıçı yazıları yenilensin
+		interior_changed.emit()
 	for n in interior.FLOOR:
 		if interior.built[n] == week:
 			mark({1: "ust_kat", 2: "cati_kati", -1: "mahzen"}[n])
@@ -1017,7 +1021,7 @@ func fulfill_order(i: int) -> bool:
 var goal_index: int = 0
 var stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0, "real_time": 0.0, "marks": {}}
 # play_time ilk hedeflerin süresidir ve orada durur; real_time başında geçen bütün süre (main.gd).
-# marks: dönüm -> [hafta, real_time]. Yalnız ölçmek için, oyunda görünmez.
+# marks: dönüm -> [hafta, real_time]. Süreyi ölçer; "yillanmis" ve "konaklar" biten hedefi de tutar (path_progress).
 func mark(id: String):
 	if not stats["marks"].has(id):
 		stats["marks"][id] = [week, roundi(stats["real_time"])]
@@ -1333,6 +1337,23 @@ const PATH = [
 		"how": "Biriken taşın yeri burası. Üç kol tamamsa kimse yolunu kesemez."},
 	{"id": "friends", "part": "Sofra", "text": "3 köyle dost ol", "target": 3, "opens": "army",
 		"how": "Elçilerle anlaş. Üçü de dost olunca Dört Köy Sofrası kurulur."},
+	# floor: düğmenin götürdüğü kat; shelf: raf açılsın mı
+	{"id": "guest3", "part": "Katlar", "text": "Misafir odasını tamamla", "target": 3, "opens": "inside", "floor": 0, "shelf": true,
+		"how": "Odanın üç yerini de aç. Üst katın merdiveni buraya kurulur."},
+	{"id": "loft", "part": "Katlar", "text": "Üst kat çık", "target": 1, "opens": "inside", "floor": 0, "shelf": true,
+		"how": "Ustalar bir haftada bitirir. Her oda sabahları para bırakır."},
+	{"id": "cellar3", "part": "Katlar", "text": "Kileri tamamla", "target": 3, "opens": "inside", "floor": 0, "shelf": true,
+		"how": "Kilerin üç yerini de aç. Mahzenin kapağı buradadır."},
+	{"id": "deep", "part": "Katlar", "text": "Mahzen kazdır", "target": 1, "opens": "inside", "floor": 0, "shelf": true,
+		"how": "Aşağıda büyük fıçılar durur, şarap onlarda yıllanır."},
+	{"id": "aged", "part": "Katlar", "text": "3 haftalık şarap aç", "target": 3, "opens": "inside", "floor": -1, "shelf": false,
+		"how": "Mahzen fıçısını üzümle doldur, üç hafta bekle, sonra sat ya da sofraya aç."},
+	{"id": "loft5", "part": "Katlar", "text": "Üst katı büyüt", "target": 5, "opens": "inside", "floor": 1, "shelf": true,
+		"how": "Beş yerin hepsini aç. Çatıya ancak o zaman çıkılır."},
+	{"id": "attic", "part": "Katlar", "text": "Çatı katı çık", "target": 1, "opens": "inside", "floor": 1, "shelf": true,
+		"how": "Sessiz kattır: ranza sığmaz, konak misafiri rahat uyur."},
+	{"id": "nobles", "part": "Katlar", "text": "4 konak misafiri ağırla", "target": 4, "opens": "inside", "floor": 2, "shelf": true,
+		"how": "Üst kata ve çatıya ikişer konak odası kur. Sabah olunca sayılır."},
 ]
 
 func path_progress(id: String) -> int:
@@ -1349,6 +1370,14 @@ func path_progress(id: String) -> int:
 		"envoy": return int(army.bonds.values().any(func(b): return b["steps"] > 0))
 		"gate": return int(gate)
 		"walls": return army.walls.size()
+		"guest3": return interior.GUEST.filter(func(c): return c in interior.rooms).size()
+		"cellar3": return interior.CELLAR.filter(func(c): return c in interior.rooms).size()
+		"loft", "deep", "attic":
+			var n: int = {"loft": 1, "deep": -1, "attic": 2}[id]
+			return int(interior.built[n] > 0 and interior.floor_ready(n))
+		"loft5": return interior.annex[1].size()
+		"aged": return 3 if stats["marks"].has("yillanmis") else mini(2, interior.oldest_vat())      # üçüncüsü açılınca tamam
+		"nobles": return 4 if stats["marks"].has("konaklar") else mini(3, interior.nobles(1) + interior.nobles(2))      # dördüncüsü sabah
 		"friends": return army.VILLAGES.keys().filter(func(v): return army.friend(v)).size()
 	return 0
 

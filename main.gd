@@ -453,6 +453,7 @@ func _ready():
 	path_seen = GameManager.PATH.filter(GameManager.path_met)
 	GameManager.village_changed.connect(_path_changed)
 	GameManager.army.changed.connect(_path_changed)
+	GameManager.interior_changed.connect(_path_changed)
 	place_orders_panel()
 	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())
@@ -1869,6 +1870,7 @@ func _open_goal():
 		"army":
 			if not army_board.visible: army_board.toggle()
 		"walls": army_board.show_page("walls")
+		"inside": interior_ui.visit(GameManager.path_next())
 
 func set_goal_text(title: String, how: String, step: String, count: String, ratio: float):
 	var cut = how.rfind(" ")      # son iki kelime ayrılmasın: tek kelime alt satıra düşmesin

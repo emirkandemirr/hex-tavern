@@ -135,3 +135,4 @@
 | 2026-12-29 | Taverna içi her kat ve bölümde genişler, masalar arası yol kalır; içeride WASD ile gezilir (0.10.1) | kullanıcı |
 | 2026-12-29 | "Çatı katı ve mahzene başla": çatı katı, mahzen, yıllanan şarap (0.11.0) | kullanıcı |
 | 2026-12-29 | Mahzen fıçısı şarapla değil üzümle dolar: üzüm birikiyor, şarap hep az | lider, ölçüm |
+| 2026-12-29 | "Katları hedef zincirine bağla": Sofra bölümünden sonra sekiz hedeflik "Katlar" (0.11.1), ödülsüz | kullanıcı |

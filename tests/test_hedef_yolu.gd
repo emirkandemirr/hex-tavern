@@ -31,8 +31,92 @@ func test_yol_sirasi(t):
 	g.army.walls = {"left": false, "middle": false, "right": true}
 	t.ok(g.path_next()["id"] == "friends", "çatlak kol da kurulu sayılır")
 	for v in g.army.bonds: g.army.bonds[v]["steps"] = 3
+	_floors(t, g)
 	m.update_goal_ui()
 	t.ok(g.path_next().is_empty() and m.goal_label.text.begins_with("Şöhret") and not m.goal_open.visible, "hepsi bitince şöhret")
+
+# Son bölüm: katlar. Her adımda beklenen hedef gelir, sonunda yol biter
+func _floors(t, g):
+	var i = g.interior
+	for k in ["gold", "wood", "stone", "grape"]: g.resources[k] = 900000
+	var next := func(id): t.ok(g.path_next().get("id", "") == id, "beklenen %s, gelen %s" % [id, g.path_next().get("id", "")])
+	next.call("guest3")
+	i.begin()
+	for n in 6: i.open_next()
+	for c in i.GUEST: i.open_cell(c)
+	next.call("loft")
+	i.raise(1); i.commit()
+	next.call("loft")
+	g.start_next_week("gift")
+	next.call("cellar3")
+	i.begin()
+	for c in i.CELLAR: i.open_cell(c)
+	next.call("deep")
+	i.raise(-1); i.commit()
+	g.start_next_week("gift")
+	next.call("aged")
+	i.begin(); i.place(i.VAT, Vector2i(41, 0), 0); i.commit()
+	var no: int = i.item_at(Vector2i(41, 0))["no"]
+	i.fill_vat(no)
+	for n in 2: g.start_next_week("gift")
+	t.ok(g.path_progress("aged") == 2, "iki hafta bekledi")
+	i.open_vat(no, true)
+	t.ok(g.path_progress("aged") == 0, "erken satış sayılmaz")
+	i.fill_vat(no)
+	for n in 3: g.start_next_week("gift")
+	next.call("aged")
+	i.open_vat(no, false)
+	next.call("loft5")
+	i.begin()
+	for c in i.LOFT: i.open_cell(c)
+	next.call("attic")
+	i.raise(2); i.commit()
+	g.start_next_week("gift")
+	next.call("nobles")
+	i.begin()
+	for c in [Vector2i(20, 0), Vector2i(20, 1), Vector2i(31, 0), Vector2i(32, 0)]: i.place("oda_konak", c, 0)
+	i.commit()
+	t.ok(g.path_progress("nobles") == 3, "sabahı bekler")
+	g.start_next_week("gift")
+	i.begin(); i.put_away(i.item_at(Vector2i(31, 0))["no"]); i.commit()
+	t.ok(g.path_progress("nobles") == 4, "oda kalkınca hedef geri gelmez")
+
+
+# Panelin düğmesi ilgili kata götürür
+func test_kata_goturur(t):
+	var m = await t.open_game()
+	var g = t.gm()
+	var ui = m.interior_ui
+	for n in 600:
+		if not ui.busy: break
+		await t.process_frame
+	g.goal_index = g.GOALS.size()
+	m.win_seen = true
+	for d in {"road_ready": true, "stage": 3, "houses": 14, "market": true, "districts": ["bakers", "coopers"], "gate": true}: g.set(d, {"road_ready": true, "stage": 3, "houses": 14, "market": true, "districts": ["bakers", "coopers"], "gate": true}[d])
+	g.army.walls = {"left": false, "middle": false, "right": false}
+	for v in g.army.bonds: g.army.bonds[v]["steps"] = 3
+	for k in ["gold", "wood", "stone"]: g.resources[k] = 900000
+	var i = g.interior
+	i.begin()
+	for n in 6: i.open_next()
+	for c in i.GUEST + i.CELLAR: i.open_cell(c)
+	i.commit()
+	for step in [["loft", 0, true], ["aged", -1, false]]:
+		m.update_goal_ui()
+		t.ok(g.path_next()["id"] == step[0] and m.goal_step.text.begins_with("Katlar"), "hedef %s" % m.goal_label.text)
+		m.goal_open.pressed.emit()
+		for n in 900:
+			if m.inside and not ui.busy and ui.view.level == step[1] and ui.shelf_open == step[2]: break
+			await t.process_frame
+		await t.frames(2)
+		t.ok(m.inside and ui.view.level == step[1] and ui.shelf_open == step[2] and ui.page == 3, "%s: kat %d raf %s" % [step[0], ui.view.level, ui.shelf_open])
+		ui.leave()
+		for n in 900:
+			if not m.inside and not ui.busy: break
+			await t.process_frame
+		i.begin(); i.raise(1); i.raise(-1); i.commit()
+		g.start_next_week("gift")
+
 
 func test_haber_ve_kayit(t):
 	var m = await Town.new().village(t, 6)

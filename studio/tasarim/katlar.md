@@ -39,3 +39,6 @@ Eski kayıt: iki yatak zeminde kalır, bir şey silinmez.
 - **Mahzen:** şehir ve tam kiler ister. 12.000 altın, beş yer 4.000-10.000. Altı yer: fıçı istifi (sınır 2 -> 6) ya da mahzen fıçısı (900 altın).
 - **Mahzen fıçısı:** 60 üzümle dolar; 1-5 hafta sonra 500, 1.200, 2.000, 2.700, 3.100 altın. Satılır ya da 20 şarap olarak sofraya açılır. Fıçı başına en çok kazanç üçüncü haftada, üzüm başına beşincide. Üzümle dolar çünkü kayıtta 1.100'ü aşkın üzüm birikmiş, şarap ise 5'ti.
 - **Ölçüm** (kullanıcı kaydı, 2 tohum, 3 hafta): odalar üst katla birlikte 7.750, dört fıçı ~2.670 altın/hafta; temel gelir ~19.500. Üç katın toplam bedeli ~138 bin.
+
+## Dilim 3 (0.11.1)
+Hedef zincirinin sonuna, Sofra bölümünden sonra "Katlar" eklendi: sekiz hedef, ödülsüz. Üst kat kasabada açılsa da hedefi sonda gelir; kasabada zincir uzamasın diye.

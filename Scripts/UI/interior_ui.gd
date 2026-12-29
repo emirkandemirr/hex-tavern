@@ -550,6 +550,18 @@ func _open_curtain():
 
 
 # with_shelf: Taverna kartından gelindi, Döşe açık karşılar
+# Hedef panelinden: ilgili kata girer, işi raftaysa rafı açar
+func visit(goal: Dictionary):
+	page = 3
+	await enter()
+	if not main.inside or _locked():
+		return
+	climb(goal["floor"])
+	page = 3
+	if goal["shelf"]:
+		furnish()
+
+
 func enter(with_shelf := false):
 	if busy or main.inside:
 		return

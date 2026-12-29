@@ -276,6 +276,10 @@ func vat_age(no: int) -> int:
 	return maxi(0, bank.week - vats[no]) if vats.has(no) else -1
 
 
+func oldest_vat() -> int:
+	return vats.keys().reduce(func(a, no): return maxi(a, vat_age(no)), 0)
+
+
 static func vat_pay(age: int) -> int:
 	return VAT_PAY[mini(age, VAT_PAY.size()) - 1] if age > 0 else 0
 
@@ -300,6 +304,8 @@ func open_vat(no: int, sell: bool) -> int:
 	if drafting or vat_age(no) < 1:
 		return 0
 	var n: int = vat_pay(vat_age(no)) if sell else VAT_WINE
+	if vat_age(no) >= 3:
+		bank.mark("yillanmis")
 	vats.erase(no)
 	bank.add_resource("gold" if sell else "wine", n)
 	bank.interior_changed.emit()
