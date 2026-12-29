@@ -97,12 +97,13 @@ var week_pending: bool = false     # özet paneli açık, seçim bekleniyor
 var perk: String = ""
 var made_last = {}         # geçen hafta toplanan mal (haftanın eli buna bakar)
 var week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": 0, "served": 0, "beers_start": 0, "served_start": 0, "orders_start": 0, "feast_beers": 0, "fish": 0, "game": 0}
+const GIFT_SHARE = 0.15        # Cömert bir misafir: biten haftanın kazancından
 const PERKS = {
 	"crowd": {"name": "Kalabalık gece", "desc": "Müşteriler %30 fazla öder"},
 	"bounty": {"name": "Bereketli hafta", "desc": "İşçiler her teslimatta 1 fazla getirir"},
 	"patient": {"name": "Sabırlı müşteriler", "desc": "Müşteriler x1,5 bekler, %15 fazla öder"},
-	"gift": {"name": "Cömert bir misafir", "desc": "Hemen +200 altın"},
-	"fame": {"name": "Ünlü bir ozan", "desc": "Hemen +2 itibar"},
+	"gift": {"name": "Cömert bir misafir", "desc": "Hemen +%d altın"},
+	"fame": {"name": "Ünlü bir ozan", "desc": "Hemen +%d itibar"},
 }
 
 # Gündüz işçiler toplar, müşteriler gelip gider. Akşam işçiler tavernaya döner, salon dolar ve bira daha hızlı satılır.
@@ -163,7 +164,20 @@ signal beds_paid(beds: int, gold: int)
 signal loft_paid(got: Dictionary)          # üst katın sabahı: interior.morning()
 signal floor_done(n: int)               # ek kat bitti: interior.FLOOR
 
+# Hediye avantajı biten haftayla büyür. Önceki hediye sayılmaz: üst üste seçilince katlanmasın.
+func perk_gift(id: String) -> int:
+	match id:
+		"gift": return maxi(200, roundi((week_stats["gold"] - (week_stats.get("gift", 0) if perk == "gift" else 0)) * GIFT_SHARE / 10.0) * 10)
+		"fame": return maxi(2, reputation - week_stats["rep_start"] - (week_stats.get("gift", 0) if perk == "fame" else 0))
+	return 0
+
+# now: bu hafta süren avantaj, verilen miktarla
+func perk_desc(id: String, now := false) -> String:
+	var d: String = PERKS[id]["desc"]
+	return d % (week_stats.get("gift", 0) if now else perk_gift(id)) if id in ["gift", "fame"] else d
+
 func start_next_week(chosen: String):
+	var given := perk_gift(chosen)
 	var told = quest_last
 	quest_last = {}
 	beers_last_week = beers_this_week()
@@ -182,10 +196,11 @@ func start_next_week(chosen: String):
 		made_last[id] = week_stats[id]
 	reset_week_stats()
 	# hediyeler yeni haftanın özetine yazılır
+	week_stats["gift"] = given
 	if chosen == "gift":
-		add_resource("gold", 200)
+		add_resource("gold", given)
 	elif chosen == "fame":
-		reputation += 2
+		reputation += given
 	aged = aged_next
 	aged_next = 0
 	if aged > 0:
@@ -216,7 +231,7 @@ func start_next_week(chosen: String):
 
 func reset_week_stats():
 	week_stats = {"gold": 0, "wheat": 0, "wood": 0, "stone": 0, "beers": 0, "orders": 0, "failed": 0, "rep_start": reputation,
-		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0}
+		"served": 0, "fish": 0, "game": 0, "grape": 0, "beers_start": stats["beers_sold"], "served_start": stats["served"], "orders_start": stats["orders_done"], "feast_beers": 0, "gift": 0}
 
 # -- ŞÖLEN DEFTERİ -- (studio/tasarim/ekonomi.md c, API: solen_arayuz_sozlesmesi.md)
 # Hafta sonunda bir davet seçilir: altın peşin, bira ve mal hafta içinde verilir. 15 yıldız = efsane.
@@ -1533,6 +1548,8 @@ func load_game() -> Dictionary:
 	for o in orders:
 		if interior.item(o["table"]).is_empty():
 			o["table"] = -1
+	if not data.get("week_stats", {}).has("gift"):      # 0.12.2'den önce hediyeler sabitti
+		week_stats["gift"] = {"gift": 200, "fame": 2}.get(perk, 0)
 	if not data.get("week_stats", {}).has("served_start"):      # 0.7'den önceki kayıt
 		week_stats["served_start"] = int(data.get("stats", {}).get("beers_sold", 0))
 	stats["orders_done"] = int(data.get("stats", {}).get("orders_done", 0))

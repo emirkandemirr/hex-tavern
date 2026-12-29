@@ -94,7 +94,7 @@ func refresh_hud():
 	var p = GameManager.PERKS.get(GameManager.perk)
 	week_label.text = "Hafta %d" % GameManager.week + " · " + GameManager.seasons.title()
 	hud.tooltip_text = (GameManager.seasons.words() + "\n" + GameManager.happenings.now_words()).strip_edges()
-	var desc = p["desc"] if p else ""
+	var desc = GameManager.perk_desc(GameManager.perk, true) if p else ""
 	if perk_label.text != desc:
 		perk_label.text = desc
 		perk_name.text = p["name"] if p else ""
@@ -329,7 +329,7 @@ func show_perks():
 		var pic = UIStyle.icon({"crowd": "beer", "bounty": "wood", "gift": "gold", "fame": "tavern"}.get(id, "wheat"), 72)
 		if id == "patient" and UIStyle.part("icon_sun") != null:
 			pic = UIStyle.ornament("icon_sun", 72)
-		row.add_child(_plaque(perk["name"], perk["desc"], pic, 252, func():
+		row.add_child(_plaque(perk["name"], GameManager.perk_desc(id), pic, 252, func():
 			GameManager.start_next_week(id)
 			next_step()))
 

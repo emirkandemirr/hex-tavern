@@ -8,6 +8,29 @@ func quiet(t) -> Node:
 	t.gm().order_cooldown = 1000.0
 	return m
 
+# Hediyeler biten haftayla büyür ama üst üste seçilince katlanmaz
+func test_hediye_buyur(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	t.ok(g.perk_gift("gift") == 200 and g.perk_gift("fame") == 2 and g.perk_gift("crowd") == 0, "en az eski sayılar")
+	g.week_stats["gold"] = 17726
+	g.reputation = 547; g.week_stats["rep_start"] = 531
+	t.ok(g.perk_desc("gift") == "Hemen +2660 altın" and g.perk_desc("fame") == "Hemen +16 itibar", g.perk_desc("gift"))
+	g.start_next_week("fame"); g.skip_feast(); t.paused = false
+	t.ok(g.reputation == 563 and g.perk_gift("fame") == 2, "ozan 16 verdi, kendisi sayılmaz")
+	m.save_now()
+	t.change_scene_to_file("res://Scenes/UI/main.tscn")
+	await t.frames(6)
+	t.current_scene.world_map.process_mode = Node.PROCESS_MODE_DISABLED
+	t.ok(g.perk_desc("fame", true) == "Hemen +16 itibar" and g.perk_gift("fame") == 2, "kayıttan: " + g.perk_desc("fame", true))
+	g.reputation += 5
+	g.week_stats["gold"] = 10000
+	t.ok(g.perk_gift("fame") == 5, "yalnız kazanılan")
+	var had: int = g.resources["gold"]
+	g.start_next_week("gift"); g.skip_feast(); t.paused = false
+	t.ok(g.resources["gold"] == had + 1500 and g.week_stats["gold"] == 1500 and g.perk_gift("gift") == 200, "altın da katlanmaz")
+	g.reset_game()
+
 # Kuleli kayıt: jeton altını bir kez geri gelir, hedef sırası kayar, süren şölen hafifler, kuleye bakan görev cezasız kapanır
 func test_kule_cikisi(t):
 	var m = await quiet(t)
@@ -77,7 +100,7 @@ func test_hafta_sonu(t):
 	if btns.is_empty(): return
 	btns[0][0].pressed.emit()
 	t.ok(not t.paused and g.week == 2 and g.week_time == 0.0 and g.perk == btns[0][1], "seçim sonrası yeni hafta")
-	t.ok(g.week_stats["beers"] == 0 and g.week_stats["gold"] == (200 if g.perk == "gift" else 0), "yeni hafta sayaçları")
+	t.ok(g.week_stats["beers"] == 0 and g.week_stats["gold"] == (g.week_stats["gift"] if g.perk == "gift" else 0), "yeni hafta sayaçları")
 	var gold = g.resources["gold"]
 	g.start_next_week("gift")
 	t.ok(g.resources["gold"] == gold + 200 and g.week_stats["gold"] == 200, "Cömert misafir +200, yeni haftanın geliri")
