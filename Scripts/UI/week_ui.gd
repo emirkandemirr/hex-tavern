@@ -1,7 +1,7 @@
 extends Control
 # Hafta cetveli (kaynak kirişinin altında asılı: hafta no, ilerleyen güneş, aktif avantaj) + hafta sonu
 # tabelası (oyunu duraklatır).
-# Sıra: özet -> (15 yıldız) -> (Dört Köy Sofrası) -> nişan -> avantaj -> şölen davetleri. Adım GameManager'ın durumundan çıkar,
+# Sıra: özet -> (15 yıldız) -> (Dört Köy Sofrası) -> (Han tamam) -> nişan -> avantaj -> şölen davetleri. Adım GameManager'ın durumundan çıkar,
 # bu yüzden kapat-aç kalınan yerden sürer.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
@@ -145,6 +145,8 @@ func next_step():
 		show_sofra()
 	elif gm.week_pending and gm.inns.cheer_due():
 		show_inn_done()
+	elif gm.week_pending and gm.house_due():
+		show_house()
 	elif not gm.medal_offer.is_empty():
 		show_medals()
 	elif gm.week_pending:
@@ -271,6 +273,23 @@ func show_sofra():
 		gm.mark("sofra")
 		gm.inns.sofra_done()
 		gm.army.changed.emit()
+		next_step(), "btn_main"))
+
+# Son bitiş: hedef zinciri de katlar da tamam. Sofra gibi, düğmeye basılana dek bekler.
+func show_house():
+	var gm = GameManager
+	var i = gm.interior
+	var row = _row(20)
+	for id in ["a", "b", "c"]:
+		row.add_child(QuestUI.Portrait.new("char_guest_%s" % id, 120))
+	sum_box.add_child(_lbl("Mahzenden çatıya", 42, true))
+	sum_box.add_child(_lbl("Altta şarap yıllanıyor, üstte konaklar uyuyor, arada koca bir salon gülüyor.", 24))
+	sum_box.add_child(_lbl("Bir zamanlar yol kenarında birkaç masan vardı. Şimdi yolcular şehri senin hanınla tarif ediyor.", 22))
+	var count := func(ids): return i.items.filter(func(x): return x["id"] in ids).size()
+	sum_box.add_child(_lbl("%d haftada kurdun: %d masa, %d misafir odası, %d mahzen fıçısı." % [gm.week, count.call(i.TABLES), i.lodges().size(), count.call([i.VAT])], 20))
+	sum_box.add_child(_lbl("Bütün hedefler tamam. Tavernan açık kalıyor, istediğin kadar sürdürebilirsin.", 20))
+	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
+		gm.mark("han_tamam")
 		next_step(), "btn_main"))
 
 # Hanın amacı tuttu. Yol Hanı'nınki Dört Köy Sofrası.

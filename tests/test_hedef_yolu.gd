@@ -82,6 +82,31 @@ func _floors(t, g):
 	t.ok(g.path_progress("nobles") == 4, "oda kalkınca hedef geri gelmez")
 
 
+# Bütün hedefler bitince hafta sonunda bir kez kutlama gelir
+func test_han_tamam(t):
+	var m = await t.open_game()
+	var g = t.gm()
+	g.goal_index = g.GOALS.size()
+	m.win_seen = true
+	for x in [["road_ready", true], ["stage", 3], ["houses", 14], ["market", true], ["districts", ["bakers", "coopers"]], ["gate", true]]: g.set(x[0], x[1])
+	g.army.walls = {"left": false, "middle": false, "right": false}
+	for v in g.army.bonds: g.army.bonds[v]["steps"] = 3
+	g.army.sofra = true
+	t.ok(not g.house_due(), "katlar bitmeden gelmez")
+	_floors(t, g)
+	t.ok(g.path_next().is_empty() and g.house_due(), "sırası geldi")
+	g.week_pending = true
+	var week_ui = m.get_node("CanvasLayer").get_children().filter(func(n): return n.has_method("show_house"))[0]
+	week_ui.summary_seen = true
+	week_ui.next_step()
+	await t.frames(3)
+	var seen := func(): return m.find_children("*", "Label", true, false).any(func(l): return l.text == "Mahzenden çatıya" and l.is_visible_in_tree())
+	t.ok(seen.call(), "kutlama açıldı")
+	await t.click("Oynamaya devam et")
+	await t.frames(3)
+	t.ok(not seen.call() and not g.house_due() and g.stats["marks"].has("han_tamam"), "bir kez")
+
+
 # Panelin düğmesi ilgili kata götürür
 func test_kata_goturur(t):
 	var m = await t.open_game()

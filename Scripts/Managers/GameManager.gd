@@ -1393,6 +1393,10 @@ func path_next() -> Dictionary:
 			return p
 	return {}
 
+# Bütün hedefler bitti, kutlaması henüz görülmedi (week_ui.gd show_house)
+func house_due() -> bool:
+	return goals_done() and not stats["marks"].has("han_tamam") and PATH.all(path_met)
+
 # -- KAYIT --
 var SAVE_PATH: String:            # her hanın kendi dosyası
 	get: return inns.path()

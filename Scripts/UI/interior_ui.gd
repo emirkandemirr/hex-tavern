@@ -267,7 +267,7 @@ func _build_shelf():
 	for i in 2:
 		var b := _button(row, "", "card", _on_floor_card.bind(i))
 		var called := UIStyle.text("Üst kat çık", 19, true, true)
-		UIStyle.inside(b, called, Rect2(22, 8, 184, 28))
+		UIStyle.inside(b, called, Rect2(34, 10, 172, 28))      # köşe demirine değmesin
 		var cost := UIStyle.Cost.new([["gold"], ["wood", "stone"]], 20, 16)
 		UIStyle.inside(b, cost, Rect2(16, 33, 190, 52))
 		floor_cards.append([b, called, cost])
