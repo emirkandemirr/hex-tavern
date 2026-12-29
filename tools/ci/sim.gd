@@ -150,7 +150,7 @@ func end_week():
 			if "assigned_job" in w and j.has(w.assigned_job):
 				j[w.assigned_job] += 1
 				if w.current_state == 0: bos += 1
-		print("  ordu dostluk %d ticaret %s savas %s takim %d elci %d" % [g.army.steps, g.army.given, ",".join(wars), g.army.teams.size(), g.army.envoy_week])
+		print("  ordu dostluk %s ticaret %s savas %s takim %d elci %d" % [",".join(g.army.bonds.values().map(func(b): return str(b["steps"]))), g.army.given, ",".join(wars), g.army.teams.size(), g.army.envoy_week])
 		print("  koy asama %d ev %d yol %d isler bitti hafta %d bira %d yol_tamam %s pazar %s mahalle %s" % [g.stage, g.houses, m.village.roads.size(), stage_week, g.founding, g.road_ready, g.market, ",".join(g.districts)])
 		print("  kaynak %s isci %s bosta %d kasa %s avantaj %s masa %d porsiyon %s" % [f, j, bos, g.resources, g.perk, g.interior.order_tables().size(), sold])
 		sold = {}
@@ -305,13 +305,13 @@ func hang():
 	for id in ["wine", "stew", "grill", "beer", "bread"]:
 		if g.knows(id) and not id in g.menu and g.menu.size() < g.menu_slots() and g.portions(id) >= 2: g.toggle_menu(id)
 
-# Taşkale: ORDU=savas kışla kurup savaşır, boşsa ticaret yapar, "yok" elçiyi hiç getirmez
+# Komşu köyler: ORDU=savas kışla kurup savaşır, "ziyafet" hep ağırlar, boşsa ticaret yapar (Kuruçay'da ziyafet), "yok" elçiyi hiç getirmez
 var wars := []
 func army() -> bool:
 	var a = g.army
-	if not a.open() or a.friend(): return false
+	if not a.open() or a.all_friends(): return false
 	if OS.get_environment("ORDU") != "savas":
-		if a.envoy: a.set_deal("trade")
+		if a.envoy: a.set_deal("feast" if OS.get_environment("ORDU") == "ziyafet" or a.gain("feast") > 1 else "trade")
 		a.hold = true
 		return a.give() > 0
 	if a.envoy: a.set_deal("war")
@@ -329,7 +329,7 @@ func fight(s: Dictionary) -> Dictionary:
 	var w := preload("res://Scripts/Deneme/savas.gd").new()
 	w.kinds = s["kinds"]
 	w.start(s["strength"], s["dice"], s["seed"])
-	for i in w.kinds.size(): w.place(i, [0, 2, 1][i])
+	for i in w.kinds.size(): w.place(i, [0, 2, 1][i % 3])
 	for turn in w.ROUNDS:
 		w.roll()
 		for i in w.dice.size():

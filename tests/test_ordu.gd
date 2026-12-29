@@ -16,7 +16,8 @@ func go(a, n: int) -> bool:
 	a.dice = n
 	return a.march()
 
-func envoy_comes(g):
+func envoy_comes(g, who := "taskale"):
+	g.army.coming = who
 	g.week = maxi(g.week, g.army.envoy_week)
 	g.week_time = 89.0
 	g.tick_week(1.5)
@@ -74,10 +75,10 @@ func test_ticaret(t):
 		a.set_deal("trade")
 		g.resources.merge({"wood": 900, "wheat": 900, "beer": 900}, true)
 		a.give()
-	t.ok(a.friend(), "üç ticaretle, savaşmadan dost")
+	t.ok(a.friend("taskale") and a.coming != "taskale", "üç ticaretle, savaşmadan dost")
 	g.week += 5
 	envoy_comes(g)
-	t.ok(not a.envoy, "dosttan elçi gelmez")
+	t.ok(a.envoy and a.at == "kurucay", "dosttan elçi gelmez, sıradaki köy gelir")
 	t.ok(g.gate_cost() == {"wood": 200, "stone": 225} and a.team_cost("shield")["stone"] == 45 and g.GATE_COST["stone"] == 300, "taş %25 ucuz")
 
 func test_kisla(t):
@@ -204,6 +205,106 @@ func test_eski_kayit(t):
 	t.ok(a.teams.size() == 1 and a.sortie.is_empty(), "bozuk veri atılır")
 	g.reset_game()
 	t.ok(a.teams.is_empty(), "yeni oyunda sıfır")
+
+# ---------- 0.9.3: üç köy ----------
+func test_uc_koy(t):
+	var m = await k.town(t)
+	var g = t.gm()
+	var a = g.army
+	var seen := []
+	for i in 4:
+		g.week = maxi(g.week, a.envoy_week); g.week_time = 89.0; g.tick_week(1.5)
+		seen.append(a.at)
+		g.resources["gold"] = 9000
+		a.pay_toll()
+	t.ok(seen == ["taskale", "kurucay", "yedikuyu", "taskale"], "elçiler sırayla: %s" % [seen])
+	t.ok(a.bonds["taskale"]["tolls"] == 2 and a.bonds["kurucay"]["tolls"] == 1, "yol parası köy köy pahalanır")
+	envoy_comes(g, "yedikuyu")
+	await t.frames(2)
+	t.ok(m.guests.envoy.get_meta("model") == "char_envoy_yedikuyu", "kendi elçisi")
+	t.ok(a.wants.size() == 3 and a.wants["gold"] == 300 and a.gain("trade") == 2, "zarla iki mal daha: %s" % [a.wants])
+	var asked: Dictionary = a.wants.duplicate()
+	a.set_deal("trade")
+	a.from_save(JSON.parse_string(JSON.stringify(a.to_save())))
+	t.ok(a.at == "yedikuyu" and a.wants == asked and a.bonds["taskale"]["tolls"] == 2, "kayıttan aynı liste")
+	g.resources.merge({"wood": 900, "wheat": 900, "stone": 900, "beer": 900}, true)
+	a.give()
+	t.ok(a.steps == 2 and a.deal == "", "Yedikuyu ticareti iki adım")
+	a.bonds["yedikuyu"]["steps"] = 3
+	g.favors = 0; g.week = 20; a.new_week()
+	g.week = 21; a.new_week()
+	t.ok(g.favors == 1, "iki haftada bir hatır")
+
+func test_ziyafet(t):
+	await k.town(t)
+	var g = t.gm()
+	var a = g.army
+	envoy_comes(g, "kurucay")
+	if g.interior.order_tables().is_empty():
+		t.ok(not a.set_deal("feast") and a.envoy, "masasız ziyafet yok")
+		g.interior.items.append({"no": 990, "id": "masa_altigen", "c": Vector2i(90, 90), "rot": 0})
+	g.interior.items.append({"no": 991, "id": "masa_altigen", "c": Vector2i(91, 90), "rot": 0})
+	t.ok(a.set_deal("feast") and a.goods() == {"beer": 60} and a.gain("feast") == 2, "ziyafete söz")
+	var all: int = 1 + g.interior.order_tables().size()
+	g.orders = []; g.eating = []
+	for i in all - 1: g.eating.append({"table": 500 + i, "kind": "bar", "round": 9, "left": 50.0})
+	t.ok(g.free_seats().is_empty(), "heyet bir yer tutar")
+	g.resources["beer"] = 25
+	a.hold = true
+	t.ok(a.give() == 25 and a.held() == 35, "azar azar")
+	g.resources["beer"] = 50
+	a.give()
+	t.ok(a.steps == 2 and a.deal == "" and g.resources["beer"] == 15 and not g.free_seats().is_empty(), "bitince iki adım, yer açılır")
+	envoy_comes(g, "taskale")
+	a.set_deal("trade")
+	g.resources.merge({"wood": 0, "wheat": 0, "beer": 90}, true)
+	a.give()
+	t.ok(a.given["beer"] == 60 and a.set_deal("feast") and a.deal == "" and a.steps == 1, "birası verilmiş söz ziyafete dönünce tamamlanır")
+	g.eating = []
+
+func test_gonullu(t):
+	await army_town(t)
+	var g = t.gm()
+	var a = g.army
+	a.bonds["kurucay"]["steps"] = 3
+	envoy_comes(g); a.set_deal("war")
+	g.resources["beer"] = 100
+	t.ok(go(a, 3) and g.resources["beer"] == 70, "gönüllü bira istemez")
+	t.ok(a.sortie["kinds"].size() == 4 and a.sortie["who"] == [0, 1, 2, -1] and a.sortie["name"] == "Taşkale", "dördüncü takım")
+	a.from_save(JSON.parse_string(JSON.stringify(a.to_save())))
+	t.ok(a.sortie["who"][3] == -1, "kayıttan")
+	a.come_back({"result": -1, "lost": [0, 3]})
+	t.ok(a.ready_teams() == [1, 2], "gönüllü kışlada yatmaz")
+
+func test_dort_koy_sofrasi(t):
+	var m = await k.town(t)
+	var g = t.gm()
+	var a = g.army
+	m.win_seen = true      # tebrik paneli araya girmesin
+	for id in a.bonds: a.bonds[id]["steps"] = 3
+	g.week += 4
+	g.week_time = 89.0; g.tick_week(1.5)
+	t.ok(not a.envoy and a.all_friends(), "herkes dost, elçi gelmez")
+	g.interior.grant_prizes()
+	t.ok(["flama_taskale", "flama_kurucay", "flama_yedikuyu"].all(func(x): return g.interior.store.get(x, 0) == 1), "üç flama depoda")
+	g.week_time = g.WEEK_LENGTH; g.tick_week(0.1)
+	await t.frames(3)
+	await t.click("Devam")
+	t.ok(not a.sofra and m.find_children("*", "Label", true, false).any(func(l): return l.text == "Dört Köy Sofrası" and l.is_visible_in_tree()), "sofra kuruldu")
+	await t.click("Oynamaya devam et")
+	t.ok(a.sofra, "bir kez")
+	a.from_save(JSON.parse_string(JSON.stringify(a.to_save())))
+	t.ok(a.sofra and a.all_friends(), "kayıttan")
+
+# Yalnız Taşkale'yi bilen 0.9.2 kaydı
+func test_092_kaydi(t):
+	var a = t.gm().army
+	a.from_save({"steps": 2.0, "lesson": true, "tolls": 1.0, "envoy_week": 9.0, "deal": "trade", "given": {"wood": 40.0, "beer": 10.0}, "teams": []})
+	t.ok(a.at == "taskale" and a.steps == 2 and a.lesson and a.tolls == 1, "dostluk Taşkale'ye geçer")
+	t.ok(a.trade_left("wood") == 110 and a.trade_left("beer") == 50 and a.coming == "kurucay", "yarım ticaret sürer")
+	a.from_save({"steps": 3.0, "envoy_week": 9.0})
+	t.ok(a.friend("taskale") and not a.all_friends() and a.coming == "kurucay", "dost Taşkale'den sonra Kuruçay")
+	a.from_save({})
 
 # Bira biriktirme: masalar bekler, taverna üst sınırı aşar
 func test_biriktir(t):

@@ -20,12 +20,14 @@ const NAMES := {"masa_altigen": "Altıgen masa", "masa_uzun": "Uzun masa", "masa
 	"hali": "Halı", "fici": "Fıçı", "kasa": "Kasa", "sandik": "Sandık", "davul": "Davul", "saksi": "Saksı", "kazan": "Kazan", "cuval": "Çuval", "samdan": "Şamdan",
 	"raf": "Raf", "kiler_rafi": "Kiler rafı", "aski_et": "Et askısı", "aplik": "Aplik", "flama": "Flama",
 	"yatak": "Yatak", "fici_istifi": "Fıçı istifi", "ocak_kucuk": "Ocak", "ocak_buyuk": "Büyük ocak", "avize": "Avize", "sahne": "Sahne", "zar_masasi": "Zar masası",
-	"nisan_yedi": "Yedi Nişanı", "nisan_ugurlu": "Uğurlu El", "nisan_dost": "Sadık Dostlar", "nisan_comert": "Cömert Sofra", "altin_kupa": "Altın kupa", "sapka_nazmi": "Nazmi'nin şapkası"}
+	"nisan_yedi": "Yedi Nişanı", "nisan_ugurlu": "Uğurlu El", "nisan_dost": "Sadık Dostlar", "nisan_comert": "Cömert Sofra", "altin_kupa": "Altın kupa", "sapka_nazmi": "Nazmi'nin şapkası",
+	"flama_taskale": "Taşkale flaması", "flama_kurucay": "Kuruçay flaması", "flama_yedikuyu": "Yedikuyu flaması"}
 const PAGES := ["Masalar", "Süsler", "Duvar", "Odalar", "Özel"]
 const ROOMS := [["Misafir odası", Rules.GUEST], ["Kiler", Rules.CELLAR]]
 # Duvar süsünün tutulduğu alan: [yarım en, alt, üst]
 const HANG := {"raf": [0.4, 0.45, 1.1], "kiler_rafi": [0.42, 0.0, 1.05], "aski_et": [0.38, 0.7, 1.15], "aplik": [0.12, 0.82, 1.12], "flama": [0.24, 0.5, 1.25],
-	"nisan_yedi": [0.28, 0.5, 1.27], "nisan_ugurlu": [0.28, 0.5, 1.27], "nisan_dost": [0.28, 0.5, 1.27], "nisan_comert": [0.28, 0.5, 1.27], "altin_kupa": [0.27, 0.68, 1.22], "sapka_nazmi": [0.27, 0.68, 1.22]}
+	"nisan_yedi": [0.28, 0.5, 1.27], "nisan_ugurlu": [0.28, 0.5, 1.27], "nisan_dost": [0.28, 0.5, 1.27], "nisan_comert": [0.28, 0.5, 1.27], "altin_kupa": [0.27, 0.68, 1.22], "sapka_nazmi": [0.27, 0.68, 1.22],
+	"flama_taskale": [0.28, 0.5, 1.27], "flama_kurucay": [0.28, 0.5, 1.27], "flama_yedikuyu": [0.28, 0.5, 1.27]}
 const KINDS := {"hot": "Sıcak: bira ister", "quiet": "Kuytu: odun, taş, buğday ister",
 	"merry": "Şen: az bekler, çok öder", "both": "Sıcak ve şen: bira ister ya da çok öder"}
 
@@ -685,6 +687,8 @@ func effect(id: String, no := -1) -> Array:
 		"altin_kupa": return [n, "Efsane tavernanın ödülü.\n" + _comfort(id, no)]
 	if id == "sapka_nazmi":
 		return [n, "Artık buradan gidemez, başı üşür.\nAsmasan da her hafta gelir.\n" + _comfort(id, no)]
+	if id.begins_with("flama_"):
+		return [n, "Dost köyün armağanı.\n" + _comfort(id, no)]
 	if id in Rules.PRIZES:
 		return [n, "%s. Asmasan da geçerli.\n%s" % [GameManager.MEDALS[Rules.PRIZES[id]]["desc"], _comfort(id, no)]]
 	if id in Rules.DECOR:

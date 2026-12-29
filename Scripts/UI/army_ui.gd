@@ -1,5 +1,5 @@
 extends PanelContainer
-# Ordu tahtası: Taşkale'nin elçisi ve verilen söz, kışladaki takımlar, sefere çıkış. Kural army.gd'de. Oyun durmaz.
+# Ordu tahtası: üç komşu köy, elçi ve verilen söz, kışladaki takımlar, sefere çıkış. Kural army.gd'de. Oyun durmaz.
 # Sefer ağaç meta'sıyla gider gelir: "sefer" meydanı kurar, "sefer_sonuc" dönüşte burada işlenir.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
@@ -7,7 +7,15 @@ const Portrait = preload("res://Scripts/UI/quest_ui.gd").Portrait
 const BATTLE := "res://Scenes/Deneme/meydan.tscn"
 const WIDTH := 760.0
 const MORALE_NAMES := {2: "Kuru yola çıkış", 3: "Bir tur bira", 4: "İki tur bira"}
-const RESULT := {1: "Meydan bizim! Taşkale'nin saygısını kazandın: dostluk +%d.", 0: "Berabere bitti. Taşkale yine de etkilendi: dostluk +%d.", -1: "Bu sefer onlar güçlüydü."}
+const WORK := {"trade": "ticaret", "feast": "ziyafet"}
+const ENVOY_SAYS := {"taskale": "“Sağlam köy sağlam komşu ister. Sen hangisisin, tüccar mı, savaşçı mı?”",
+	"kurucay": "“Yardım istemeye gelmedik. Ödünç istiyoruz, bir de soğuk bir şey varsa.”",
+	"yedikuyu": "“Gelip gelmemek için zar attık. Geldiğimize göre uğurlu günündesin.”"}
+const DEAL_SAYS := {"taskale": "“Acelemiz yok. Taş bekler, biz de bekleriz.”",
+	"kurucay": "“Hepsini geri öderiz. Yağmur yağınca.”",
+	"yedikuyu": "“Listeyi zar yazdı, biz sadece okuduk.”"}
+const PERK := {"taskale": "kışla, kapı ve kalkanlar %25 az taş ister", "kurucay": "seferlere bir takım gönüllü yollar", "yedikuyu": "iki haftada bir 1 hatır getirir"}
+const RESULT := {1: "Meydan bizim! Dostluk +%d.", 0: "Berabere bitti ama saygı kazandın: dostluk +%d.", -1: "Bu sefer onlar güçlüydü."}
 
 var main: Node
 var btn: Button              # sipariş panelinin üstünde: elçi beklerken ya da söz sürerken
@@ -29,7 +37,7 @@ func _ready():
 	add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	var title := UIStyle.text("Kışla ve Taşkale", 30, false, true)
+	var title := UIStyle.text("Kışla ve komşu köyler", 30, false, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var close := Button.new()
@@ -70,17 +78,19 @@ func _on_told(what: String, info: Dictionary):
 	var a = GameManager.army
 	match what:
 		"envoy":
-			main.tips.notify("Taşkale'den elçi geldi. Bir hafta cevabını bekler.", "iyi")
+			main.tips.notify(a.info()["from"] + " elçi geldi. Bir hafta cevabını bekler.", "iyi")
 			main.play_sfx("chime", -8.0)
 		"cut":
-			main.tips.notify("Elçi cevapsız döndü. Taşkale gelecek hafta yolu kesecek: bir müşteri yeri boş kalır.", "hata")
+			main.tips.notify("Elçi cevapsız döndü. %s gelecek hafta yolu kesecek: bir müşteri yeri boş kalır." % a.info()["name"], "hata")
 		"joined":
 			main.tips.notify("%s kışlaya katıldı." % a.TEAMS[info["type"]]["name"], "iyi")
 		"traded":
-			main.tips.notify("Taşkale malını aldı: dostluk +1.", "iyi")
+			main.tips.notify(("%s malını aldı: dostluk +%d." if info["kind"] == "trade" else "%s heyeti kadeh kaldırdı: dostluk +%d.") % [a.info()["name"], info["steps"]], "iyi")
 		"friend":
-			main.tips.notify("Taşkale artık dostun! Ustaları kışlayı, kapıyı ve kalkanları %25 daha az taşla yapar.", "iyi")
+			main.tips.notify("%s artık dostun: %s. Flaması tavernanın içinde.%s" % [a.info()["name"], PERK[a.at], " Hafta sonunda Dört Köy Sofrası kuruluyor!" if a.all_friends() else ""], "iyi")
 			main.play_sfx("chime")
+		"favor":
+			main.tips.notify("Yedikuyu'dan selam var: +1 hatır.", "iyi")
 		"war":
 			var t: String = RESULT[info["result"]]
 			if "%d" in t:
@@ -156,7 +166,7 @@ func _key() -> Array:
 	var a = g.army
 	var costs: Array = [main.village.cost("barracks"), {"gold": a.toll()}] + a.TEAMS.keys().map(func(t): return a.team_cost(t))
 	return [a.to_save().duplicate(true), a.barracks, g.week, _wait_left() if a.envoy else 0, a.beer_room() if a.hold else 0, costs.map(func(c): return g.can_afford(c)),
-		a.GOODS.keys().any(func(k): return a.trade_room(k) > 0), a.why_march() == ""]
+		a.goods().keys().any(func(k): return a.trade_room(k) > 0), a.why_march() == "", a.why_feast() == ""]
 
 
 func refresh():
@@ -165,38 +175,52 @@ func refresh():
 		c.queue_free()
 	var g := GameManager
 	var a = g.army
-	var row := _slip()
-	row.add_child(Portrait.new("char_envoy", 84))
-	var bond := "Dost köy" if a.friend() else "Dostluk: %d/%d" % [a.steps, a.FRIEND]
-	if a.friend():
-		_words(row, "Taşkale", "“Sizin taş bizim taş. Usta lazımsa haber et.”", bond + ". Kışla, kapı ve kalkanlı takım %25 az taş ister.")
-	elif a.envoy:
-		_words(row, "Taşkale elçisi tavernada", "“Sağlam köy sağlam komşu ister. Sen hangisisin, tüccar mı, savaşçı mı?”", bond + ". Cevabını yaklaşık %d sn daha bekler." % _wait_left())
-		_offers()
-	elif a.deal == "trade":
-		_words(row, "Taşkale'yle ticaret", "“Acelemiz yok. Taş bekler, biz de bekleriz.”", bond + ". Üç mal da tamamlanınca +1.")
-		_trade()
-	elif a.deal == "war":
-		_words(row, "Taşkale meydanda bekliyor", "“Gücünü göster, gerisini sonra konuşuruz.”", bond + ". Kazanırsan +%d, berabere +%d." % [a.GAIN[1], a.GAIN[0]])
-		_war()
-	else:
-		var when := "bu hafta" if a.envoy_week <= g.week else ("gelecek hafta" if a.envoy_week == g.week + 1 else "%d. haftada" % a.envoy_week)
-		_words(row, "Taşkale", "Her şeyi sağlam yapan, her şeye sağlam küsen komşu köy.", bond + ". Elçi %s gelir." % when)
-	_barracks()
+	var v: Dictionary = a.info()
+	_neighbours()
+	if a.envoy or a.deal != "":
+		var row := _slip()
+		row.add_child(Portrait.new(v["model"], 84))
+		if a.envoy:
+			_words(row, v["name"] + " elçisi tavernada", ENVOY_SAYS[a.at], "Cevabını yaklaşık %d sn daha bekler." % _wait_left())
+			_offers()
+		elif a.deal == "war":
+			_words(row, v["name"] + " meydanda bekliyor", "“Gücünü göster, gerisini sonra konuşuruz.”", "Kazanırsan dostluk +%d, berabere +%d." % [a.GAIN[1], a.GAIN[0]])
+			_war()
+		else:
+			_words(row, "%s %s" % [v["with"], WORK[a.deal]], DEAL_SAYS[a.at] if a.deal == "trade" else "“Heyet yola çıktı bile. Sofra hazır mı?”",
+				"%s dostluk +%d.%s" % ["Mal tamamlanınca" if a.deal == "trade" else "60 bira tamamlanınca", a.gain(a.deal), " O zamana dek bir müşteri yeri heyetin." if a.deal == "feast" else ""])
+			_trade()
+	if not a.envoy:      # önce elçiye cevap; tahta kısa kalır
+		_barracks()
 	if a.road_cut():
-		var l := UIStyle.text("Taşkale bu hafta yolu kesti: bir müşteri yeri boş kalıyor.", 19)
-		col.add_child(l)
+		col.add_child(UIStyle.text(v["name"] + " bu hafta yolu kesti: bir müşteri yeri boş kalıyor.", 19))
+
+
+# Üç köy yan yana: dostluk, dostun getirisi, sıradaki elçi
+func _neighbours():
+	var a = GameManager.army
+	var row := _slip()
+	for id in a.VILLAGES:
+		var line: String = "" if a.envoy else ("Artık " if a.friend(id) else "Dost olursa: ") + PERK[id]      # elçi varken tahta uzun: yalnız sayılar
+		if not a.friend(id) and id == a.coming and not a.envoy and a.deal == "":
+			line += ".\nElçisi %s gelir" % ("bu hafta" if a.envoy_week <= GameManager.week else ("gelecek hafta" if a.envoy_week == GameManager.week + 1 else "%d. haftada" % a.envoy_week))
+		_words(row, "%s: %s" % [a.info(id)["name"], "dost" if a.friend(id) else "%d/%d" % [a.bonds[id]["steps"], a.FRIEND]], line, "", 214.0)
 
 
 func _offers():
 	var a = GameManager.army
+	var love := " En sevdiği yol."
 	var row := _slip()
 	row.add_child(UIStyle.icon("wood", 48))
-	_words(row, "Ticaret", "%s. Azar azar verirsin, süresi yok. Dostluk +1." % _cost(a.GOODS))
+	_words(row, "Ticaret", "%s%s. Azar azar verirsin, süresi yok. Dostluk +%d.%s" % ["Zar attılar: " if a.at == "yedikuyu" else "", _cost(a.wants), a.gain("trade"), love if a.gain("trade") > 1 else ""])
 	_btn(row, "ticaret", "Anlaş", func(): _try(a.set_deal("trade"), ""))
 	row = _slip()
+	row.add_child(UIStyle.icon("beer", 48))
+	_words(row, "Ziyafet", "%s. Bitene dek heyet bir müşteri yerini tutar. Dostluk +%d.%s" % [_cost(a.FEAST), a.gain("feast"), love if a.gain("feast") > 1 else ""])
+	_btn(row, "ziyafet", "Ağırla", func(): _try(a.set_deal("feast"), a.why_feast()), a.why_feast() != "")
+	row = _slip()
 	row.add_child(UIStyle.icon("barracks", 48))
-	_words(row, "Meydan savaşı", "Üç cephede %d güç çıkarırlar. İstediğin zaman gidersin, kimse ölmez. Kazanırsan dostluk +%d." % [a.strength(), a.GAIN[1]])
+	_words(row, "Meydan savaşı", "Üç cephede %d güç çıkarırlar. Kimse ölmez. Kazanırsan dostluk +%d.%s" % [a.strength(), a.GAIN[1], "" if a.barracks else " Önce kışla kurman gerekir."])
 	_btn(row, "meydan", "Kabul et", func(): _try(a.set_deal("war"), ""))
 	row = _slip()
 	row.add_child(UIStyle.icon("gold", 48))
@@ -207,12 +231,12 @@ func _offers():
 func _trade():
 	var a = GameManager.army
 	var row := _slip()
-	for k in a.GOODS:
+	for k in a.goods():
 		row.add_child(UIStyle.icon(k, 44))
-		var l := UIStyle.text("%d/%d" % [a.given.get(k, 0), a.GOODS[k]], 21, true, true)
+		var l := UIStyle.text("%d/%d" % [mini(a.given.get(k, 0), a.goods()[k]), a.goods()[k]], 21, true, true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-	if a.GOODS.keys().any(func(k): return a.trade_room(k) > 0):
+	if a.goods().keys().any(func(k): return a.trade_room(k) > 0):
 		_btn(row, "ver", "Eldekini ver", func(): _try(a.give() > 0, ""))
 	elif a.trade_left("beer") > 0:
 		_hold_btn(row)
@@ -224,7 +248,7 @@ func _hold_btn(row: Control):
 	_btn(row, "biriktir", "Bırak" if a.hold else "Bira biriktir", func():
 		a.hold = not a.hold
 		a.changed.emit()
-		UIStyle.sfx(self, "collect", -10.0)).tooltip_text = "Bira masalara gitmez, Taşkale işine kalır"
+		UIStyle.sfx(self, "collect", -10.0)).tooltip_text = "Bira masalara gitmez, %s işine kalır" % GameManager.army.info()["name"]
 
 
 func _war():
@@ -240,7 +264,7 @@ func _war():
 			b.custom_minimum_size = Vector2(226, 74)
 	var row := _slip()
 	if a.sortie.is_empty():
-		_words(row, "", "Karşı güç her tur %d. Sefere dinlenmiş %d takım çıkar, zar 5-6 gelirse 2, yoksa 1 güç eder. Toplamı 7 olan iki zar +1.%s" % [a.strength(), n, " Bira masaya gitmiyor, birikiyor: %d/%d." % [a.beer_room(), a.beer_for(a.dice)] if a.hold and a.beer_room() < a.beer_for(a.dice) else ""], "", 400.0)
+		_words(row, "", "Karşı güç her tur %d. Sefere dinlenmiş %d takım%s çıkar, zar 5-6 gelirse 2, yoksa 1 güç eder. Toplamı 7 olan iki zar +1.%s" % [a.strength(), n, " ve Kuruçay'ın gönüllüleri" if a.friend("kurucay") else "", " Bira masaya gitmiyor, birikiyor: %d/%d." % [a.beer_room(), a.beer_for(a.dice)] if a.hold and a.beer_room() < a.beer_for(a.dice) else ""], "", 400.0)
 	else:
 		_words(row, "", "Ordu meydanda seni bekliyor. Birası ödendi.")
 	if a.sortie.is_empty() and n >= a.LEAST_TEAMS and a.beer_room() < a.beer_for(a.dice):
@@ -268,7 +292,7 @@ func _barracks():
 			var info: Dictionary = a.TEAMS[t["type"]]
 			row.add_child(Portrait.new(info["model"], 60))
 			_words(row, info["name"], "hafta sonu katılır" if t["rest"] < 0 else ("%d. haftada hazır" % (t["rest"] + 1) if t["rest"] >= g.week else "hazır"), "", 140.0)
-	if a.envoy or a.teams.size() + int(a.recruit != "") >= a.MAX_TEAMS:      # önce elçiye cevap; tahta kısa kalır
+	if a.teams.size() + int(a.recruit != "") >= a.MAX_TEAMS:
 		return
 	for type in a.TEAMS:
 		var info: Dictionary = a.TEAMS[type]
@@ -303,7 +327,7 @@ func _process(_dt: float):
 	var a = GameManager.army
 	btn.visible = a.open() and (a.envoy or a.deal != "") and not main.inside and not leaving
 	if btn.visible:
-		btn.text = "Taşkale elçisi bekliyor" if a.envoy else ("Taşkale'yle ticaret" if a.deal == "trade" else "Taşkale seferi")
+		btn.text = a.info()["name"] + " elçisi bekliyor" if a.envoy else (a.info()["name"] + " seferi" if a.deal == "war" else "%s %s" % [a.info()["with"], WORK[a.deal]])
 	if not visible:
 		return
 	if main.inside:

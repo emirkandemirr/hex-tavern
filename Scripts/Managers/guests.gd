@@ -15,7 +15,7 @@ var speech_ui: Node
 var waiting := {}              # görev id -> kapıdaki düğüm
 var present := {}              # görev id -> kapıdaki ya da sözünü bitirmeyen düğüm; içeride bunlar oturur
 var trader: Sprite2D = null
-var envoy: Sprite2D = null     # Taşkale elçisi, kapının sağında
+var envoy: Sprite2D = null     # komşu köyün elçisi, kapının sağında
 var guards: Array = []         # kışlanın önünde duran, takım başına bir asker
 var guard_key := []
 var idle := 0.0                # kapıda bekleyenin bir sonraki sözüne (sn)
@@ -69,7 +69,7 @@ func _envoy():
 	if here == (envoy != null):
 		return
 	if here:
-		envoy = _soldier("char_envoy", tavern.DOOR + Vector2(84, 10) + FEET)
+		envoy = _soldier(GameManager.army.info()["model"], tavern.DOOR + Vector2(84, 10) + FEET)
 	else:
 		_leave(envoy, 0.0)
 		envoy = null

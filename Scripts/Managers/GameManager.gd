@@ -50,7 +50,7 @@ const MAX_TAVERN_LEVEL = 6
 const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
 const Army = preload("res://Scripts/Managers/army.gd")
-var army := Army.new(self)      # kışla, takımlar ve komşu köy Taşkale
+var army := Army.new(self)      # kışla, takımlar ve komşu köyler
 
 func tavern_upgrade_cost() -> Dictionary:
 	return tavern_cost(tavern_level + 1)
@@ -738,10 +738,10 @@ func dish_price(id: String) -> float:         # avantaj, bahşiş ve masa türü
 func tip_mult() -> float:
 	return 1.0 + interior.comfort() / 100.0
 
-# Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Taşkale yolu kestiyse bir yer hep boş kalır.
+# Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Bir köy yolu kestiyse bir yer hep boş kalır.
 func free_seats() -> Array:
 	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
-	var shut = int(army.road_cut()) + int(stories.keeps_table())      # Nazmi'ye ayrılan masa da boş durur
+	var shut = int(army.road_cut()) + int(stories.keeps_table()) + int(army.keeps_table())      # Nazmi'ye ve ziyafet heyetine ayrılan masa da
 	if shut > 0 and orders.size() + eating.size() >= maxi(1, all.size() - shut):
 		return []
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))

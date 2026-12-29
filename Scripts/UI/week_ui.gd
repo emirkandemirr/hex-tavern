@@ -1,7 +1,7 @@
 extends Control
 # Hafta cetveli (kaynak kirişinin altında asılı: hafta no, ilerleyen güneş, aktif avantaj) + hafta sonu
 # tabelası (oyunu duraklatır).
-# Sıra: özet -> (15 yıldız) -> nişan -> avantaj -> şölen davetleri. Adım GameManager'ın durumundan çıkar,
+# Sıra: özet -> (15 yıldız) -> (Dört Köy Sofrası) -> nişan -> avantaj -> şölen davetleri. Adım GameManager'ın durumundan çıkar,
 # bu yüzden kapat-aç kalınan yerden sürer.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
@@ -140,6 +140,8 @@ func next_step():
 		show_summary()
 	elif gm.week_pending and not legend_seen and crossed_target():
 		show_legend()
+	elif gm.week_pending and gm.army.all_friends() and not gm.army.sofra:
+		show_sofra()
 	elif not gm.medal_offer.is_empty():
 		show_medals()
 	elif gm.week_pending:
@@ -244,6 +246,21 @@ func show_legend():
 	sum_box.add_child(_lbl("Tavernan açık kalıyor, istediğin kadar sürdürebilirsin.", 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		legend_seen = true
+		next_step(), "btn_main"))
+
+# İkinci bitiş: üç köy de dost. Düğmeye basılana dek kayıtta bekler.
+func show_sofra():
+	var gm = GameManager
+	var row = _row(20)
+	for id in gm.army.VILLAGES:
+		row.add_child(QuestUI.Portrait.new(gm.army.info(id)["model"], 120))
+	sum_box.add_child(_lbl("Dört Köy Sofrası", 42, true))
+	sum_box.add_child(_lbl("Taşkale, Kuruçay ve Yedikuyu bu akşam senin tavernanda, aynı masada.", 24))
+	sum_box.add_child(_lbl("Kuruçay hesabı ödünç yazdırdı, Yedikuyu zarla ödemek istedi, Taşkale masanın sağlamlığını övdü.", 22))
+	sum_box.add_child(_lbl("%d haftada üç komşuyu dost ettin. Flamaları tavernanın içinde, duvar eşyalarında seni bekliyor." % gm.week, 20))
+	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
+		gm.army.sofra = true
+		gm.army.changed.emit()
 		next_step(), "btn_main"))
 
 func show_medals():

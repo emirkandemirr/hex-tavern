@@ -34,13 +34,13 @@ const DECOR := {
 	"raf": {"gold": 20, "wood": 40}, "kiler_rafi": {"gold": 20, "wood": 40}, "aski_et": {"gold": 20, "wood": 40}, "aplik": {"gold": 20, "wood": 40}, "flama": {"gold": 20, "wood": 40},
 	"avize": {"gold": 600, "wood": 300, "stone": 100},
 }
-const WALL: Array[String] = ["raf", "kiler_rafi", "aski_et", "aplik", "flama", "nisan_yedi", "nisan_ugurlu", "nisan_dost", "nisan_comert", "altin_kupa", "sapka_nazmi"]      # yuva: "w0" hücrenin sol, "w1" sağ arka duvarı
+const WALL: Array[String] = ["raf", "kiler_rafi", "aski_et", "aplik", "flama", "nisan_yedi", "nisan_ugurlu", "nisan_dost", "nisan_comert", "altin_kupa", "sapka_nazmi", "flama_taskale", "flama_kurucay", "flama_yedikuyu"]      # yuva: "w0" hücrenin sol, "w1" sağ arka duvarı
 # Satılmaz, kazanılır: şölen nişanları (GameManager.medals) ve efsane bitişi. Her birinden bir tane.
 const COMFORT := {"fici": 1, "kasa": 1, "sandik": 1, "davul": 1, "saksi": 1, "kazan": 1, "cuval": 1, "samdan": 1, "hali": 2,
 	"raf": 2, "kiler_rafi": 2, "aski_et": 2, "aplik": 2, "flama": 2, "avize": 6,
-	"nisan_yedi": 3, "nisan_ugurlu": 3, "nisan_dost": 3, "nisan_comert": 3, "altin_kupa": 5, "sapka_nazmi": 3}
+	"nisan_yedi": 3, "nisan_ugurlu": 3, "nisan_dost": 3, "nisan_comert": 3, "altin_kupa": 5, "sapka_nazmi": 3, "flama_taskale": 3, "flama_kurucay": 3, "flama_yedikuyu": 3}
 const COMFORT_MAX := 40
-const PRIZES := {"nisan_yedi": "seven", "nisan_ugurlu": "lucky", "nisan_dost": "loyal", "nisan_comert": "safety", "altin_kupa": "legend", "sapka_nazmi": "story"}
+const PRIZES := {"nisan_yedi": "seven", "nisan_ugurlu": "lucky", "nisan_dost": "loyal", "nisan_comert": "safety", "altin_kupa": "legend", "sapka_nazmi": "story", "flama_taskale": "taskale", "flama_kurucay": "kurucay", "flama_yedikuyu": "yedikuyu"}
 # Avize masayla aynı hücrede, "top" yuvasında durur. Direğinin geldiği köşe ve duvar yarısı dönüşe bağlıdır.
 const POLE := {0: ["s0", "w1"], 2: ["s2", "w0"], 3: ["s3"], 5: ["s5"]}
 const FLOOR_SHELF := "kiler_rafi"        # yere basar: masayla ve o yandaki köşe süsüyle aynı yere sığmaz
@@ -309,13 +309,20 @@ func begin():
 	_live = items.duplicate(true)
 
 
+func _won(id: String) -> bool:
+	match id:
+		"altin_kupa": return bank.get("legend_shown") == true
+		"sapka_nazmi": return bank.get("stories") != null and bank.stories.finished("promise")
+		"flama_taskale", "flama_kurucay", "flama_yedikuyu": return bank.get("army") != null and bank.army.friend(PRIZES[id])
+	var medals: Variant = bank.get("medals")
+	return medals is Array and PRIZES[id] in medals
+
+
 # Kazanılıp henüz ne asılı ne depoda olan nişan ve kupa depoya konur. Döner: yeni bir şey geldi mi
 func grant_prizes() -> bool:
-	var medals: Variant = bank.get("medals")
 	var out := false
 	for id in PRIZES:
-		var won: bool = bank.get("legend_shown") == true if id == "altin_kupa" else bank.get("stories") != null and bank.stories.finished("promise") if id == "sapka_nazmi" else medals is Array and PRIZES[id] in medals
-		if won and store.get(id, 0) == 0 and not items.any(func(i): return i["id"] == id):
+		if _won(id) and store.get(id, 0) == 0 and not items.any(func(i): return i["id"] == id):
 			_store(id, 1)
 			out = true
 	return out

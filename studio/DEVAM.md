@@ -22,7 +22,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.9.0 kodu bitti, ordunun ilk dilimi Taşkale:** kasabadan sonra elçi gelir (ticaret, meydan, yol parası), kışla, üç takım, bira = zar, meydan savaşı, yenilgi kuralı. Kural `Scripts/Managers/army.gd`, tahta `Scripts/UI/army_ui.gd`, sınama `tests/test_ordu.gd`; sefer meydana ağaç meta'sıyla gider gelir. Botta `ORDU=savas|baris|yok`. Kullanıcı 25 Aralık'ta denemeyi oynayıp "orduya geç" dedi. **Kalan:** kullanıcının oynaması, sürüm paketi.
 - **0.9.1 kodu bitti, görevler ve zar:** misafirler iki haftada bir (`GameManager.QUEST_GAP`), üç yeni iş (`guest_lines.gd` TASKS), zar tablosu (`dice_ui.gd`). Sınama `tests/test_gorev_isleri.gd`. 
 - **0.9.2 kodu bitti, misafir hikâyeleri:** üç kişi, üçer bölüm (`stories.gd`, `tests/test_hikaye.gd`; botta `HIKAYE=0` kapatır). Kalıcı kazançlar: Nazmi'nin haftalık ziyareti ve şapkası, bedava garson, kuleye sayı söyletme. **Kalan:** kullanıcının oynaması.
-- **Sonra:** 0.9.3 Kuruçay, Yedikuyu, ziyafet, Dört Köy Sofrası; 0.9.4 surlar ve savunma savaşı. Tasarımı onaylı (`tasarim/ordu.md`). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi ve gönüllüler, Taşkale'ye özel meydan arkası.
+- **0.9.3 kodu bitti, üç komşu köy:** Kuruçay ve Yedikuyu, ziyafet, dostluk getirileri, köy flamaları, ikinci bitiş Dört Köy Sofrası (`week_ui.gd` `show_sofra`). Köyler `army.gd` VILLAGES; konuşulan köy `at`, dostluklar `bonds`. Botta `ORDU=ziyafet` hep ağırlar. **Kalan:** kullanıcının oynaması.
+- **Sonra:** 0.9.4 surlar ve savunma savaşı. Tasarımı onaylı (`tasarim/ordu.md`). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi, heyet ve gönüllüler, köylere özel meydan arkası.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 
 ## Kullanıcının tercihleri

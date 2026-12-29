@@ -414,6 +414,26 @@ def sapka_nazmi(b):
     q = [(0, 0), (.045, .06), (.07, .14), (.055, .23), (.015, .175), (-.012, .085)]; n = len(q)
     k.add([(.13 + u, d + v * .3, .03 + v) for d in (-.014, .014) for u, v in q], [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], "cream+")
     b.box((0, -.03, 1.0), (.09, .05, .09), "timber"); b.box((0, -.13, .86), (.3, .24, .03), "timber"); put(b, k, (0, -.17, .885), (.3, 0, 0), .8)
+def _bayrak(b, c):
+    """Dost köyün flaması: düz kesim, tek renk, ahşap iki çıta (nişan çatal uçlu, satın alınan flama kırmızı ve sivri)"""
+    for z in (1.2, .56): b.box((0, -.05, z), (.46, .04, .04), WD)
+    b.box((0, -.048, .88), (.40, .010, .62), "cream+"); b.box((0, -.052, .88), (.33, .014, .60), c)
+def flama_taskale(b):
+    """Taş grisi: üç mazgallı kale"""
+    _bayrak(b, "stone2-"); b.box((0, -.07, .84), (.20, .03, .17), "stone+"); b.box((0, -.086, .80), (.06, .014, .09), "timber-")
+    for x in (-.08, 0, .08): b.box((x, -.07, .95), (.05, .03, .06), "stone+")
+def flama_kurucay(b):
+    """Toprak rengi: buğday başağı ve altında kuru çayın kıvrımı"""
+    _bayrak(b, "dirt2"); b.beam((0, -.068, .76), (0, -.068, 1.06), .018, "wheat")
+    for i in range(3):
+        for s in (-1, 1): b.beam((s * .008, -.072, .87 + i * .065), (s * .062, -.072, .925 + i * .065), .034, "wheat+", .020)
+    b.frustum((0, -.072, 1.08), .026, .012, .05, "wheat+", n=6)
+    for i in range(4): b.beam((-.12 + i * .06, -.066, .68 + .03 * (i % 2)), (-.06 + i * .06, -.066, .71 - .03 * (i % 2)), .022, "stone2+")
+def flama_yedikuyu(b):
+    """Koyu yeşil: halka olmuş yedi altın benek (yedi kuyu, uğurlu yedi)"""
+    _bayrak(b, "leaf2-")
+    for i in range(7):
+        t = PI / 2 + i * 2 * PI / 7; b.frustum((math.cos(t) * .105, -.058, .89 + math.sin(t) * .125), .034, .030, .022, "wheat+", n=6, rot=(PI / 2, 0, 0))
 def direk_fener(b): lamp_post(b, 0, 0, .62)
 def saksi(b):
     b.frustum((0, 0, 0), .09, .13, .17, "roof", n=8, top="dirt2-"); b.frustum((0, 0, .15), .14, .14, .03, "roof+", n=8, top="dirt2-")
@@ -436,6 +456,7 @@ ITEMS = {
     "flama": ("duvar", 1, "-"), "nisan_yedi": ("duvar", 1, "Yedi Nişanı (`seven`)"), "nisan_ugurlu": ("duvar", 1, "Uğurlu El (`lucky`)"), "nisan_dost": ("duvar", 1, "Sadık Dostlar (`loyal`)"), "nisan_comert": ("duvar", 1, "Cömert Sofra (`safety`)"),
     "altin_kupa": ("duvar", 1, "büyük ocağın davlumbazına da asılır: y -0.41, z +0.22"),
     "sapka_nazmi": ("duvar", 1, "Nazmi'nin hikâyesinin kazancı"),
+    "flama_taskale": ("duvar", 1, "dost Taşkale"), "flama_kurucay": ("duvar", 1, "dost Kuruçay"), "flama_yedikuyu": ("duvar", 1, "dost Yedikuyu"),
     "tabure": ("köşe", 6, "1 kişi, oturma z 0.145"), "bank": ("hücre", 6, "2 kişi: x ±0.24"), "fici": ("köşe", 6, "-"), "kasa": ("köşe", 6, "-"), "cuval": ("köşe", 6, "-"),
     "komodin": ("köşe", 6, "-"), "sandik": ("köşe", 6, "-"), "odun_yigini": ("köşe", 6, "-"), "kazan": ("köşe", 6, "-"), "davul": ("köşe", 6, "kürsü üstüne de konur"),
     "samdan": ("köşe", 6, "-"), "direk_fener": ("köşe", 6, "-"), "saksi": ("köşe", 6, "-"),

@@ -145,7 +145,9 @@ func _build_battle():
 	shelf.add_child(note)
 	for i in war.kinds.size():
 		var info: Array = TEAM_INFO[war.kinds[i]]
-		var l := UIStyle.text(info[1] + "\n" + _trait(war.kinds[i]), 18)
+		var guest: bool = not sefer.is_empty() and int(sefer["who"][i]) < 0
+		var name_: String = "Kuruçay'ın\ngönüllüleri" if guest else info[1]
+		var l := UIStyle.text(name_ + ("\n" + _trait(war.kinds[i]) if war.kinds.size() < 4 else ""), 18)      # dört takım sığsın: özellik ipucunda
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.add_theme_constant_override("line_spacing", -4)
 		shelf.add_child(l)
@@ -198,7 +200,7 @@ func _build_board() -> Board:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(UIStyle.text("Düşman", 22))
+	row.add_child(UIStyle.text(sefer.get("name", "Düşman"), 22))
 	b.foe_n = UIStyle.text("", 40, false, true)
 	row.add_child(b.foe_n)
 	b.foe.add_child(row)
@@ -253,7 +255,7 @@ func _layout():
 
 func _team_slot(i: int) -> Vector2:
 	var free := shelf.size.x - 450.0 - 344.0      # not ile düğme arası
-	return shelf.position + Vector2(452.0 + free * i / 3.0 + 4.0, 38)
+	return shelf.position + Vector2(452.0 + free * i / maxf(3.0, war.kinds.size()) + 4.0, 38)
 
 
 func _die_slot(i: int) -> Vector2:
