@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Palet kilidi: tüm sahneye tek bir "sıcak, mum ışıklı diorama" renk dili uygular.
 // Gölgeler sıcak mora/kahveye, parlak yerler krem-altına çekilir; hafif doygunluk ve köşe karartması.
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec3 shadow_tint : source_color = vec3(0.22, 0.13, 0.20);
 uniform vec3 light_tint : source_color = vec3(1.0, 0.93, 0.78);
 uniform float tone_strength : hint_range(0.0, 1.0) = 0.22;

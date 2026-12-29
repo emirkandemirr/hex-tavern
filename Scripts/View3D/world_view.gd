@@ -151,6 +151,8 @@ func _ready():
 	# 2D zemini gizle (veri olarak kalır)
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
+	tile_map.visibility_layer = 0      # saydam karolar da tam ekran çiziliyordu (retina'da 2,5 ms); 0 = hiç çizilmez
+	fog_layer.visibility_layer = 0
 	GameManager.zar_atildi.connect(_on_dice)
 	feasting = not GameManager.feast.is_empty()
 	feast_glow = float(feasting)
@@ -220,12 +222,23 @@ func setup_environment():
 	add_child(cam)
 	cam.make_current()
 	get_viewport().msaa_3d = Viewport.MSAA_4X
+	fit_scale()
+	get_viewport().size_changed.connect(fit_scale)
 
 	tavern_light = OmniLight3D.new()
 	tavern_light.light_color = Color(1.0, 0.48, 0.20)     # çim yeşiliyle çarpılınca sarıya kaçmasın
 	tavern_light.omni_range = 4.2
 	tavern_light.omni_attenuation = 1.0
 	add_child(tavern_light)
+
+# 3D en çok 1440 satır çizilir: retina ve 4K ekranda kare süresini piksel sayısı belirliyor (M3, 3600x2260: 24 -> 14 ms).
+# Kenarları MSAA yumuşatır, arayüz ve yazılar tam çözünürlükte kalır.
+const MAX_ROWS := 1440.0
+
+func fit_scale():
+	var w := get_window()
+	if w != null:
+		get_viewport().scaling_3d_scale = clampf(MAX_ROWS / maxf(w.size.y, 1.0), 0.5, 1.0)
 
 # ---------- modeller ----------
 func has_model(n: String) -> bool:
