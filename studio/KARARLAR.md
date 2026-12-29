@@ -140,3 +140,5 @@
 | 2026-12-29 | "Zar kulesine gerek yok", "Kaldır", karşılıklar listesi için "Başla": kule ve jetonlar çıktı (0.12.0, `tasarim/kule_cikisi.md`) | kullanıcı |
 | 2026-12-29 | Uğurlu El %10 yerine %20: eski nişanın ölçülen payı bu; onaylanan listeden tek sapma, kullanıcıya söylenir | lider, ölçüm |
 | 2026-12-29 | "Büyüsün": altın ve itibar avantajları biten haftayla büyür (0.12.2) | kullanıcı |
+| 2026-12-29 | "Büyüsün": tüccarın sınırı toplanan mala göre büyür (0.12.3) | kullanıcı |
+| 2026-12-29 | Liman hanında tüccar sınırı 100 kalır: hanın hedefi satış, kolaylaşmasın | lider |

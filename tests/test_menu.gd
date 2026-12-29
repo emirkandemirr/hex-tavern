@@ -159,6 +159,14 @@ func test_tuccar(t):
 	g.traded = {}
 	g.load_game()
 	t.ok(g.trader_left("wood") == 0, "kapat aç sınırı sıfırlamaz")
+	g.form = [{"week": 1, "wood": 1672, "stone": 200, "wheat": 900}, {"week": 2, "wood": 900, "stone": 90, "wheat": 1721}]
+	t.ok(g.trader_limit("wood") == 500 and g.trader_limit("wheat") == 520 and g.trader_limit("stone") == 100, "sınır en iyi haftayla büyür, 100'den az olmaz")
+	g.resources["wood"] = 1000
+	ui.stale = true
+	await t.frames(2)
+	t.ok(ui.rows["wood"]["all"].text == "400 sat", "satılan sayılır: " + ui.rows["wood"]["all"].text)
+	ui.rows["wood"]["all"].pressed.emit()
+	t.ok(g.resources["wood"] == 600 and g.trader_left("wood") == 0, "tek basışta hepsi")
 	g.week_time = g.TRADER_TIME[1] + 1.0
 	await t.frames(3)
 	t.ok(not ui.visible and not ui.btn.visible and m.guests.trader == null, "vakti dolunca gider")

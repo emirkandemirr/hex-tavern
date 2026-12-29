@@ -766,7 +766,8 @@ func dish_lower(item: String) -> String:      # cümle içinde; to_lower() Türk
 
 # -- TÜCCAR -- haftada bir uğrar, fazla ham malı alır
 const TRADER = {"wood": 1, "wheat": 1, "stone": 2}
-const TRADER_LIMIT = 100                # her maldan, haftada
+const TRADER_LIMIT = 100                # her maldan, haftada en az
+const TRADER_SHARE = 0.3                # son üç haftanın en iyisinin bu kadarı
 const TRADER_WEEK = 2                   # ilk geldiği hafta
 const TRADER_TIME = [40.0, 85.0]        # hafta içinde kapıda durduğu saniyeler
 var traded := {}                        # mal -> bu hafta satılan
@@ -777,8 +778,15 @@ func trader_here() -> bool:
 func trader_prices() -> Dictionary:
 	return inns.prices(TRADER)
 
+# Limanda sınır sabit: o hanın amacı tüccara satış
+func trader_limit(id: String) -> int:
+	var best := 0.0
+	if inns.now != "liman":
+		for w in form: best = maxf(best, w.get(id, 0))
+	return maxi(TRADER_LIMIT, roundi(best * TRADER_SHARE / 10.0) * 10)
+
 func trader_left(id: String) -> int:
-	return TRADER_LIMIT * (2 if inns.second_visit() else 1) - int(traded.get(id, 0))
+	return trader_limit(id) * (2 if inns.second_visit() else 1) - int(traded.get(id, 0))
 
 func trader_room(id: String) -> int:    # siparişe ayrılan satılmaz
 	return clampi(resources[id] - reserved(id), 0, trader_left(id))

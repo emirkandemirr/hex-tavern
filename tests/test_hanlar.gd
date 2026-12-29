@@ -187,6 +187,9 @@ func test_liman(t):
 	g.week_time = 50.0
 	t.ok(g.trader_sell("wood", 999) == 200 and g.trader_room("wood") == 0, "ilk geliş 100 odun, iki kat")
 	t.ok(g.trader_sell("fish", 30) == 120, "balık da alır")
+	g.form = [{"week": 1, "wood": 5000, "stone": 0, "wheat": 0}]
+	t.ok(g.trader_limit("wood") == 100, "limanda sınır büyümez")
+	g.form = []
 	g.week_time = 110.0
 	await t.frames(2)
 	t.ok(g.trader_here() and m.trader_panel.btn.visible and g.trader_sell("wood", 999) == 200, "ikinci geliş")

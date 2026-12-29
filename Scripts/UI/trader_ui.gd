@@ -33,7 +33,7 @@ func _ready():
 	head.add_child(close)
 	for id in GameManager.trader_prices():
 		v.add_child(_row(id))
-	v.add_child(UIStyle.text(("Her gelişinde her maldan en çok %d alır." if GameManager.inns.now == "liman" else "Her maldan haftada en çok %d alır.") % GameManager.TRADER_LIMIT, 19))
+	v.add_child(UIStyle.text("Her gelişinde her maldan en çok %d alır." % GameManager.TRADER_LIMIT if GameManager.inns.now == "liman" else "Çok toplayandan çok alır: iyi haftanın %%%d'u, en az %d." % [roundi(GameManager.TRADER_SHARE * 100), GameManager.TRADER_LIMIT], 19))
 	btn = Button.new()
 	btn.text = "Tüccar kapıda: mal sat"
 	UIStyle.button(btn, 19, "btn_main")
@@ -80,7 +80,7 @@ func toggle():
 
 
 func _sell(id: String, all: bool):
-	var gold := GameManager.trader_sell(id, GameManager.TRADER_LIMIT if all else STEP)
+	var gold := GameManager.trader_sell(id, GameManager.trader_room(id) if all else STEP)
 	if gold > 0:
 		main.save_now.call_deferred()
 	else:
