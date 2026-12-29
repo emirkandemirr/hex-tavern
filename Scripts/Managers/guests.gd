@@ -15,6 +15,7 @@ var speech_ui: Node
 var waiting := {}              # görev id -> kapıdaki düğüm
 var present := {}              # görev id -> kapıdaki ya da sözünü bitirmeyen düğüm; içeride bunlar oturur
 var trader: Sprite2D = null
+var caller: Sprite2D = null    # mevsim olayının konuğu, tüccarın solunda
 var envoy: Sprite2D = null     # komşu köyün elçisi, kapının sağında
 var guards: Array = []         # kışlanın önünde duran, takım başına bir asker
 var guard_key := []
@@ -62,6 +63,18 @@ func _trader():
 	else:
 		_leave(trader, 0.0)
 		trader = null
+
+
+func _caller():
+	var h = GameManager.happenings
+	if h.here() == (caller != null):
+		return
+	if caller == null:
+		caller = _sprite("a", Vector2(-138, 26), GameManager.week_time < h.ARRIVE + 2.0)
+		caller.set_meta("model", h.info()["model"])
+	else:
+		_leave(caller, 0.0)
+		caller = null
 
 
 func _envoy():
@@ -131,6 +144,7 @@ func march_out(kinds: Array):
 
 func _process(delta):
 	_trader()
+	_caller()
 	_envoy()
 	_guards()
 	if GameManager.stories.needs_camp():

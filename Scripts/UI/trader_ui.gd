@@ -40,8 +40,7 @@ func _ready():
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	btn.pressed.connect(toggle)
 	btn.visible = false
-	main.orders_panel.add_child(btn)
-	main.orders_panel.move_child(btn, 1)
+	main.orders_panel.add_door(btn)
 	GameManager.resource_changed.connect(func(_t, _a): stale = true)
 
 
@@ -75,6 +74,7 @@ func _row(id: String) -> Control:
 
 func toggle():
 	visible = not visible and GameManager.trader_here()
+	if visible and main.event_panel.visible: main.event_panel.toggle()
 	stale = true
 	UIStyle.sfx(self, "collect", -10.0)
 

@@ -264,6 +264,7 @@ var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
 var trader_panel: Control
+var event_panel: Control     # Scripts/UI/happening_ui.gd: mevsim olayı
 var dice_board: Control      # Scripts/UI/dice_ui.gd: zar tablosu
 var army_board: Control      # Scripts/UI/army_ui.gd: kışla ve Taşkale
 var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
@@ -360,6 +361,7 @@ func _ready():
 		if village_board.visible: village_board.toggle()
 		if army_board.visible: army_board.toggle()
 		if dice_board.visible: dice_board.toggle()
+		if event_panel.visible: event_panel.toggle()
 		menu_board.toggle())
 	village_board = preload("res://Scripts/UI/village_ui.gd").new()
 	village_board.setup(self)
@@ -369,6 +371,9 @@ func _ready():
 	trader_panel = trader
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
+	event_panel = preload("res://Scripts/UI/happening_ui.gd").new()
+	event_panel.setup(self)
+	$CanvasLayer.add_child(event_panel)
 	dice_board = preload("res://Scripts/UI/dice_ui.gd").new()
 	dice_board.setup(self)
 	$CanvasLayer.add_child(dice_board)

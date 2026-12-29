@@ -93,7 +93,7 @@ func _ready():
 func refresh_hud():
 	var p = GameManager.PERKS.get(GameManager.perk)
 	week_label.text = "Hafta %d" % GameManager.week + " · " + GameManager.seasons.title()
-	hud.tooltip_text = GameManager.seasons.words()
+	hud.tooltip_text = (GameManager.seasons.words() + "\n" + GameManager.happenings.now_words()).strip_edges()
 	var desc = p["desc"] if p else ""
 	if perk_label.text != desc:
 		perk_label.text = desc

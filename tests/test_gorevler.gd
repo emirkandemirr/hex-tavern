@@ -47,7 +47,7 @@ func miss(g):
 func test_gelis(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	for d in [[1, false, false], [2, false, false], [3, false, true], [1, true, true]]:
+	for d in [[1, false, false], [2, false, false], [3, false, false], [4, false, true], [1, true, true]]:      # 4. hafta mevsim olayının
 		g.week = d[0]; g.goal_index = g.GOALS.size() if d[1] else 0
 		g.start_next_week("fame")
 		t.ok(g.quest_due == d[2] and g.quest_offers.is_empty(), "%d. haftadan sonra, hedefler %s: %s" % [d[0], d[1], g.quest_due])

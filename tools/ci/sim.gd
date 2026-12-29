@@ -53,6 +53,7 @@ var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
 var feast_beer := 0       # şölene verilen bira
 var waiting := 0.0        # bekleyen sipariş x sn
+var picks_made := 0
 var traded := 0           # tüccardan gelen altın, toplam
 var no_quest := OS.get_environment("GOREV") == "0"
 # Hedef yerler, sırayla; açık sipariş en çok 3 olduğundan 4 masa yeter
@@ -195,6 +196,7 @@ func finish():
 	for t in bad: print("FAIL ", who, ": ", t)
 	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
 	print("HIKAYE %s" % ", ".join(g.stories.state.keys().map(func(k): return "%s %d%s" % [k, g.stories.state[k]["done"], "+" if g.stories.state[k]["on"] else ""])))
+	print("OLAY %d" % picks_made)
 	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
 		("hafta %d" % legend_week) if legend_week > 0 else "yok", g.feast_stars, g.feasts_done, g.feasts_done + g.feasts_failed, first_beer, quests, earned, spent_favor])
@@ -203,6 +205,10 @@ func finish():
 
 # ---------- kararlar: her çağrıda en fazla bir harcama ----------
 func act():
+	if g.happenings.here() and OS.get_environment("OLAY") != "0":      # OLAY=a | b hep o seçenek, 0 hiç, boş rastgele
+		var pick := OS.get_environment("OLAY")
+		if pick == "": pick = "ab"[rng.randi() % 2]
+		if g.happenings.choose(pick): picks_made += 1
 	if not g.quest_offers.is_empty() and not no_quest:
 		var pick: int = rng.randi() % g.quest_offers.size()
 		if who == "usta" and OS.get_environment("GOREV") != "karisik": pick = 1 if g.feast.is_empty() else 0

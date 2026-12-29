@@ -1,4 +1,4 @@
-# Mevsimler (ONAYLI, 29 Aralık 2026; 1. dilim 0.9.7'de yapıldı)
+# Mevsimler (ONAYLI, 29 Aralık 2026; 0.9.7 ve 0.9.8'de yapıldı)
 
 **Amaç:** gelecek hafta bu haftadan farklı olsun; oyuncu merak etsin ve hazırlansın.
 Bugünkü oyunda haftaları ayıran tek şey seçilen avantaj ve iki haftada bir gelen misafirler.
@@ -20,16 +20,17 @@ Bugünkü oyunda haftaları ayıran tek şey seçilen avantaj ve iki haftada bir
 - İlk yılın ilkbaharında "zor" işlemez: oyuncu daha öğreniyor.
 - Masalar zaten ham buğday istemiyor (yalnız çok eski kayıttan kalan fişler); ayrıca kural gerekmedi.
 
-## Mevsim olayı (ikinci dilim)
-Her mevsimin ikinci haftasında kapıda bir olay, iki seçenek. Seçmemek serbest, cezasız.
-| Olay | Seçenekler |
-|---|---|
-| İlkbahar: çamura saplanan kervan | 40 odun ver, 1 hatır al / geçici işçi olarak çalıştır, o hafta %20 fazla odun ve taş |
-| Yaz: panayır | Meydana masa kur: 60 bira ver, akşam iki kat müşteri / ozan tut: 300 altın, 3 itibar |
-| Sonbahar: hasat şenliği | 100 buğday ver, 2 itibar / işçilere izin ver, gelecek hafta %20 hızlı çalışırlar |
-| Kış: karda kalan yolcular | 15 yahni ya da 30 bira ver, 1 hatır / odaları aç, gece ücreti iki kat |
+## Mevsim olayı (2. dilim, 0.9.8'de yapıldı: `happenings.gd`, `happening_ui.gd`, `test_olay`)
+Mevsimin ikinci haftasında (4. haftadan sonra çift haftalar) kapıya bir kişi gelir, 12-95. saniyeler arasında bekler. İki seçenek; seçmemek serbest, cezasız.
+| Olay | A | B |
+|---|---|---|
+| İlkbahar: çamura saplanan kervan | odun ver (geçen haftanın %20'si, en az 60): 1 hatır | o hafta %20 fazla odun ve taş |
+| Yaz: panayır | 20 + seviye x 4 bira: o akşam iki kat müşteri | 300 + seviye x 100 altın: 3 itibar |
+| Sonbahar: hasat şenliği | buğday ver (geçen haftanın %20'si, en az 60): 2 itibar | bu hafta %10 az, gelecek hafta %30 fazla toplanır |
+| Kış: karda kalan yolcular | 15 + seviye x 2 bira: 1 hatır | bir masa hafta sonuna dek dolu; sabah 80 x (seviye + 1) altın + yatak ücreti |
 
-Misafir haftasıyla çakışırsa olay önce gelir, misafirler bir hafta kayar: kapıda iki iş birden olmasın.
+- Görev misafirleri olay haftasında gelmez, tek haftalara kayar. Taslaktan fark: yahni seçeneği yok (tek bedel daha okunur); yatağı olmayan da yolcu yatırabilir.
+- Ölçüm (usta, 4 tohum, 16 hafta): hep B seçen 28 olayda da seçti, hep A seçen yalnız 7'sinde karşılayabildi; bira bedelleri bunun üzerine düşürüldü, sonrası ölçülmedi. Masa geliri 5051 / 4599 / 4869 (olaysız / A / B): fark sapmanın içinde, belirgin bir etki görünmüyor.
 
 ## Nerede görünür
 - Hafta tabelası: "Hafta 7 · Kış". Üstüne gelince iki etki yazar.

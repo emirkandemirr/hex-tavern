@@ -51,6 +51,7 @@ const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
 const Seasons = preload("res://Scripts/Managers/seasons.gd")   # mevsimler: hafta sayısından okunur
 var seasons = Seasons.new(self)
+var happenings = preload("res://Scripts/Managers/happenings.gd").new(self)      # mevsim olayları
 const Army = preload("res://Scripts/Managers/army.gd")
 var army := Army.new(self)      # kışla, takımlar ve komşu köyler
 
@@ -177,7 +178,7 @@ func start_next_week(chosen: String):
 	if week >= FEAST_FIRST_WEEK:
 		draw_feast_offers()
 	week += 1
-	quest_due = quests_open() and week >= quest_next
+	quest_due = quests_open() and week >= quest_next and not happenings.is_week()
 	week_time = 0.0
 	traded = {}
 	week_pending = false
@@ -199,6 +200,7 @@ func start_next_week(chosen: String):
 		add_resource("gold", beds * interior.bed_pay())
 		beds_paid.emit(beds, beds * interior.bed_pay())
 	army.new_week()
+	happenings.new_week()
 	feast_changed.emit()
 	quest_changed.emit()
 	quest_told.emit(told)
@@ -431,10 +433,13 @@ func task_terms(id: String) -> Dictionary:
 			return {} if last < CARAVAN_MIN else {"item": item, "last": last, "seen": week_stats[item]}
 	return {"target": rival_target(beers_last_week), "last": beers_last_week, "seen": beers_this_week()}
 
+func _quest_week(w: int) -> int:       # olay haftasında gelmezler: kapıda iki iş birden olmasın
+	return w + int(happenings.is_week(w))
+
 # Üç kişi gelir. İlk gelişte bilinen işlerini, sonra her seferinde bir öncekinden başka bir iş getirirler.
 func draw_quests():
 	quest_due = false
-	quest_next = week + QUEST_GAP
+	quest_next = _quest_week(week + QUEST_GAP)
 	quest_offers = []
 	var teller = stories.next_teller()
 	for by in GuestLines.GUESTS:
@@ -587,7 +592,7 @@ func load_quests(data: Dictionary):
 			quest["item"] = q["item"]
 	quest_offers = data.get("quest_offers", []).filter(_known_quest).map(func(o):
 		return make_quest(o["id"], str(o.get("quote", "")), int(o.get("target", RIVAL_MIN)), int(o.get("last", 0)), int(o.get("seen", 0)), str(o.get("item", ""))))
-	quest_next = int(data.get("quest_next", 0))
+	quest_next = _quest_week(int(data.get("quest_next", 0)))
 	quest_shown = data.get("quest_shown", {}).duplicate()
 	quest_due = bool(data.get("quest_due", false))
 	quest_last = data.get("quest_last", {}).duplicate()
@@ -749,7 +754,7 @@ func tip_mult() -> float:
 # Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Bir köy yolu kestiyse bir yer hep boş kalır.
 func free_seats() -> Array:
 	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
-	var shut = int(army.road_cut()) + int(stories.keeps_table()) + int(army.keeps_table())      # Nazmi'ye ve ziyafet heyetine ayrılan masa da
+	var shut = int(army.road_cut()) + int(stories.keeps_table()) + int(army.keeps_table()) + int(happenings.keeps_table())      # Nazmi'ye ve ziyafet heyetine ayrılan masa da
 	if shut > 0 and orders.size() + eating.size() >= maxi(1, all.size() - shut):
 		return []
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
@@ -759,7 +764,7 @@ func crowd() -> float:
 
 func crowd_gap() -> float:                    # iki müşteri arası, sn
 	var day = 1.0 / (EVENING + CROWD_EVENING * (1.0 - EVENING))
-	return WEEK_LENGTH / (crowd() * day * (CROWD_EVENING if is_evening() else 1.0))
+	return WEEK_LENGTH / (crowd() * day * (CROWD_EVENING * happenings.evening() if is_evening() else 1.0))
 
 # -- ŞARAP -- üzüm kilerdeki fıçı istifinde bekler. Her istif bir parti alır; süre dolunca şarap olur.
 const WINE_GRAPES = 3                   # bir şaraba giden üzüm
@@ -1200,7 +1205,7 @@ func save_game(extra: Dictionary):
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(),
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(), "happening": happenings.to_save(),
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -1272,6 +1277,7 @@ func load_game() -> Dictionary:
 	order_cooldown = float(data.get("order_cooldown", 4.0))
 	load_feast(data)
 	stories.from_save(data.get("stories", {}))
+	happenings.from_save(data.get("happening", {}))
 	load_quests(data)
 	perk_offer = data.get("perk_offer", []).filter(func(id): return PERKS.has(id))
 	reset_week_stats()
@@ -1355,6 +1361,7 @@ func reset_game():
 	perk_offer = []
 	load_feast({})
 	stories.reset()
+	happenings.from_save({})
 	token_kinds = 0
 	load_quests({})
 	last_roll = 0

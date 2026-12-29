@@ -99,7 +99,7 @@ func _column(n: int) -> Control:
 func toggle():
 	visible = not visible
 	if visible:
-		for b in [main.menu_board, main.village_board, main.trader_panel, main.army_board]:
+		for b in [main.menu_board, main.village_board, main.trader_panel, main.army_board, main.event_panel]:
 			if b.visible: b.toggle()
 		refresh()
 	UIStyle.sfx(self, "collect", -10.0)

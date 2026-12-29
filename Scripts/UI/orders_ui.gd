@@ -9,6 +9,7 @@ var list: VBoxContainer
 const SHOWN := 5
 var menu_btn: Button
 var last_tables := -1
+var doors: HBoxContainer     # kapıdakilerin düğmeleri yan yana: tüccar, mevsim olayı
 var village_btn: Button      # köy işleri başlayınca görünür
 var inside := false      # içeride siparişler masaların üstünde görünür (interior_ui.gd), burada yalnız özeti kalır
 var more: Label         # kaç masa daha bekliyor ya da neden kimse istemiyor
@@ -204,3 +205,19 @@ func _deliver(o: Dictionary):
 
 func name_village():
 	village_btn.text = GameManager.STAGE_NAMES[maxi(1, GameManager.stage)]
+
+
+func add_door(b: Button):
+	if doors == null:
+		doors = HBoxContainer.new()
+		doors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		doors.add_theme_constant_override("separation", 6)
+		add_child(doors)
+		move_child(doors, 1)
+	doors.add_child(b)
+	b.visibility_changed.connect(_fit_doors)
+	_fit_doors()
+
+
+func _fit_doors():      # boş satır yer kaplamasın
+	doors.visible = doors.get_children().any(func(b): return b.visible)

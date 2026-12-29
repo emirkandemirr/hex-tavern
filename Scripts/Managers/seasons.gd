@@ -46,7 +46,7 @@ func mult(what: String, week: int = bank.week) -> float:
 
 # Tavernaya gelen yük; kesir kaybolmaz, aynı malın sonraki yüküne eklenir
 func yield_of(kind: String, n: int) -> int:
-	var k := mult(kind)
+	var k: float = mult(kind) * bank.happenings.harvest(kind)
 	if k == 1.0:
 		return n
 	var whole: float = n * k + part.get(kind, 0.0)
