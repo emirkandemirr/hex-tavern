@@ -8,6 +8,7 @@ var title: Label
 var list: GridContainer      # dörtten çok satır iki sütuna dizilir
 var rows := {}               # iş -> {state, btn}
 var note: Label
+var tidy: Button             # yalnız fazla yol varken görünür
 var path: Label              # sıradaki aşama için ne gerekiyor, ne tamam
 var stale := true
 var used := {}               # bu yenilemede görünen satırlar
@@ -30,6 +31,14 @@ func _ready():
 	title = UIStyle.text("Köy", 30, false, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	tidy = Button.new()
+	UIStyle.button(tidy, 19)
+	tidy.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tidy.tooltip_text = "Gereksiz yolları söker, taşını geri verir. Bütün yapılar yola bağlı kalır."
+	tidy.pressed.connect(func():
+		var n: int = main.village.tidy_roads()
+		main.tips.notify("%d fazla yol söküldü, taşı geri geldi. Boşalan yere yapı kurabilirsin." % n, "iyi"))
+	head.add_child(tidy)
 	var close := Button.new()
 	close.text = "Kapat"
 	UIStyle.button(close, 19, "btn")
@@ -242,6 +251,9 @@ func refresh():
 	for id in rows:      # satır gizlenip yeniden gösterilmez: o an basılı düğmenin tıklaması kaybolurdu
 		if not used.has(id):
 			rows[id]["slip"].visible = false
+	var spare: int = main.village.spare_roads().size() if g.stage > 0 else 0
+	tidy.visible = spare > 0
+	tidy.text = "Fazla yolları topla (%d)" % spare
 	var count := rows.values().filter(func(r): return r["slip"].visible).size()
 	list.columns = 2 if count > 4 else 1
 	note.custom_minimum_size.x = 660 * list.columns

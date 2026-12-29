@@ -319,6 +319,7 @@ var win_text: Label
 var win_panel: PanelContainer
 var sound_button: Button
 var trader_panel: Control
+var chapters: Control        # Scripts/UI/chapters_ui.gd: hikâye sayfası
 var event_panel: Control     # Scripts/UI/happening_ui.gd: mevsim olayı
 var army_board: Control      # Scripts/UI/army_ui.gd: kışla ve Taşkale
 var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
@@ -430,6 +431,12 @@ func _ready():
 	trader_panel = trader
 	trader.setup(self)
 	$CanvasLayer.add_child(trader)
+	chapters = preload("res://Scripts/UI/chapters_ui.gd").new()
+	chapters.setup(self)
+	$CanvasLayer.add_child(chapters)
+	chapters.btn.position = Vector2(1756, 86)
+	chapters.btn.size = Vector2(148, 62)
+	$CanvasLayer.add_child(chapters.btn)
 	event_panel = preload("res://Scripts/UI/happening_ui.gd").new()
 	event_panel.setup(self)
 	$CanvasLayer.add_child(event_panel)
@@ -544,6 +551,8 @@ func accusative(type: String) -> String:
 	return {"wood": "Ağaçları", "wheat": "Tarlayı", "stone": "Taş ocağını", "fish": "Gölü", "game": "Av yerini", "grape": "Bağı"}[type]
 
 func hint_text(cell: Vector2i, res) -> String:
+	if current_ghost != null and can_clear_for(cell):
+		return "Burada kaynak var. İki kez tıkla:\n%d altına boşalt ve kur" % GameManager.clear_cost(cleared.size())["gold"]
 	if current_ghost != null and placing_id == "road":
 		if village.roads.has(cell):
 			return "Sol tık: yolu sök, taşı geri al"
@@ -584,6 +593,15 @@ func _unhandled_input(event):
 					error("Önce elindekini yerleştir.")
 				elif tile_map.get_cell_source_id(gc) == -1:
 					error("Buraya yapı kurulamaz.")
+				elif can_clear_for(gc) and clear_ask == gc:      # ikinci tık: boşalt ve kur
+					clear_ask = Vector2i.MAX
+					room_for = ""
+					clear_resource(resource_at(gc))
+					clearing = false
+					place_building()
+				elif can_clear_for(gc):
+					clear_ask = gc
+					error("Burada kaynak var. Bir daha tıklarsan %d altına boşaltılır ve kurulur." % GameManager.clear_cost(cleared.size())["gold"])
 				else:
 					error(full_text(gc))
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -683,6 +701,13 @@ func is_tile_free(target_pos: Vector2) -> bool:
 # Boş ve elindeki yapının kuralına uygun
 func full_text(c: Vector2i) -> String:
 	return "Burası dolu. Boş bir altıgen seç." if resource_at(c) == null else "Burada kaynak var. Yapı rafındaki “Araziyi aç” ile kaldırabilirsin."
+
+# Yapı buraya uyuyor, yalnız kaldırılabilir bir kaynak engel
+var clear_ask := Vector2i.MAX      # boşaltma sorusu sorulan hücre
+
+func can_clear_for(c: Vector2i) -> bool:
+	var res = resource_at(c)
+	return res != null and village.owns(placing_id) and village.moving.is_empty() and village.why(placing_id, c) == "" and why_clear(res) == ""
 
 func can_place(pos: Vector2) -> bool:
 	return (is_tile_free(pos) or placing_id == "gate") and (village == null or village.why(placing_id, world_to_cell(pos)) == "")

@@ -59,7 +59,7 @@ func _trader():
 		trader = _sprite("a", Vector2(-92, 14), GameManager.week_time < GameManager.TRADER_TIME[0] + 2.0)
 		trader.set_meta("model", "char_merchant")
 		if GameManager.week_time < GameManager.TRADER_TIME[0] + 2.0:
-			get_tree().call_group("tips", "notify", "Tüccar geldi. Fazla odunu, buğdayı ve taşı alır.")
+			get_tree().call_group("tips", "notify", "Tüccar geldi. Fazla odun, buğday ve taşını ona satabilirsin.")
 	else:
 		_leave(trader, 0.0)
 		trader = null
@@ -181,7 +181,7 @@ func sync(walk := true):
 			var by: String = Lines.who(o["id"])
 			waiting[by] = _spawn(by, walk)
 		if walk:
-			get_tree().call_group("tips", "notify", "Üç misafirin senden bir isteği var. Öğleden sonra giderler.")
+			get_tree().call_group("tips", "notify", "Kapıya üç misafir geldi. Soldaki “Misafirler bekliyor” düğmesine bas.")
 		quest_ui.set_guests(waiting.values())
 		idle = randf_range(6.0, 12.0)
 

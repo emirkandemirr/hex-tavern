@@ -26,6 +26,7 @@ var t_icon: Control
 var t_count: Label
 var t_bar: ProgressBar
 var t_throw: Button            # Zarın Sözü: iki zarı at
+var door: Button               # soldaki "Misafirler bekliyor"
 var built := ""                # kartın kurulduğu teklifler
 
 
@@ -97,6 +98,12 @@ func set_guests(nodes: Array):
 
 # Takip fişi sipariş fişlerinin üstünde durur
 func attach_tracker(orders_panel: Container):
+	door = Button.new()
+	door.text = "Misafirler bekliyor"
+	UIStyle.button(door, 19, "btn_main")
+	door.visible = false
+	door.pressed.connect(open)
+	orders_panel.add_door(door)
 	orders_panel.add_child(tracker)
 	orders_panel.move_child(tracker, orders_panel.list.get_index())
 
@@ -213,6 +220,8 @@ func _place_marks():
 
 
 func refresh():
+	if door != null and door.visible == state.get("offers", []).is_empty():
+		door.visible = not door.visible
 	var time := time_text(state.get("time_left", 0.0), state.get("week_length", 1.0))
 	if is_open():
 		_put(card_time, "Birini seç, öbürleri gider. Hafta sonuna %s var. Kart açıkken zaman durur." % time)

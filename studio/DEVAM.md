@@ -26,6 +26,14 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.9.4 kodu bitti, surlar ve savunma:** kapıdan sonra ordu tahtasının "Surlar" sayfası (Şehir tahtasındaki kapı satırı da açar), üç kol, işçi geçitleri, elçiye "Gelin alın", yenilince mal ve çatlak kol. Yerler `village.gd` wall_edges, geçitler `world_view.gd` wall_openings, sınama `tests/test_ordu.gd`; botta `ORDU=savunma` (bot kapı kurmaz, sur ölçmez). **Kalan:** kullanıcının oynaması.
 - **Sonra:** Windows denemesi, sürüm paketi, yeni trailer. **0.9.6:** hedef zinciri köyden sofraya sürer (`PATH`, `test_hedef_yolu`). **0.9.7:** mevsimler 1. dilim (`seasons.gd`, `weather.gd`, `test_mevsim`); **0.9.8:** dört mevsim olayı (`happenings.gd`). Mevsimler bitti; **0.9.9:** hanlar 1. dilim: ayrı kayıtlar, Hanlar ekranı, Borçlu Han (`inns.gd`, `inn_ui.gd`, `test_hanlar`; botta `HAN=borc`). `SAVE_PATH` artık seçili hana göre değişir. **0.9.10:** Dağ ve Liman (`tasarim/hanlar.md`); harita payları, çarpanlar ve tüccar fiyatı `inns.gd` LAND, HARVEST, prices; amaç tabelası `inn_ui.gd`. Hanlar bitti. **0.9.11:** şölen ve görev hedefleri 9. haftadan sonra son üç haftanın en iyisine bakar (`form`, `strength`), şölen malı o hafta toplanır (`feast_room`). Botta `DAVET=1|2|3`. Geç oyunu hep `yigan` ile ölç. **0.9.12:** Su Kemeri: `GameManager` BÜYÜK YAPILAR (WORKS, work), şantiye ekibi `main.assign_builders`, model aşaması meta "step"; `test_buyuk_yapi`, botta `KEMER=0` kapatır. 3. dilim (Kervansaray, Saat Kulesi) kullanıcı isteğiyle bekliyor: "şu an gerek yok fazlasına".
 
+**0.13.0, Ezgi'nin ilk mesajından kalanlar:**
+- Hikâye sayfası `Scripts/UI/chapters_ui.gd`: altı bölüm (Han + `PATH` bölümleri), şimdiki bölümün sözü, bitenler, kalanlar, misafir hikâyelerinin durumu. Sağ üstte "Hikâye" düğmesi; yeni bölümde bir kez kendiliğinden açılır (`stats.marks.bolum_N`), testte ve `-s` betiğinde açılmaz. Ödül ve kural yok.
+- `guest_lines.gd` ve mevsim sözleri düz, tam cümle; teklif isteği söyler. `tasarim/misafir_metinleri.md` artık eski metin. Kayıtta bekleyen teklif eski sözüyle durur.
+- Soldaki "Misafirler bekliyor" düğmesi kartı açar (`quest_ui.door`).
+- Yapı eldeyken uygun yerdeki kaynağa iki tık: boşalt ve kur (`main.can_clear_for`, `clear_ask`).
+- Köy tahtasında "Fazla yolları topla": sökülünce hiçbir yapıyı yolsuz bırakmayan yollar (`village.spare_roads`). Ezgi'nin kaydında 17 yolun 4'ü.
+- **Kalan:** Ezgi'nin yeniden oynaması.
+
 **0.12.4, ilk yeni oyuncunun takıldıkları (Ezgi, 17. hafta kaydı):**
 - Düğmeler: köy tahtası her teslimatta satırlarını gizleyip gösteriyordu, basılı düğmenin tıklaması kayboluyordu (gerçek fareyle 31/60 -> 60/60). Satır artık gizlenmez; sipariş fişi basar basmaz çalışır. Kural: açık panelde düğmeyi gizleyip yeniden gösterme, silip kurma.
 - Hata bildirimi sıra beklemez (`tips_ui.gd` notify).
@@ -33,7 +41,6 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - Görev kartında önce koşul ve ödül, söz en altta. `PATH` ve köy tahtası düz cümleyle; tahtanın başında "Şehir olmak için: ..." satırı.
 - Yer yoksa: `village.has_room`, `room_spots`, `no_room`; yer açma eline gelir, uygun kaynaklar çerçevelenir, açılınca yapı ele gelir (`main.room_for`).
 - "Yeni oyun" eski kaydı `..._eski_haftaN_zaman.json` adıyla saklar; oyun içinden geri yükleme yok.
-- **Kalan:** hikâyenin sırasını anlatan akış; önce taslak gösterilecek. Ezgi'nin yeniden oynaması.
 
 **0.12.3, tüccar büyür:** Sınır son üç haftanın en iyisinin %30'u, en az 100 (`GameManager.trader_limit`, `TRADER_SHARE`). Limanda sabit 100: o hanın amacı tüccara 6.000 altınlık satış. Kullanıcı kaydı: haftada ~400 yerine ~2.000 altın, toplam gelir +%4. Bot, 14 hafta, aynı üç koşu: gelir 166.005 -> 174.309 (+%5), tüccar 3.082 -> 6.814, tutan şölen 25/33 -> 25/32; gürültü büyük. Test `test_tuccar`, `test_hanlar`.
 

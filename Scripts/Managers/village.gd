@@ -262,6 +262,64 @@ func _ghost(id: String):
 	main.world_map.add_child(n)
 
 
+# Sökülünce hiçbir yapıyı yolsuz bırakmayan yollar, uzaktan yakına. Kapı ve kapıya yer olacak uzak uç kalır.
+var _spare := []
+var _spare_key := 0
+
+func spare_roads() -> Array:
+	var things: Array = (houses + places).map(func(t): return t["cell"])
+	things += get_tree().get_nodes_in_group("buildings").filter(func(b): return b.has_meta("cell")).map(func(b): return b.get_meta("cell"))
+	var key := hash([roads.keys(), things])
+	if key == _spare_key:
+		return _spare
+	_spare_key = key
+	var left := roads.duplicate()
+	var net := _net(left)
+	var gated: Vector2i = gate().get("cell", home())
+	var far: bool = net.keys().any(func(c): return ring(c) == GATE_RING)
+	var need: Array = things.filter(func(t): return near(t).any(func(n): return net.has(n)))
+	_spare = roads.keys().filter(func(c): return not net.has(c))      # tavernaya bağlı olmayanlar
+	for c in _spare: left.erase(c)
+	var order := net.keys()
+	order.sort_custom(func(a, b): return net[a] > net[b])
+	for c in order:
+		left.erase(c)
+		var now := _net(left)
+		var ok: bool = c != gated and now.size() == left.size() and need.all(func(t): return near(t).any(func(n): return now.has(n))) \
+			and (not far or now.keys().any(func(n): return ring(n) == GATE_RING))
+		if ok: _spare.append(c)
+		else: left[c] = true
+	return _spare
+
+
+# Verilen yollardan tavernaya kesintisiz bağlı olanlar: hücre -> uzaklık
+func _net(from: Dictionary) -> Dictionary:
+	var out := {}
+	var queue: Array = near(home()).filter(func(n): return from.has(n))
+	for c in queue: out[c] = 1
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for n in near(c):
+			if from.has(n) and not out.has(n):
+				out[n] = out[c] + 1
+				queue.append(n)
+	return out
+
+
+# Fazla yolları söker, taşını geri verir
+func tidy_roads() -> int:
+	var out := spare_roads().duplicate()
+	for c in out:
+		roads.erase(c)
+		for k in GameManager.road_cost():
+			GameManager.add_resource(k, GameManager.road_cost()[k])
+	if not out.is_empty():
+		main.play_sfx("collect", -8.0)
+		refresh()
+		main.save_now.call_deferred()
+	return out.size()
+
+
 # Hayaletin durduğu yere koyar. Yol eli bırakmaz: arka arkaya döşenir.
 func place():
 	var id: String = main.placing_id
@@ -395,16 +453,7 @@ func _add_house(c: Vector2i, kind: String, n: Node2D):
 
 # Bağlı yolu, ev sayısını ve köy işinin durumunu yeniden hesaplar
 func refresh():
-	linked = {}
-	var queue: Array = near(home()).filter(func(n): return roads.has(n))
-	for c in queue:
-		linked[c] = 1
-	while not queue.is_empty():
-		var c: Vector2i = queue.pop_front()
-		for n in near(c):
-			if roads.has(n) and not linked.has(n):
-				linked[n] = linked[c] + 1
-				queue.append(n)
+	linked = _net(roads)
 	GameManager.houses = houses.size()
 	GameManager.market = places.any(func(p): return p["id"] == "market")
 	GameManager.gate = not gate().is_empty()

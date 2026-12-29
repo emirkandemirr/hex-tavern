@@ -7,16 +7,16 @@ const ARRIVE := 12.0              # haftanın bu saniyesinde gelir
 const LEAVE := 95.0               # bu saniyede gider
 const EVENTS := {
 	"spring": {"name": "Çamura saplanan kervan", "who": "Kervancı", "model": "char_villager_b",
-		"quote": "Tekerlek çamura gömüldü, bu hafta buradayız. Bir el atan çıkar mı?",
+		"quote": "Kervanımız çamura saplandı, bu hafta buradayız. Bize yardım eder misin?",
 		"a": "Tekerlekleri onar", "b": "İşe al"},
 	"summer": {"name": "Yaz panayırı", "who": "Panayırcı", "model": "char_patron_b",
-		"quote": "Akşama panayır kuruyoruz. Herkes susayacak, haberin olsun!",
+		"quote": "Bu akşam köyünde panayır kuruyoruz. Sen de katılmak ister misin?",
 		"a": "Meydana bira fıçısı koy", "b": "Ozan tut"},
 	"autumn": {"name": "Hasat şenliği", "who": "Muhtar", "model": "char_villager_a",
-		"quote": "Ambarlar doldu, millet şenlik ister. Sofrayı kuralım mı?",
+		"quote": "Hasat bitti, ambarlar doldu. Herkes için bir şenlik yapalım mı?",
 		"a": "Şenliğe buğday ver", "b": "İşçilere izin ver"},
 	"winter": {"name": "Karda kalan yolcular", "who": "Yolcu", "model": "char_patron_a",
-		"quote": "Yol kapandı, sekiz kişiyiz. Isınacak bir köşeniz var mı?",
+		"quote": "Kar yolu kapattı, sekiz kişiyiz. Bizi bu gece misafir eder misin?",
 		"a": "Sıcak bir akşam ver", "b": "Salonda yatır"},
 }
 const HELPERS := 1.2              # kervancılar odun ve taş toplar

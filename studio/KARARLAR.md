@@ -143,3 +143,4 @@
 | 2026-12-29 | "Büyüsün": tüccarın sınırı toplanan mala göre büyür (0.12.3) | kullanıcı |
 | 2026-12-29 | Liman hanında tüccar sınırı 100 kalır: hanın hedefi satış, kolaylaşmasın | lider |
 | 2026-12-29 | Haftanın hızı kalır; misafir, yolcu ve tüccar kartı okunurken zaman durur, görevler düz cümleyle yazılır (0.12.4) | Ezgi (oyuncu), kullanıcının hesabından |
+| 2026-12-29 | "Ezgi'nin ilk dediklerini de tamamla": hikâye sayfası, düz cümleler, kaynağa iki tıkla kurma, fazla yolları toplama (0.13.0) | kullanıcı |
