@@ -82,6 +82,8 @@ var mat_palette: StandardMaterial3D
 var mat_glow: StandardMaterial3D
 var mat_fog: StandardMaterial3D
 var mat_land: StandardMaterial3D      # zemin ve ağaçlar: mevsimle boyanan palet
+var mat_built: ShaderMaterial         # yapılar ve surlar: kışın üstü karlı
+var mat_rock: ShaderMaterial          # kayalar: aynısı, mevsim paletiyle
 var land := preload("res://Scripts/View3D/season_palette.gd").new()
 var meshes := {}          # model adı -> Mesh
 var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
@@ -192,6 +194,13 @@ func setup_materials():
 	land.setup(tex)
 	mat_land = mat_palette.duplicate()
 	mat_land.albedo_texture = land.texture
+	mat_built = ShaderMaterial.new()
+	mat_built.shader = preload("res://Assets/Shaders/snowy.gdshader")
+	mat_built.set_shader_parameter("palette", tex)
+	mat_rock = mat_built.duplicate()
+	mat_rock.set_shader_parameter("palette", land.texture)
+	mat_rock.set_shader_parameter("low", 0.12)
+	mat_rock.set_shader_parameter("bare", 0.42)
 	mat_glow = mat_palette.duplicate()
 	mat_glow.emission_enabled = true
 	mat_glow.emission_texture = tex
@@ -264,8 +273,10 @@ func has_model(n: String) -> bool:
 		scenes[n] = load(path) if ResourceLoader.exists(path) else null
 	return scenes[n] != null
 
-func model_scene(n: String, mat := mat_palette) -> Node3D:
+func model_scene(n: String, mat: Material = null) -> Node3D:
 	has_model(n)
+	if mat == null:
+		mat = mat_built if n.begins_with("building_") and n != "building_dice_tower" or n == "prop_well" else mat_palette
 	var inst: Node3D = scenes[n].instantiate()
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
@@ -281,7 +292,7 @@ func model_mesh(n: String) -> Mesh:
 		var mi: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0]
 		var m: Mesh = mi.mesh.duplicate()
 		for s in m.get_surface_count():
-			m.surface_set_material(s, mat_palette)
+			m.surface_set_material(s, mat_built if n.begins_with("prop_wall") else mat_palette)
 		meshes[n] = m
 		inst.free()
 	return meshes[n]
@@ -605,7 +616,7 @@ func streets() -> Dictionary:
 	# taşların arasında kalan işlik ve zar kulesi çim adası olmasın
 	for n in views:
 		var kind: String = views[n]["kind"]
-		if views[n]["ghost"] or n == main.current_ghost or not kind in ["building_windmill", "building_lumbermill", "building_blacksmith", "building_dice_tower"]:
+		if views[n]["ghost"] or n == main.current_ghost or not kind in ["building_mill", "building_lumbermill", "building_blacksmith", "building_dice_tower"]:
 			continue
 		var c := tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))
 		if main.village.ring(c) <= main.village.GATE_RING and tile_map.get_surrounding_cells(c).filter(func(x): return out.has(x)).size() >= 2:
@@ -715,6 +726,8 @@ func _process(delta):
 	clock += delta
 	land.tick(GameManager.seasons.now() if GameManager.seasons.on else "spring", delta)
 	mat_fog.albedo_color = Color(0.72, 0.72, 0.95, 0.6).lerp(Color(0.5, 0.52, 0.7, 0.72), land.snow)
+	for m in [mat_built, mat_rock]:
+		m.set_shader_parameter("snow", land.snow)
 	if back_mat != null:
 		back_mat.set_shader_parameter("snow", land.snow)
 		back_mat.set_shader_parameter("gold", land.gold)
@@ -996,7 +1009,7 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 				t.set_meta("phase", rng.randf() * TAU)
 				root.add_child(t)
 		"wheat", "stone", "fish", "game", "grape":
-			root.add_child(model_scene(HEX_MODELS[k], mat_land))
+			root.add_child(model_scene(HEX_MODELS[k], mat_rock if k == "stone" else mat_land))
 			root.scale = HEX_FIT
 		"old":
 			var s3 := new_flat(sp)

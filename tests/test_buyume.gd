@@ -118,3 +118,33 @@ func test_kanat(t):
 		t.ok(v.grow_card.visible and not v.shelf.get_global_rect().intersects(v.out_btn.get_global_rect()) and not v.shelf.get_global_rect().intersects(v.fit_btn.get_global_rect()), "raf düğmelere değmez %s %s" % [v.shelf.get_global_rect(), v.out_btn.get_global_rect()])
 		t.ok(t.root.get_visible_rect().encloses(v.shelf.get_global_rect()), "raf sığar %s" % size)
 	v.leave()
+
+func test_karli_yapilar(t):
+	var m = await k.village(t, 3)
+	var view = m.get_node("View3D")
+	t.gm().seasons.on = true
+	view.land.tick("winter", 9.0)
+	view.land.tick("winter", 9.0)
+	view._process(0.0)
+	t.ok(view.mat_built.get_shader_parameter("snow") == view.land.snow and view.mat_rock.get_shader_parameter("snow") == view.land.snow, "kar yapılara ve kayalara gider: %.2f" % view.land.snow)
+	var used := func(name: String) -> Material:
+		var n: Node3D = view.model_scene(name)
+		var mi: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+		var out: Material = mi.get_surface_override_material(0)
+		n.free()
+		return out
+	t.ok(used.call("building_mill") == view.mat_built and used.call("building_tavern") == view.mat_built, "yapılar kar tutar")
+	t.ok(used.call("building_dice_tower") == view.mat_palette and used.call("char_merchant") == view.mat_palette, "zar kulesi ve kişiler tutmaz")
+	for r in t.get_nodes_in_group("resources"):
+		if r.resource_type == "stone":
+			t.ok(view.views[r]["meshes"].size() > 0 and view.views[r]["meshes"][0].get_surface_override_material(0) == view.mat_rock, "kaya karlı")
+			break
+	# şehirde değirmenin altı da taş: komşularına yol gelince
+	var mills: Array = view.views.keys().filter(func(n): return view.views[n]["kind"] == "building_mill")
+	t.ok(mills.size() > 0, "değirmen var")
+	var c: Vector2i = view.tile_map.local_to_map(view.tile_map.to_local(mills[0].get_node("Sprite2D").global_position))
+	t.gm().stage = 3
+	var near: Array = view.tile_map.get_surrounding_cells(c).filter(func(n): return m.village.ring(n) <= m.village.GATE_RING)
+	t.ok(m.village.ring(c) <= m.village.GATE_RING and near.size() >= 2, "değirmen surların içinde")
+	for n in near.slice(0, 2): m.village.linked[n] = 1
+	t.ok(view.streets().has(c), "değirmenin altı taş")
