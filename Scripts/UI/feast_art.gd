@@ -28,7 +28,7 @@ class Star extends Control:
 		draw_colored_polygon(pts, UIStyle.GOLD_LIGHT)
 
 
-# Haritadaki zar jetonunun (resource_token.gd) aynısı, arayüz için
+# Sayı pulu: Zarın Sözü ve nişan resmi kullanır
 class Token extends Control:
 	var number := 6
 	var px := 44.0

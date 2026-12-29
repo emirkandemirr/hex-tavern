@@ -20,28 +20,28 @@ func reopen(t) -> Node:
 
 func start(g, m_stars := 1, goods := "wood"):
 	g.feast = {}
-	g.feast_offers = [g.make_feast(m_stars, goods, 6)]
+	g.feast_offers = [g.make_feast(m_stars, goods)]
 	g.resources["gold"] = 9000
 	g.accept_feast(0)
 
 func test_maliyet_tablosu(t):
 	var g = t.gm()
 	g.reset_game()
-	var table = {0: [[900, 25, 50], [1800, 50, 100], [2700, 75, 150]], 5: [[1450, 35, 70], [2900, 70, 140], [4300, 105, 210]],
-		10: [[2000, 45, 90], [3950, 90, 180], [5950, 135, 270]], 15: [[2500, 55, 110], [5050, 110, 220], [7550, 165, 330]]}
+	var table = {0: [[900, 25, 38], [1800, 50, 76], [2700, 75, 114]], 5: [[1450, 35, 53], [2900, 70, 106], [4300, 105, 160]],
+		10: [[2000, 45, 68], [3950, 90, 137], [5950, 135, 205]], 15: [[2500, 55, 84], [5050, 110, 167], [7550, 165, 251]]}
 	for s in table:
 		g.feast_stars = s
 		for i in 3:
-			var f = g.make_feast(i + 1, "wheat", 5)
+			var f = g.make_feast(i + 1, "wheat")
 			t.ok([f["gold"], f["beer"], f["goods_total"]] == table[s][i], "S=%d %d yıldız: %s" % [s, i + 1, f])
-			t.ok(g.make_feast(i + 1, "stone", 5)["goods_total"] == roundi(table[s][i][2] * 0.7), "taş çarpanı")
+			t.ok(g.make_feast(i + 1, "stone")["goods_total"] == roundi(38 * (1.0 + 0.08 * s) * (i + 1) * 0.7), "taş çarpanı")
 	g.feast_stars = 40
-	t.ok(g.make_feast(1, "wood", 5)["gold"] == table[15][0][0], "15 yıldızdan sonra bedel sabit")
+	t.ok(g.make_feast(1, "wood")["gold"] == table[15][0][0], "15 yıldızdan sonra bedel sabit")
 
 func test_kabul_ve_ver(t):
 	await quiet(t)
 	var g = t.gm()
-	g.feast_offers = [g.make_feast(1, "wood", 6), g.make_feast(2, "stone", 8)]
+	g.feast_offers = [g.make_feast(1, "wood"), g.make_feast(2, "stone")]
 	g.resources["gold"] = 899
 	t.ok(not g.can_accept_feast(0) and not g.accept_feast(0) and g.resources["gold"] == 899 and g.feast.is_empty() and g.feast_offers.size() == 2, "parasız kabul")
 	t.ok(not g.accept_feast(-1) and not g.accept_feast(5), "olmayan davet")
@@ -51,30 +51,14 @@ func test_kabul_ve_ver(t):
 	g.resources.merge({"wood": 20, "beer": 500, "stone": 70}, true)
 	t.ok(g.give_feast("goods") == 0 and g.resources["wood"] == 20, "depodaki eski mal sayılmaz")
 	g.week_stats["wood"] = 20
-	t.ok(g.give_feast("goods") == 20 and g.resources["wood"] == 0 and g.feast["goods_left"] == 30, "eldeki kadar ver")
+	t.ok(g.give_feast("goods") == 20 and g.resources["wood"] == 0 and g.feast["goods_left"] == 18, "eldeki kadar ver")
 	t.ok(g.give_feast("goods") == 0 and g.resources["wood"] == 0, "boş elle verilmez")
 	t.ok(g.give_feast("beer") == 25 and g.resources["beer"] == 475 and g.give_feast("beer") == 0, "eksik kadar ver")
 	t.ok(g.give_feast("gold") == 0 and g.resources["stone"] == 70, "yanlış tür")
 	g.feast = {}
-	g.feast_offers = [g.make_feast(1, "wood", 6)]
+	g.feast_offers = [g.make_feast(1, "wood")]
 	g.skip_feast()
 	t.ok(g.feast.is_empty() and g.feast_offers.is_empty() and g.give_feast("beer") == 0, "şölensiz hafta")
-
-func test_ugurlu_sayi(t):
-	await quiet(t)
-	var g = t.gm()
-	start(g)
-	g.zar_sonucu_islesin(5)
-	t.ok(g.feast["goods_left"] == 50, "başka sayı etkisiz")
-	g.zar_sonucu_islesin(6)
-	t.ok(g.feast["goods_left"] == 47 and g.feast["beer_left"] == 25, "uğurlu sayı yalnız malı 3 azaltmalı")
-	g.medals = ["lucky"]
-	g.zar_sonucu_islesin(6)
-	t.ok(g.feast["goods_left"] == 42, "Uğurlu El 5 azaltmalı")
-	g.feast["goods_left"] = 2
-	g.zar_sonucu_islesin(6)
-	g.zar_sonucu_islesin(6)
-	t.ok(g.feast["goods_left"] == 0 and g.feast["beer_left"] == 25, "0'ın altına inmemeli")
 
 func test_bira_ayirma(t):
 	await quiet(t)
@@ -93,16 +77,9 @@ func test_bira_ayirma(t):
 func test_nisan_etkileri(t):
 	var m = await quiet(t)
 	var g = t.gm()
-	m.attach_token(m.get_node("WorldMap/WheatFarm"), 8)
-	m.attach_token(m.get_node("WorldMap/StoneMine"), 5)
-	g.perk = "bounty"
-	g.resources.merge({"wheat": 0, "stone": 0}, true)
-	g.zar_sonucu_islesin(7)
-	t.ok(g.resources["wheat"] == 0, "nişansız 7 etkisiz")
+	t.ok(g.interior.hand_tries() == 2, "nişansız iki atış")
 	g.medals = ["seven", "loyal", "safety"]
-	g.zar_sonucu_islesin(7)
-	t.ok(g.resources["wheat"] == 1 and g.resources["stone"] == 1, "Yedi Nişanı her jetondan +1")
-	g.perk = ""
+	t.ok(g.interior.hand_tries() == 3, "Yedi Nişanı bir atış ekler")
 	g.resources["beer"] = 20
 	t.ok(g.new_order({"no": -1, "kind": "bar"})["total"] == g.SEATS["bar"]["wait"] * 1.25, "Sadık Dostlar")
 	start(g)
@@ -184,7 +161,7 @@ func test_eski_kayit(t):
 	var m = await preload("res://tests/test_eski_kayit.gd").new().load_fixture(t, "save_yerlesim1.json")
 	var g = t.gm()
 	t.ok(g.feast.is_empty() and g.feast_offers.is_empty() and g.feast_stars == 0 and g.medals.is_empty() and not g.legend_shown, "varsayılanlar")
-	t.ok(g.resources["gold"] == 900 and g.week == 2 and g.goal_index == 5 and m.placed_buildings.size() == 2, "eski durum aynı")
+	t.ok(g.resources["gold"] == 900 + 660 and g.week == 2 and g.goal_index == 4 and m.placed_buildings.size() == 2, "eski durum aynı")
 	t.ok(not g.week_flow_pending(), "bekleyen seçim olmamalı")
 
 # Ekranların gerçek düğmeleriyle bütün hafta sonu; her ekranda kapat-aç
@@ -230,12 +207,16 @@ func test_guce_denk(t):
 	g.form = [{"week": 7, "beers": 200, "served": 400, "wood": 1000, "stone": 800, "wheat": 1500}, {"week": 8, "beers": 20, "served": 30, "wood": 10, "stone": 10, "wheat": 10}]
 	g.week = 5
 	g.draw_feast_offers()
-	t.ok(g.feast_offers[2]["beer"] == g.make_feast(3, "wood", 5)["beer"], "ilk yıl eski sayılar")
+	t.ok(g.feast_offers[2]["beer"] == g.make_feast(3, "wood")["beer"], "ilk yıl eski sayılar")
 	g.week = 13      # sonbahar
 	for i in 6:
 		g.draw_feast_offers()
 		var f = g.feast_offers[2]
-		t.ok(f["beer"] == 200 and f["beer_left"] == 200 and f["goods_total"] == {"wood": 1200, "stone": 960, "wheat": 600}[f["goods"]] and f["goods_left"] == f["goods_total"], "en iyi hafta, son hafta değil: %s" % f)
+		t.ok(f["beer"] == 200 and f["beer_left"] == 200 and f["goods_total"] == {"wood": 920, "stone": 735, "wheat": 465}[f["goods"]] and f["goods_left"] == f["goods_total"], "en iyi hafta, son hafta değil: %s" % f)
+	g.medals = ["lucky"]
+	g.draw_feast_offers()
+	t.ok(g.feast_offers[2]["goods_total"] == {"wood": 736, "stone": 588, "wheat": 372}[g.feast_offers[2]["goods"]], "Uğurlu El %%20 az ister: %s" % g.feast_offers[2])
+	g.medals = []
 	t.ok(g.task_terms("rival")["target"] == 200 and g.task_terms("rival")["last"] == 200, "Kadir en iyi haftaya bakar")
 	g.menu = ["beer", "stew"]
 	t.ok(g.task_terms("cook")["target"] == 100, "Damak Tadı servisin dörtte biri: %s" % g.task_terms("cook"))
@@ -262,10 +243,10 @@ func test_bu_haftanin_mali(t):
 	g.resources.merge({"wood": 900, "beer": 0}, true)
 	g.week_stats["wood"] = 30
 	t.ok(g.feast_room("goods") == 30 and g.give_feast("goods") == 30 and g.feast_room("goods") == 0, "yalnız toplanan kadar, bir kez")
-	g.add_resource("wood", 12)
-	t.ok(g.feast_room("goods") == 12, "yeni gelen eklenir")
+	g.add_resource("wood", 5)
+	t.ok(g.feast_room("goods") == 5, "yeni gelen eklenir")
 	await reopen(t)
-	t.ok(g.feast["given"] == 30 and g.feast["fresh"] and g.feast_room("goods") == 12, "kayıttan")
+	t.ok(g.feast["given"] == 30 and g.feast["fresh"] and g.feast_room("goods") == 5, "kayıttan")
 	g.week_stats["wood"] = 50; g.resources["beer"] = 25
 	g.resolve_feast()
 	t.ok(g.feast_last["ok"] and g.resources["beer"] == 0, "hafta sonunda kendiliğinden verilir")
@@ -274,10 +255,7 @@ func test_bu_haftanin_mali(t):
 	g.week_stats["wood"] = 500; g.resources["beer"] = 25
 	g.resolve_feast()
 	t.ok(not g.feast_last["ok"] and g.resources["beer"] == 25, "ayırma kapalıysa verilmez")
-	var old = g.feast_from_save({"goods": "wood", "stars": 1, "beer_left": 5, "goods_left": 40, "gold": 900, "lucky": 6})
+	var old = g.feast_from_save({"goods": "wood", "stars": 1, "beer_left": 5, "goods_left": 40, "gold": 900})
 	g.feast = old; g.week_stats["wood"] = 0; g.resources["wood"] = 100
 	t.ok(g.give_feast("goods") == 40, "süren eski şölen eski kuralla biter")
-	g.feast = g.make_feast(3, "wood", 6); g.feast["goods_total"] = 1200; g.feast["goods_left"] = 1200; g.medals = []
-	g.zar_sonucu_islesin(6)
-	t.ok(g.feast["goods_left"] == 1152, "uğurlu sayı büyük şölende de işe yarar")
 	g.feast = {}

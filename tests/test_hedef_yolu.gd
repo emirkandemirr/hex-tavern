@@ -7,7 +7,7 @@ func test_yol_sirasi(t):
 	var m = await t.open_game()
 	var g = t.gm()
 	g.path_next()
-	t.ok(m.goal_label.text == g.GOALS[0]["text"] and not m.goal_open.visible, "önce ilk sekiz hedef")
+	t.ok(m.goal_label.text == g.GOALS[0]["text"] and not m.goal_open.visible, "önce ilk hedefler")
 	g.goal_index = g.GOALS.size()
 	m.win_seen = true
 	m.update_goal_ui()

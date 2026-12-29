@@ -478,7 +478,7 @@ func _show_hand():
 		hand_take[id].visible = ready_
 		hand_take[id].text = "+%d" % rules.hand_prize(id)
 	hand_throw.visible = rolling <= 0.0 and rules.hand_left() > 0
-	hand_throw.text = "Zar at" if d.is_empty() else "Bir daha at (son)"
+	hand_throw.text = "Zar at" if d.is_empty() else ("Bir daha at (son)" if rules.hand_left() == 1 else "Bir daha at (%d)" % rules.hand_left())
 	hand_box.reset_size()
 
 

@@ -213,8 +213,7 @@ func show_summary():
 	sum_box.add_child(grid)
 	for r in [["gold", "Kazanılan altın", str(ws["gold"])], ["grill", "Sunulan porsiyon", str(ws["served"])],
 			["slip", "Memnun masa", str(ws["orders"])], ["lost", "Kalkıp giden masa", str(ws["failed"])],
-			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]] \
-			+ ([["dice_tower", "Zar jetonlarının getirdiği", str(ws["tokens"])]] if GameManager.placed_tokens > 0 else []):
+			["tavern", "İtibar", "%d (%s%d)" % [GameManager.reputation, "+" if rep_d >= 0 else "", rep_d]]]:
 		grid.add_child(Art.Slip.new(r[0] == "lost") if r[0] in ["slip", "lost"] else UIStyle.icon(r[0], 36))
 		var l = UIStyle.text(r[1], 22)
 		l.custom_minimum_size.x = 260
@@ -327,7 +326,7 @@ func show_perks():
 	var row = _row(12)
 	for id in GameManager.pick_perks():
 		var perk = GameManager.PERKS[id]
-		var pic = UIStyle.icon({"crowd": "beer", "bounty": "dice_tower", "gift": "gold", "fame": "tavern"}.get(id, "wheat"), 72)
+		var pic = UIStyle.icon({"crowd": "beer", "bounty": "wood", "gift": "gold", "fame": "tavern"}.get(id, "wheat"), 72)
 		if id == "patient" and UIStyle.part("icon_sun") != null:
 			pic = UIStyle.ornament("icon_sun", 72)
 		row.add_child(_plaque(perk["name"], perk["desc"], pic, 252, func():
@@ -381,12 +380,6 @@ func offer_card(i: int, main_choice: bool) -> Control:
 	needs.add_child(need_row("gold", f["gold"]))
 	needs.add_child(need_row("beer", f["beer"]))
 	needs.add_child(need_row(f["goods"], f["goods_total"], true))
-	var luck = HBoxContainer.new()
-	luck.add_theme_constant_override("separation", 12)
-	luck.add_child(Art.Token.new(f["lucky"], 54 + 6 * UIStyle.small))
-	var amount = GameManager.luck_of(f)
-	luck.add_child(UIStyle.text("gelince ihtiyaç\n%d %s azalır" % [amount, GameManager.RES_TR[f["goods"]]], 18, true))
-	needs.add_child(luck)
 	var foot = HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END

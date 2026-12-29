@@ -20,9 +20,9 @@ const PROFILES = {
 # Geniş kabul aralığı: ince denge için değil, bozulmayı yakalamak için.
 # goals_by: şölen altını "3000 altın" hedefiyle yarışır, hedefler bu yüzden geç bitebilir (10 tohumda 287-1334 sn).
 const LIMITS = {
-	"usta": {"goals_by": 2000.0, "goals_after": 120.0, "min_goals": 8, "income": [1000, 15000]},
-	"acemi": {"goals_by": 0.0, "goals_after": 180.0, "min_goals": 6, "income": [400, 12000]},
-	"yigan": {"goals_by": 2000.0, "goals_after": 120.0, "min_goals": 8, "income": [2000, 25000]},
+	"usta": {"goals_by": 2000.0, "goals_after": 120.0, "min_goals": 7, "income": [1000, 15000]},
+	"acemi": {"goals_by": 0.0, "goals_after": 180.0, "min_goals": 5, "income": [400, 12000]},
+	"yigan": {"goals_by": 2000.0, "goals_after": 120.0, "min_goals": 7, "income": [2000, 25000]},
 }
 const MEDAL_ORDER = ["seven", "lucky", "safety", "loyal"]
 const JOBS = ["garson", "wheat", "wood", "fish", "game", "wheat", "wheat", "garson", "wheat", "fish", "game", "wheat", "stone", "garson", "wheat", "wood"]
@@ -49,7 +49,7 @@ var stage_week := 0       # köy işlerinin bittiği hafta
 var made := {"wood": 0, "wheat": 0, "stone": 0, "fish": 0, "game": 0, "grape": 0}
 var at_tables := 0        # bu hafta masalardan gelen altın (şölen, tüccar ve iade hariç)
 var sold := {}            # bu hafta servis edilen porsiyon, tarife göre
-var produced := 0         # bu hafta gelen odun + buğday + taş (zar jetonları dahil)
+var produced := 0         # bu hafta gelen odun + buğday + taş (haftanın eli hariç)
 var worker_time := 0.0    # işçi x dakika
 var first_beer := -1.0
 var feast_log := {}       # yıldız -> [tutan, kaçan]
@@ -99,11 +99,9 @@ func start():
 	# yeni düğüm sinyali kapalı görünümü de çalıştırır, aynı tohumun zarlarını kaydırırdı
 	for c in m.get_node("View3D").get_incoming_connections():
 		if c["signal"].get_name() == "child_entered_tree": c["signal"].disconnect(c["callable"])
-	# zar kulesi açılışta randomize() çağırıyor: tohum sahneden sonra verilir
+	# tohum sahneden sonra verilir: açılıştaki rastgele çekimler oyunu kaydırmasın
 	seed(sd); rng.seed = sd; m.map_seed = sd
 	m.guests.speech_ui.wait = 25.0      # ilk sözün zamanı tohumdan önce çekildi; aynı tohum aynı oyunu vermeli
-	var dice: Timer = m.get_node("WorldMap/DiceTower/Timer")
-	dice.wait_time = 3.0; dice.start()
 	for c in m.get_node("CanvasLayer").get_children():
 		if c.get_script() != null and c.get_script().resource_path.get_file() in ["week_ui.gd", "feast_ui.gd"]: c.free()
 	last_gold = g.resources["gold"]
@@ -237,14 +235,12 @@ func act():
 			if g.quest_offers[i]["id"].begins_with("s_"): pick = i if OS.get_environment("HIKAYE") != "0" else (i + 1) % g.quest_offers.size()
 		g.accept_quest(pick, g.quest_offers[pick].get("choices", g.DICE_CHOICES)[rng.randi() % 3]["value"])
 	tales()
-	if saving_for_debt() and g.token_hand == 0 and g.workers_total >= 5: g.give_feast("goods"); feast_beer += g.give_feast("beer"); serve_all(); return
+	if saving_for_debt() and g.workers_total >= 5: g.give_feast("goods"); feast_beer += g.give_feast("beer"); serve_all(); return
 	g.give_feast("goods"); feast_beer += g.give_feast("beer")
 	for i in g.orders.size():
 		var o: Dictionary = g.orders[i]
 		if not o.has("bot"): o["bot"] = rng.randf() < p["order_chance"]
 		if o["bot"] and g.fulfill_order(i): return
-	if g.token_hand != 0:
-		m.place_token_on(best_resource()); return
 	if furnish != "" and arrange(): return
 	if buys_rooms and room(): return
 	# son hedef "altına ulaş": biriktir (yığan biriktirmez)
@@ -264,14 +260,12 @@ func act():
 		if g.can_afford(cost): build(id)
 		elif g.workers_total < p["workers"] and g.resources["gold"] >= cost["gold"] + g.worker_cost(): hire()   # taş/odun beklerken işçi al
 		return
-	if g.placed_tokens < 3: m.buy_token(); return
 	if p.has("hoard"): hoard(); return
 	if g.workers_total < p["workers"] and g.resources["gold"] >= g.worker_cost(): hire(); return
 	if m.unlocked.size() < 5 and g.stats["orders_done"] >= 3: unlock(); return
 	if g.tavern_level < g.MAX_TAVERN_LEVEL and g.can_afford(g.tavern_upgrade_cost()): m.upgrade_tavern(); return
 	for id in ["windmill", "blacksmith", "lumbermill"]:
 		if not m.at_limit(id) and g.can_afford(m.BUILDINGS[id]["cost"]): build(id); return
-	if g.tokens_bought < g.MAX_TOKENS and g.resources["gold"] >= g.token_cost() and best_resource(true) != null: m.buy_token(); return
 	if m.unlocked.size() < p["regions"]: unlock()
 
 # Yığan: taverna, sonra işçi ve bölge (yarı yarıya). Haftanın son üçte birinde en büyük davetin altını kasada kalır.
@@ -279,8 +273,7 @@ func hoard():
 	if g.tavern_level < g.MAX_TAVERN_LEVEL and g.can_afford(g.tavern_upgrade_cost()): m.upgrade_tavern(); return
 	for id in ["windmill", "blacksmith", "lumbermill"]:
 		if not m.at_limit(id) and g.can_afford(m.BUILDINGS[id]["cost"]): build(id); return
-	var keep: int = g.make_feast(3, "wood", 6)["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
-	if g.tokens_bought < g.MAX_TOKENS and rng.randf() < 0.2 and best_resource(true) != null and g.resources["gold"] >= keep + g.token_cost(): m.buy_token(); return
+	var keep: int = g.make_feast(3, "wood")["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
 	if m.unlocked.size() < p["regions"] and rng.randf() < 0.45:
 		if g.resources["gold"] >= keep + m.unlock_cost(): unlock()
 		return
@@ -292,7 +285,7 @@ func room() -> bool:
 	if OS.get_environment("KANAT") != "0" and g.stage >= 1 and g.interior.wing.size() < 4 and g.can_afford(g.interior.wing_cost()) and g.resources["gold"] > g.interior.wing_cost()["gold"] + 3000:
 		g.interior.begin(); g.interior.open_cell(g.interior.hall_plots()[0]); g.interior.commit()
 		print("  KANAT %d hafta %d" % [g.interior.wing.size(), g.week]); return true
-	var keep: int = g.make_feast(3, "wood", 6)["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
+	var keep: int = g.make_feast(3, "wood")["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
 	var i = g.interior
 	var rich := func(cost: Dictionary): return g.can_afford(cost) and g.resources["gold"] >= keep + cost["gold"]
 	var plots: Array = i.room_plots(); plots.reverse()      # önce kiler: şarap kazandırır
@@ -448,10 +441,6 @@ func village() -> bool:
 			g.market_hold = true
 			return put_village("market", g.MARKET_COST)      # evlerden önce: yanında yer kalsın
 		g.age_beer()
-		if g.can_turn_dice():
-			for r in get_nodes_in_group("resources"):
-				if m.token_of(r) != null and not m.token_of(r).number in [6, 8]:
-					m.turn_dice(r); break
 		var want := OS.get_environment("MAHALLE")      # "bakers,coopers": sınanan ikili; boşsa öneriden ilki
 		if want != "" and not g.district_offer.is_empty():
 			var list := want.split(",")
@@ -543,19 +532,12 @@ func build(id: String):
 	m.current_ghost.position = m.cell_to_world(cell)
 	m.place_building()
 
-# Misafir hikâyeleri: elden verileni verir, kampı açar, kuleye en çok jetonu olan sayıyı söyletir
+# Misafir hikâyeleri: elden verileni verir, kampı açar; Zarın Sözü'nde zarı atar
 func tales():
 	var s = g.stories
 	for by in s.state: s.pay(by)
 	if s.camp() != Vector2i.MAX and g.resources["gold"] >= m.unlock_cost() and g.week_progress() < 0.5: m.try_unlock(s.camp())
-	if s.can_call():
-		var n := 8; var most := 0; var at := {}
-		for r in get_nodes_in_group("resources"):
-			var t = m.token_of(r)
-			if t != null:
-				at[t.number] = at.get(t.number, 0) + 1
-				if at[t.number] > most: most = at[t.number]; n = t.number
-		s.call_number(n)
+	g.throw_quest()
 
 func unlock():
 	if g.resources["gold"] < m.unlock_cost(): return
@@ -569,11 +551,3 @@ func unlock():
 		for c in cells:
 			if m.cell_type(c) == "wheat": m.try_unlock(c); return
 	m.try_unlock(cells[0])
-
-# Jetonsuz kaynak; önce buğday (bira), sonra taş, odun. only_free: hepsi doluysa null
-func best_resource(only_free := false) -> Node2D:
-	var all := get_nodes_in_group("resources")
-	for t in ["wheat", "stone", "wood"]:
-		for r in all:
-			if r.resource_type == t and m.token_of(r) == null: return r
-	return null if only_free else all[0]

@@ -39,12 +39,11 @@ func test_baslangic_v3(t):
 		t.ok(info["bonus"] == d[2] and info["cells"].size() == d[2] and m.is_tile_free(m.cell_to_world(d[1])), "%s %s: %s" % [d[0], d[1], info])
 	t.ok(g.tool_level == 0 and g.goal_progress("blacksmith") == 1 and g.goal_progress("mills") == 0, "hazır demirci taşıma vermez")
 	t.ok(m.building_bonus(m.get_node("WorldMap/Tavern")) == 0, "taverna bonusu 0")
-	m.attach_token(mines(m)[-1], 5)
 	for tur in 2:
 		m = await reopen(t)
-		t.ok(m.layout == 3 and m.placed_buildings.size() == 3 and mines(m).size() == 2 and g.placed_tokens == 1, "kapat-aç %d: yapı %d ocak %d jeton %d" % [tur, m.placed_buildings.size(), mines(m).size(), g.placed_tokens])
+		t.ok(m.layout == 3 and m.placed_buildings.size() == 3 and mines(m).size() == 2, "kapat-aç %d: yapı %d ocak %d" % [tur, m.placed_buildings.size(), mines(m).size()])
 		t.ok(g.building_count.values() == [1, 1, 1] and g.tool_level == 0 and depots(m, "wood").size() == 1, "sayaçlar")
-		t.ok(m.world_to_cell(m.token_of(mines(m)[-1]).get_parent().get_node("Sprite2D").global_position - m.world_map.global_position) == Vector2i(8, 4), "jeton (8,4) ocağında")
+		t.ok(m.world_to_cell(mines(m)[-1].get_node("Sprite2D").global_position - m.world_map.global_position) == Vector2i(8, 4), "ocak (8,4)'te")
 
 func test_isci_kendi_yapisina(t):
 	var m = await quiet(t)
@@ -170,8 +169,8 @@ func test_eski_kayit_layout2(t):
 	for tur in 2:
 		t.paused = false
 		m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
-		t.ok(m.layout == 2 and g.resources["gold"] == 4404 and g.workers_total == 12 and m.unlocked.size() == 17, "tur %d: altın %d işçi %d bölge %d" % [tur, g.resources["gold"], g.workers_total, m.unlocked.size()])
-		t.ok(m.placed_buildings.size() == 7 and g.placed_tokens == 10 and g.tool_level == 3 and g.goal_index == 8, "tur %d: yapı %d jeton %d" % [tur, m.placed_buildings.size(), g.placed_tokens])
+		t.ok(m.layout == 2 and g.resources["gold"] == 4404 + 2220 and g.workers_total == 12 and m.unlocked.size() == 17, "tur %d: altın %d işçi %d bölge %d" % [tur, g.resources["gold"], g.workers_total, m.unlocked.size()])
+		t.ok(m.placed_buildings.size() == 7 and g.tool_level == 3 and g.goal_index == 7, "tur %d: yapı %d" % [tur, m.placed_buildings.size()])
 		t.ok(m.global_to_cell(m.get_node("WorldMap/Tree/Sprite2D").global_position) == Vector2i(4, 5) and m.global_to_cell(m.get_node("WorldMap/WheatFarm2/Sprite2D").global_position) == Vector2i(6, 8), "kaynaklar yerinde")
 		t.ok(g.building_count == {"blacksmith": 3, "windmill": 2, "lumbermill": 2} and depots(m, "wood").size() == 2, "sayaçlar %s" % g.building_count)
 		m.save_now()

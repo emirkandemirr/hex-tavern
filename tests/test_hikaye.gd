@@ -132,31 +132,29 @@ func test_riza(t):
 	var g = t.gm()
 	var s = g.stories
 	begin(g, "dice", 0)
-	m.attach_token(m.get_node("WorldMap/Tree"), 8)
-	m.attach_token(m.get_node("WorldMap/WheatFarm"), 8)
-	t.ok(s.have("dice") == 2, "iki tür")
+	s.on_hand(5); s.on_hand(12)
+	t.ok(s.have("dice") == 1, "haftada bir sayılır")
+	g.week += 1; s.on_hand(3)
+	m = await G.reopen(t)
+	s.on_hand(4)
+	t.ok(s.have("dice") == 2, "kayıttan sonra aynı hafta yinelenmez")
+	g.week += 1; s.on_hand(3)
+	s.tick()
+	t.ok(s.state["dice"]["done"] == 1 and not s.state["dice"]["on"], "üç hafta")
 	begin(g, "dice", 1)
-	for i in 8: g.zar_sonucu_islesin(8)
-	t.ok(s.have("dice") == 15, "iki jeton sekizer kez")
-	g.reset_week_stats()
-	t.ok(s.have("dice") == 0, "hafta başında sıfır")
+	s.on_hand(8)
+	t.ok(s.have("dice") == 0, "sekiz yetmez")
+	s.on_hand(9)
+	t.ok(s.have("dice") == 1, "dokuz yeter")
 	begin(g, "dice", 2)
 	g.resources["stone"] = 299; g.resources["wood"] = 500
 	t.ok(not s.pay("dice"), "taş yetmez")
 	g.resources["stone"] = 300
 	t.ok(s.pay("dice") and g.resources["stone"] == 0 and g.resources["wood"] == 300, "onarım")
 	s.tick()
-	t.ok(s.can_call() and not s.call_number(13) and s.call_number(12) and not s.call_number(12), "haftada bir")
-	g.quest = {"id": "dice", "reward": 3, "need": 3, "number": 12, "hits": 0, "orders": 0, "failed": 0, "beers": 0}
+	t.ok(s.finished("dice") and g.interior.hand_tries() == 3, "bir atış fazla")
 	m = await G.reopen(t)
-	var tower = m.get_node("WorldMap/DiceTower")
-	for i in s.CALLS:
-		tower.zar_at()
-		t.ok(g.last_roll == 12, "seçilen sayı")
-	t.ok(g.quest["hits"] == 0 and s.take_call() == 0, "Zarın Sözü'ne sayılmaz, sonra kule kendi atar")
-	g.quest = {}
-	g.week += 1
-	t.ok(s.can_call(), "haftaya yine")
+	t.ok(g.interior.hand_tries() == 3, "kayıttan")
 
 func test_sigar(t):
 	for size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
@@ -164,12 +162,7 @@ func test_sigar(t):
 		var m = await Gorevler.new().quiet(t)
 		var g = t.gm()
 		begin(g, "promise", 1); begin(g, "rival", 2); begin(g, "dice", 2)
-		g.stories.state["dice"].merge({"done": 3, "on": false}, true); m.dice_board.toggle()
-		await t.frames(20)
-		var b: Control = m.dice_board
-		t.ok(b.cols[8]["call"].visible and Rect2(Vector2.ZERO, b.get_viewport_rect().size).encloses(b.get_global_rect()), "%s tablo %s" % [size, b.get_global_rect()])
-		m.dice_board.toggle(); begin(g, "dice", 2)
-		await t.frames(30)
+		await t.create_timer(0.6).timeout
 		var ui = m.orders_panel.get_children().filter(func(c): return c.get_script() != null and "shown" in c and "box" in c)[0]
 		t.ok(ui.visible and ui.box.get_children().filter(func(c): return c.visible).size() == 3, "üç satır %s" % ui.shown)
 	t.root.size = Vector2i(1920, 1080)

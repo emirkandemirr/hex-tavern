@@ -8,10 +8,7 @@ var box: VBoxContainer
 var rows := {}            # "beer"/"goods" -> {label, bar, btn}
 var hold_btn: Button
 var note: Label
-var token: Control
 var shown = null          # panelin kurulduğu şölen
-var last_goods := 0
-var giving := false
 
 func _ready():
 	name = "Feast"
@@ -32,7 +29,6 @@ func build():
 		c.queue_free()
 	var f = GameManager.feast
 	shown = f
-	last_goods = f["goods_left"]
 	var head = HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	head.add_child(UIStyle.text("Şölen", 24, true, true))
@@ -44,13 +40,8 @@ func build():
 	box.add_child(head)
 	for kind in ["beer", "goods"]:
 		box.add_child(make_row(kind, "beer" if kind == "beer" else f["goods"]))
-	var luck = HBoxContainer.new()
-	luck.add_theme_constant_override("separation", 10)
-	token = Art.Token.new(f["lucky"], 46 + 8 * UIStyle.small)
-	luck.add_child(token)
 	note = UIStyle.text("", 18, true)
-	luck.add_child(note)
-	box.add_child(luck)
+	box.add_child(note)
 	hold_btn = Button.new()
 	UIStyle.button(hold_btn, 18)
 	hold_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN      # sağ alt köşe kıvrık
@@ -102,27 +93,16 @@ func refresh():
 		r["btn"].visible = left > 0
 		r["btn"].text = "Ver %d" % n if n > 0 else "Ver"
 		r["btn"].disabled = n == 0
-	if f["goods_left"] < last_goods and not giving:      # uğurlu sayı geldi
-		UIStyle.sfx(self, "chime", -10.0)
-		var tw = token.create_tween()
-		tw.tween_property(token, "scale", Vector2(1.5, 1.5), 0.12)
-		tw.tween_property(token, "scale", Vector2.ONE, 0.3)
-	last_goods = f["goods_left"]
-	token.visible = f["goods_left"] > 0
 	hold_btn.visible = f["beer_left"] > 0
 	hold_btn.text = "Şölene ayır: %s" % ("Açık" if f["hold"] else "Kapalı")
 	if f["beer_left"] == 0 and f["goods_left"] == 0:
 		note.text = "Sofra hazır! Yıldızlar hafta sonunda."
 	elif f["goods_left"] > 0:
-		note.text = "gelince %s ihtiyacı %d azalır" % [GameManager.RES_TR[f["goods"]], GameManager.feast_luck()]
-		if f["fresh"]:
-			note.text += "\nBu hafta toplanan sayılır."
+		note.text = "Bu hafta toplanan %s sayılır." % GameManager.RES_TR[f["goods"]] if f["fresh"] else "Depodaki mal da sayılır."
 	else:
 		note.text = "%s tamam, sıra birada." % GameManager.ORDER_NAMES[f["goods"]]
 	reset_size.call_deferred()
 
 func give(kind: String):
-	giving = true
 	var n = GameManager.give_feast(kind)
-	giving = false
 	UIStyle.sfx(self, "chime" if n > 0 else "error")

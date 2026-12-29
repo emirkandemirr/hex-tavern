@@ -37,10 +37,6 @@ func test_arazi_acma(t):
 	t.ok(g.resources["gold"] == gold - 250 and m.resource_at(cell) == null and m.is_tile_free(m.cell_to_world(cell)), "kaynak kalktı, hex boş")
 	t.ok(w.tasinan_miktar == 2 and w.current_state == w.State.RETURNING, "toplanan yük kaybolmaz")
 	t.ok(m.clearing and g.clear_cost(m.cleared.size())["gold"] == 300, "sıradaki daha pahalı")
-	var token = t.get_nodes_in_group("resources")[0]
-	m.attach_token(token, 6)
-	t.ok("jeton" in m.why_clear(token), "jetonlu kaynak korunur")
-	m.token_of(token).free()
 	for type in ["wood", "wheat", "stone", "fish"]:
 		for r in t.get_nodes_in_group("resources").filter(func(x): return x.resource_type == type): m.clear_resource(r)
 		var left: int = t.get_nodes_in_group("resources").filter(func(x): return x.resource_type == type).size()
@@ -134,7 +130,7 @@ func test_karli_yapilar(t):
 		n.free()
 		return out
 	t.ok(used.call("building_mill") == view.mat_built and used.call("building_tavern") == view.mat_built, "yapılar kar tutar")
-	t.ok(used.call("building_dice_tower") == view.mat_palette and used.call("char_merchant") == view.mat_palette, "zar kulesi ve kişiler tutmaz")
+	t.ok(used.call("char_merchant") == view.mat_palette, "kişiler tutmaz")
 	for r in t.get_nodes_in_group("resources"):
 		if r.resource_type == "stone":
 			t.ok(view.views[r]["meshes"].size() > 0 and view.views[r]["meshes"][0].get_surface_override_material(0) == view.mat_rock, "kaya karlı")

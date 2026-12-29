@@ -13,11 +13,10 @@ const KEEP_WEEKS := 2          # Nazmi 3: masanın boş duracağı hafta sonu sa
 const RACES := 2               # Kadir 2: üst üste kazanılacak hafta
 const RACE_SHARE := 0.9        #          geçen haftanın birasına oranı
 const FAREWELL := 120          # Kadir 3: veda sofrasının birası
-const KINDS := 3               # Rıza 1: jetonun duracağı ayrı kaynak
-const HITS := 15               # Rıza 2: bir haftada jetonlara denk gelme
-const REPAIR := {"stone": 300, "wood": 200}      # Rıza 3
+const HANDS := 3               # Rıza 1: haftanın elinin atılacağı ayrı hafta
+const GOOD_HAND := 9           # Rıza 2: bir atışta bu toplam ya da üstü
+const REPAIR := {"stone": 300, "wood": 200}      # Rıza 3: taş zarların bedeli
 const VIP_PAY := 2.0           # Nazmi haftada bir gelir, bu kat öder
-const CALLS := 5               # onarılan kule haftada bir kez, üst üste bu kadar atış seçilen sayıyı söyler
 
 signal changed
 signal told(by: String, chapter: int)      # bölüm bitti (1-3)
@@ -25,8 +24,6 @@ signal told(by: String, chapter: int)      # bölüm bitti (1-3)
 var bank: Node
 var state := {}                # kişi -> {done, on, n, goal, dishes, cell}
 var vip_week := 0              # Nazmi'nin son oturduğu hafta
-var call_week := 0             # kuleye son sayı söyletilen hafta
-var called := {}               # {"n", "left"}
 
 
 func _init(p_bank: Node):
@@ -39,8 +36,6 @@ func reset():
 	for by in Lines.STORIES:
 		state[by] = {"done": 0, "on": false, "n": 0, "goal": 0, "dishes": {}, "cell": []}
 	vip_week = 0
-	call_week = 0
-	called = {}
 
 
 func finished(by: String) -> bool:
@@ -88,15 +83,15 @@ func terms(id: String) -> Dictionary:
 		"rival": ["Sisin içinde işaretlediği kampı bul: o bölgeyi aç.",
 			"%d hafta üst üste karşı handan çok bira sat. Haftalık hedef: %d." % [RACES, race_goal()],
 			"Karşı hanın veda sofrasına %d bira ver. Azar azar olur." % FAREWELL],
-		"dice": ["Zar jetonlarını %d ayrı kaynağa koy: tarla, ağaç, taş gibi." % KINDS,
-			"Kule bir hafta içinde jetonlarına %d kez denk gelsin. Sık gelen sayıları kullan." % HITS,
-			"Kuleyi onar: %d taş, %d odun." % [REPAIR["stone"], REPAIR["wood"]]],
+		"dice": ["Tavernadaki zar masasında %d ayrı hafta haftanın elini at. Masa, Döşe ve büyüt'te." % HANDS,
+			"Haftanın elinde bir atışta %d ya da üstü getir." % GOOD_HAND,
+			"Rıza'ya yeni zar takımı yaptır: %d taş, %d odun." % [REPAIR["stone"], REPAIR["wood"]]],
 	}[by][c]
 	var gain := "Hikâyesi sürer: %d/%d" % [c + 1, CHAPTERS]
 	if c == CHAPTERS - 1:
 		gain = {"promise": "Şapkası duvarına gelir. Her hafta uğrar, iki kat öder.",
 			"rival": "Karşı han kapanır. Garsonu sana bedava gelir.",
-			"dice": "Haftada bir kuleye %d atış istediğin sayıyı söyletirsin." % CALLS}[by]
+			"dice": "Haftanın elinde hep bir atış fazla yaparsın."}[by]
 	return {"condition": words, "gain": gain}
 
 
@@ -112,7 +107,7 @@ func accept(id: String):
 
 # ---------- ilerleme ----------
 func need(by: String) -> int:
-	return {"promise": [DISHES * PORTIONS, 1, KEEP_WEEKS], "rival": [1, RACES, FAREWELL], "dice": [KINDS, HITS, 1]}[by][state[by]["done"]]
+	return {"promise": [DISHES * PORTIONS, 1, KEEP_WEEKS], "rival": [1, RACES, FAREWELL], "dice": [HANDS, 1, 1]}[by][state[by]["done"]]
 
 
 func have(by: String) -> int:
@@ -123,8 +118,6 @@ func have(by: String) -> int:
 			best.sort()
 			best.reverse()
 			return best.slice(0, DISHES).reduce(func(a, b): return a + mini(b, PORTIONS), 0)
-		"dice_0": return mini(KINDS, bank.token_kinds)
-		"dice_1": return mini(HITS, bank.week_stats["hits"])
 	return s["n"]
 
 
@@ -133,6 +126,17 @@ func on_dish(item: String, qty: int):
 	if s["on"] and s["done"] == 0 and item != "beer":
 		s["dishes"][item] = s["dishes"].get(item, 0) + qty
 		changed.emit()
+
+
+# Haftanın elinde bir atış
+func on_hand(total: int):
+	var s: Dictionary = state["dice"]
+	if s["on"] and s["done"] == 0 and s["goal"] != bank.week:      # goal: sayılan son hafta
+		s["goal"] = bank.week
+		s["n"] += 1
+	elif s["on"] and s["done"] == 1 and total >= GOOD_HAND:
+		s["n"] = 1
+	changed.emit()
 
 
 func keeps_table() -> bool:
@@ -219,43 +223,23 @@ func vip_comes() -> bool:
 	return finished("promise") and bank.is_evening() and vip_week < bank.week
 
 
-func can_call() -> bool:
-	return finished("dice") and call_week < bank.week
-
-
-func call_number(n: int) -> bool:
-	if not can_call() or n < 2 or n > 12:
-		return false
-	call_week = bank.week
-	called = {"n": n, "left": CALLS}
-	changed.emit()
-	return true
-
-
-func take_call() -> int:             # sıradaki atış; 0 = kule kendi atar
-	if called.get("left", 0) <= 0:
-		return 0
-	called["left"] -= 1
-	return called["n"]
-
-
 # ---------- gösterim ----------
 func rows() -> Array:
 	return active().map(func(by):
 		var s: Dictionary = state[by]
 		var note: String = {"promise": ["ayrı yemekten porsiyon", "", "masası boş duruyor"], "rival": ["sisteki kampı aç", "", "veda sofrasına bira"],
-			"dice": ["ayrı kaynakta jeton", "bu hafta jeton isabeti", "%d taş, %d odun" % [REPAIR["stone"], REPAIR["wood"]]]}[by][s["done"]]
+			"dice": ["ayrı haftada el", "bir atışta %d ya da üstü" % GOOD_HAND, "%d taş, %d odun" % [REPAIR["stone"], REPAIR["wood"]]]}[by][s["done"]]
 		if by == "rival" and s["done"] == 1:
 			note = "bu hafta %d/%d bira" % [bank.beers_this_week(), s["goal"]]
 		elif by == "promise" and s["done"] == 1:
 			note = "bu hafta %s" % ("kızan yok" if bank.week_stats["failed"] == 0 else "olmadı, haftaya")
 		return {"by": by, "title": "%s %d/%d" % [Lines.STORIES[by]["title"], s["done"] + 1, CHAPTERS], "note": note,
-			"icon": [["stew", "slip", "tavern"], ["", "beer", "beer"], ["dice_tower", "dice_tower", "stone"]][["promise", "rival", "dice"].find(by)][s["done"]],
+			"icon": [["stew", "slip", "tavern"], ["", "beer", "beer"], ["dicers", "dicers", "stone"]][["promise", "rival", "dice"].find(by)][s["done"]],
 			"have": have(by), "need": need(by), "pay": is_paid(by), "can": not payable(by).is_empty()})
 
 
 func to_save() -> Dictionary:
-	return {"who": state, "vip_week": vip_week, "call_week": call_week, "called": called}
+	return {"who": state, "vip_week": vip_week}
 
 
 func from_save(d: Dictionary):
@@ -271,7 +255,3 @@ func from_save(d: Dictionary):
 			into["dishes"][k] = int(s["dishes"][k])
 		into["cell"] = s.get("cell", []).map(func(v): return int(v))
 	vip_week = int(d.get("vip_week", 0))
-	call_week = int(d.get("call_week", 0))
-	var c: Dictionary = d.get("called", {})
-	if int(c.get("left", 0)) > 0:
-		called = {"n": clampi(int(c["n"]), 2, 12), "left": mini(int(c["left"]), CALLS)}

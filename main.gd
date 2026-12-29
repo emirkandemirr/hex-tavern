@@ -51,14 +51,6 @@ func setup_audio():
 	add_child(sound)
 	last_amounts = GameManager.resources.duplicate()
 	GameManager.goal_changed.connect(func(): play_sfx("chime"))
-	GameManager.zar_atildi.connect(_on_dice)
-
-# Zar sesi yalnız jeton yerleştirildiyse; eşleşme belirgin
-func _on_dice(n: int):
-	if GameManager.placed_tokens == 0:
-		return
-	var hit = get_tree().get_nodes_in_group("resources").any(func(r): return token_of(r) != null and (token_of(r).number == n or n == 7 and "seven" in GameManager.medals))
-	play_sfx("dice", -8.0 if hit else -20.0)
 
 func play_sfx(name: String, volume_db: float = -6.0):
 	var now = Time.get_ticks_msec()
@@ -236,8 +228,6 @@ func res_cell(res: Node2D) -> Vector2i:
 func why_clear(res) -> String:
 	if res == null:
 		return "Kaldırmak için bir kaynağa tıkla."
-	if token_of(res) != null:
-		return "Önce üstündeki zar jetonunu sağ tıkla geri al."
 	var left = get_tree().get_nodes_in_group("resources").filter(func(r): return r.resource_type == res.resource_type and not r.is_queued_for_deletion()).size()
 	var keep = GameManager.CLEAR_KEEP.get(res.resource_type, 1)
 	if left <= keep:
@@ -247,9 +237,6 @@ func why_clear(res) -> String:
 func start_clearing():
 	if not GameManager.can_afford(GameManager.clear_cost(cleared.size())):
 		error(missing_text(GameManager.clear_cost(cleared.size())))
-		return
-	if GameManager.token_hand != 0:
-		error("Önce elindekini yerleştir.")
 		return
 	clearing = true
 	if is_menu_open:
@@ -325,15 +312,11 @@ var win_panel: PanelContainer
 var sound_button: Button
 var trader_panel: Control
 var event_panel: Control     # Scripts/UI/happening_ui.gd: mevsim olayı
-var dice_board: Control      # Scripts/UI/dice_ui.gd: zar tablosu
 var army_board: Control      # Scripts/UI/army_ui.gd: kışla ve Taşkale
 var title_screen: CanvasLayer    # Scripts/UI/title_ui.gd
 var sound_icon: TextureRect
 var build_buttons = {}
 var tavern_button: Button
-var token_button: Button
-var hand_token_node: Node2D
-const TokenScript = preload("res://Scenes/Components/resource_token.gd")
 var goal_bar: ProgressBar
 var goal_how: Label
 var goal_step: Label         # "Hedef 3/8"
@@ -351,9 +334,9 @@ var guests: Node             # Scripts/Managers/guests.gd: görev misafirleri ve
 var win_seen := false        # tebrik paneli oturumda bir kez açılır
 var new_game_panel: PanelContainer
 
-# Başlangıç yerleşimi: 1 ve 2 = eski kayıtlar (2 = sahnedeki hali), 3 = yeni oyunlar. Jeton ve binalar konumla kayıtlı olduğundan
+# Başlangıç yerleşimi: 1 ve 2 = eski kayıtlar (2 = sahnedeki hali), 3 = yeni oyunlar. Binalar konumla kayıtlı olduğundan
 # eski kayıt kendi yerleşiminde açılır (studio/seviye/harita.md, baslangic_v3.md).
-const LEGACY_POS = {"Tree": Vector2(429.7, 364), "WheatFarm": Vector2(565.6, 534.4), "DiceTower": Vector2(1235, 476.5)}
+const LEGACY_POS = {"Tree": Vector2(429.7, 364), "WheatFarm": Vector2(565.6, 534.4)}
 const V3_POS = {"Tree": Vector2(429.7, 364), "WheatFarm2": Vector2(1024.1, 616.9)}
 const V3_MINE = Vector2i(8, 4)
 const V3_BUILDINGS = {"lumbermill": Vector2i(4, 6), "windmill": Vector2i(8, 7), "blacksmith": Vector2i(8, 6)}
@@ -408,6 +391,8 @@ func _ready():
 			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
 	if not save.is_empty() and not save.get("wild", {}).has("grape") and wild.has("grape"):
 		tips.news("Yenilik: şarap. Haritada asma izini bul, bölgeyi aç, bağcı al. Üzüm kilerdeki fıçı istifinde şarap olur.")
+	if GameManager.tokens_back > 0:
+		tips.news("Zar kulesi yıkıldı. Jetonlara verdiğin %d altın geri geldi. Zar artık masada ve savaşta, sen atınca." % GameManager.tokens_back)
 	if GameManager.stage >= 3 and not save.get("interior", {}).has("deep_week"):
 		tips.news("Yenilik: çatı katı ve mahzen. Döşe ve büyüt, Odalar: kiler tamamsa mahzen kazdır, üst kat dolunca çatıya çık.")
 	if GameManager.stage >= 2 and not save.get("interior", {}).has("loft_week"):
@@ -427,7 +412,6 @@ func _ready():
 	ou.menu_btn.pressed.connect(func():
 		if village_board.visible: village_board.toggle()
 		if army_board.visible: army_board.toggle()
-		if dice_board.visible: dice_board.toggle()
 		if event_panel.visible: event_panel.toggle()
 		menu_board.toggle())
 	village_board = preload("res://Scripts/UI/village_ui.gd").new()
@@ -441,9 +425,6 @@ func _ready():
 	event_panel = preload("res://Scripts/UI/happening_ui.gd").new()
 	event_panel.setup(self)
 	$CanvasLayer.add_child(event_panel)
-	dice_board = preload("res://Scripts/UI/dice_ui.gd").new()
-	dice_board.setup(self)
-	$CanvasLayer.add_child(dice_board)
 	var debt = preload("res://Scripts/UI/inn_ui.gd").new()
 	debt.setup(self)
 	$CanvasLayer.add_child(debt)
@@ -543,7 +524,7 @@ func update_hint():
 		return
 	var cell = tile_map.local_to_map(tile_map.to_local(get_global_mouse_position()))
 	var t = hint_text(cell, hovered_resource())
-	if current_ghost == null and GameManager.token_hand == 0 and fog_layer.get_cell_source_id(cell) == -1 and over_tavern(get_viewport().get_mouse_position()):
+	if current_ghost == null and fog_layer.get_cell_source_id(cell) == -1 and over_tavern(get_viewport().get_mouse_position()):
 		t = "İçeri gir"
 	if hint_label.text != t:
 		hint_label.text = t
@@ -564,10 +545,6 @@ func hint_text(cell: Vector2i, res) -> String:
 	if clearing:
 		var no = why_clear(res)
 		return ("%s\nSağ tık veya Esc: bitir" % no) if no != "" else "%s kaldır: %d altın, geri alınmaz\nSağ tık veya Esc: bitir" % [accusative(res.resource_type), GameManager.clear_cost(cleared.size())["gold"]]
-	if turning_dice:
-		return "Bir jetona tıkla: sayısı 6 ya da 8 olur\nSağ tık veya Esc: vazgeç"
-	if GameManager.token_hand != 0:
-		return "Elindeki jeton [%d]: bir kaynağa tıkla" % GameManager.token_hand
 	if fog_layer.get_cell_source_id(cell) != -1:
 		var h = "Bölgeyi aç: %d altın" % unlock_cost()
 		if cell == GameManager.stories.camp():
@@ -576,18 +553,9 @@ func hint_text(cell: Vector2i, res) -> String:
 		if tr_ != "":
 			h += ("\nKesin: %s" if sure_cell(cell) else "\nİz: %s (boş çıkabilir)") % TRACE_NAMES[tr_]
 		return h
-	if res == null and cell == tower_cell():
-		return "Zar kulesi, son atış: %s\nSol tık: zar tablosu" % (str(GameManager.last_roll) if GameManager.last_roll > 0 else "yok")
 	if res == null:
 		return village.describe(cell)
-	var s = "%s: %d/%d" % [GameManager.ORDER_NAMES[res.resource_type], maxi(res.amount_left, 0), res.max_amount]
-	var tk = token_of(res)
-	if tk != null:
-		var dots = 6 - absi(7 - tk.number)
-		s += "\nJeton %d: yaklaşık %d saniyede bir +%d %s. Sağ tık: geri al" % [tk.number,
-			roundi(36.0 / dots * roll_time()),
-			int(GameManager.TOKEN_BONUS * GameManager.perk_mult("token")), GameManager.RES_TR[res.resource_type]]
-	return s
+	return "%s: %d/%d" % [GameManager.ORDER_NAMES[res.resource_type], maxi(res.amount_left, 0), res.max_amount]
 
 func _unhandled_input(event):
 	if inside:
@@ -622,39 +590,17 @@ func _unhandled_input(event):
 			clear_resource(resource_at(global_to_cell(get_canvas_transform().affine_inverse() * event.position)))
 		return
 
-	if turning_dice:
-		if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
-			turning_dice = false
-			get_viewport().set_input_as_handled()
-			return
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			turn_dice(hovered_resource())
-			return
-
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		if GameManager.token_hand == 0:
-			var hr = hovered_resource()
-			if hr != null and token_of(hr) != null:
-				pick_token(hr)
-		return
-
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mouse_pos = get_canvas_transform().affine_inverse() * event.position
 		var tc = tile_map.local_to_map(tile_map.to_local(mouse_pos))
 		if fog_layer.get_cell_source_id(tc) != -1:
-			if GameManager.token_hand != 0:
-				error("Önce elindekini yerleştir.")
-			else:
-				try_unlock(tc)
+			try_unlock(tc)
 			return
 		if over_tavern(event.position):      # kaynak aramasından önce: oduncu tavernaya yürümesin
 			interior_ui.enter()
 			return
-		if tc == tower_cell() and GameManager.token_hand == 0:
-			dice_board.toggle()
-			return
 		var ev = village.thing_at(tc)
-		if not ev.is_empty() and GameManager.token_hand == 0:
+		if not ev.is_empty():
 			village.pick(ev)
 			return
 		var tiklanan_kaynak = null
@@ -665,9 +611,6 @@ func _unhandled_input(event):
 				tiklanan_kaynak = kaynak
 				break
 		
-		if tiklanan_kaynak != null and GameManager.token_hand != 0:
-			place_token_on(tiklanan_kaynak)
-			return
 		if tiklanan_kaynak != null:
 			if GameManager.is_evening():
 				get_tree().call_group("tips", "notify", "Akşam oldu, işçiler tavernada. Sabah iş sürer.")
@@ -678,122 +621,6 @@ func _unhandled_input(event):
 				var grid_pos = global_to_cell(mouse_pos)
 				var target_pos = cell_to_world(grid_pos)
 				manual_worker.move_to(target_pos)
-
-# ---------------- ZAR JETONLARI ----------------
-func refresh_token_button():
-	var status = ""
-	if GameManager.token_hand != 0:
-		status = "Elinde: %d" % GameManager.token_hand
-	elif GameManager.tokens_bought >= GameManager.MAX_TOKENS:
-		status = limit_text(GameManager.MAX_TOKENS)
-	refresh_card(token_button, {"gold": GameManager.token_cost()}, status)
-
-func tower_cell() -> Vector2i:
-	return global_to_cell($WorldMap/DiceTower.global_position)
-
-func roll_time() -> float:      # kulenin iki atışı arası (sn)
-	return $WorldMap/DiceTower/Timer.wait_time
-
-func token_of(res: Node) -> Node2D:
-	return res.get_node_or_null("Token")
-
-func update_token_count():
-	var n = 0
-	for r in get_tree().get_nodes_in_group("resources"):
-		if token_of(r) != null:
-			n += 1
-	GameManager.placed_tokens = n
-	var kinds = {}
-	for r in get_tree().get_nodes_in_group("resources"):
-		if token_of(r) != null:
-			kinds[r.resource_type] = true
-	GameManager.token_kinds = kinds.size()
-	GameManager.check_goals()
-	update_goal_ui()
-
-func attach_token(res: Node2D, n: int):
-	var old = token_of(res)
-	if old != null:
-		res.remove_child(old)
-		old.free()
-	var t = Node2D.new()
-	t.set_script(TokenScript)
-	t.name = "Token"
-	t.number = n
-	t.position = Vector2(82, 134)
-	t.scale = Vector2(0.9, 0.9)
-	res.add_child(t)
-	update_token_count()
-
-func set_hand(n: int):
-	GameManager.token_hand = n
-	if hand_token_node != null:
-		hand_token_node.queue_free()
-		hand_token_node = null
-	if n != 0:
-		hand_token_node = Node2D.new()
-		hand_token_node.set_script(TokenScript)
-		hand_token_node.number = n
-		hand_token_node.hand_mode = true
-		hand_token_node.scale = Vector2(1.3, 1.3)
-		$CanvasLayer.add_child(hand_token_node)
-	refresh_build_buttons()
-
-func buy_token():
-	if GameManager.token_hand != 0:
-		error("Önce elindekini yerleştir.")
-		return
-	if GameManager.tokens_bought >= GameManager.MAX_TOKENS:
-		error("Daha fazla zar jetonu alınamaz.")
-		return
-	var cost = {"gold": GameManager.token_cost()}
-	if GameManager.can_afford(cost):
-		GameManager.spend(cost)
-		GameManager.tokens_bought += 1
-		set_hand(GameManager.TOKEN_POOL[randi() % GameManager.TOKEN_POOL.size()])
-		play_sfx("chime")
-		if is_menu_open:
-			toggle_build_menu()   # menü alttaki kaynakları örtüyor
-		tips.tip("jeton")
-		save_now.call_deferred()
-	else:
-		error(missing_text(cost))
-
-# Zarcılar: haftada bir jetonun sayısı 6 ya da 8 olur
-var turning_dice := false
-
-func turn_dice(res: Node2D):
-	var t = token_of(res) if res != null else null
-	if t == null:
-		error("Üstünde jeton olan bir kaynağa tıkla.")
-	elif t.number in [6, 8]:
-		error("Bu jeton zaten en sık gelen sayılardan.")
-	else:
-		attach_token(res, [6, 8][randi() % 2])
-		turning_dice = false
-		GameManager.dice_week = GameManager.week
-		GameManager.village_changed.emit()
-		play_sfx("chime")
-		save_now.call_deferred()
-
-func place_token_on(res: Node2D):
-	var old = token_of(res)
-	var old_n = old.number if old != null else 0
-	attach_token(res, GameManager.token_hand)
-	set_hand(old_n)   # doluysa eski jeton ele geçer (takas)
-	play_sfx("build", -8.0)
-	save_now.call_deferred()
-
-func pick_token(res: Node2D):
-	var t = token_of(res)
-	if t == null:
-		return
-	var n = t.number
-	res.remove_child(t)
-	t.free()
-	update_token_count()
-	set_hand(n)
-	save_now.call_deferred()
 
 func hovered_resource() -> Node2D:
 	for r in get_tree().get_nodes_in_group("resources"):
@@ -954,7 +781,6 @@ func setup_menu_info():
 	build_menu.add_child(menu_info)
 	var all = build_buttons.duplicate()
 	all["tavern"] = tavern_button
-	all["token"] = token_button
 	all["road"] = road_button
 	all["house"] = house_button
 	all["clear"] = clear_button
@@ -980,7 +806,6 @@ func info_text(id: String) -> String:
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
 				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. %s" % [price * lv, tav.batch_size(), "Salon avluya uzar, yeni masaya yer açılır." if not GameManager.interior.hall_plots().is_empty() else "Taverna en üst seviyede."]
 			return "Yeni masaya yer açar. Bütün fiyatlar %%%d artar, turda işlenen bira %d yerine %d" % [price, tav.batch_size(), tav.batch_size() + 1]
-		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Hangi sayı sık gelir: kuleye tıkla. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
 	match id:
 		"road": return "Tavernadan başlar, istediğin yere uzar. Yol hücresine yapı kurulmaz. Döşeliye tıklarsan taşın geri gelir."
 		"clear": return "Seçtiğin kaynağı kaldırır, yerine yol ya da yapı kurarsın. Geri alınmaz, her seferinde pahalanır. Kaldırılan: %d" % cleared.size()
@@ -1003,9 +828,6 @@ func setup_build_buttons():
 	tavern_button.pressed.connect(func():
 		if interior_ui != null: interior_ui.enter(true)      # Döşe açık gelir
 		else: upgrade_tavern())
-	token_button = Button.new()
-	box.add_child(token_button)
-	token_button.pressed.connect(buy_token)
 	village_row = HBoxContainer.new()      # yol ve ev: köy işleri başlayınca rafa ikinci sıra eklenir
 	village_row.add_theme_constant_override("separation", 3)
 	village_row.set_anchors_preset(Control.PRESET_CENTER)
@@ -1023,7 +845,6 @@ func setup_build_buttons():
 	for id in build_buttons:
 		setup_card(build_buttons[id], BUILDINGS[id]["name"], id, [["gold"], ["wood", "stone"]])
 	setup_card(tavern_button, "Taverna", "tavern", [["gold"], ["wood", "stone"]])
-	setup_card(token_button, "Zar jetonu", "dice_tower", [["gold"]])
 	setup_menu_info()
 	refresh_build_buttons()
 
@@ -1088,7 +909,7 @@ func hide_outside(on: bool):
 
 # Boş metin: girilebilir
 func why_enter() -> String:
-	if current_ghost != null or GameManager.token_hand != 0:
+	if current_ghost != null:
 		return "Önce elindekini yerleştir."
 	if guests.quest_ui.is_open():
 		return "Önce görev kartını kapat."
@@ -1138,9 +959,8 @@ func refresh_card(b: Button, cost: Dictionary, status: String):
 	UIStyle.set_kind(b, "card", status != "" or not GameManager.can_afford(cost))
 
 func refresh_build_buttons():
-	if token_button == null:
+	if tavern_button == null:
 		return
-	refresh_token_button()
 	var maxed = GameManager.tavern_level >= GameManager.MAX_TAVERN_LEVEL
 	var title = "Döşe ve büyüt" if interior_ui != null else "Taverna sv. %d" % GameManager.tavern_level
 	if tavern_button.text != title:
@@ -1621,7 +1441,7 @@ func fit_ui():
 	village_row.offset_top = 336 - 14 * t - up
 	village_row.offset_bottom = 444 - up
 	btn_build_blacksmith.get_parent().offset_top = 336 - 14 * t
-	for b in build_buttons.values() + [tavern_button, token_button, road_button, house_button]:
+	for b in build_buttons.values() + [tavern_button, road_button, house_button]:
 		b.custom_minimum_size.y = 108 + 14 * t
 		UIStyle.place_inside(b.get_meta("cost"), Rect2(102, 38 + 9 * t, 150, 50))
 		b.get_meta("cost").add_theme_constant_override("separation", roundi(-6 * t))
@@ -2001,15 +1821,10 @@ func save_now():
 		if "assigned_job" in child and child.assigned_job != "none":
 			jobs.append(child.assigned_job)
 			loads.append([child.tasinan_kaynak_turu, child.tasinan_miktar] if child.tasinan_miktar > 0 else [])
-	var toks = []
-	for r in get_tree().get_nodes_in_group("resources"):
-		var tk = token_of(r)
-		if tk != null:
-			toks.append([r.position.x, r.position.y, tk.number])
 	var wild_save = {}
 	for k in wild:
 		wild_save[k] = [wild[k].x, wild[k].y]
-	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed,
+	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "layout": layout, "map_seed": map_seed,
 		"wild": wild_save, "gift_cells": gift_cells, "cleared": cleared, "village": village.to_save()})
 
 func _notification(what):
@@ -2026,12 +1841,6 @@ func restore_from_save(save: Dictionary):
 		if gone != null:
 			gone.free()
 			cleared.append([int(c[0]), int(c[1])])
-	for tk in save.get("tokens", []):
-		for r in get_tree().get_nodes_in_group("resources"):
-			if r.position.distance_to(Vector2(tk[0], tk[1])) < 4.0:
-				attach_token(r, int(tk[2]))
-				break
-	set_hand(GameManager.token_hand)
 	for b in save.get("buildings", []):
 		if not BUILDINGS.has(b.get("id", "")):
 			continue

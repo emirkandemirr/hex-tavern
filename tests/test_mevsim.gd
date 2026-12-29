@@ -33,7 +33,7 @@ func test_etkiler(t):
 	t.ok(got == 18, "kesir kaybolmaz: 30 x 0,6 = %d" % got)
 	t.ok(g.seasons.yield_of("wood", 3) == 3, "odun değişmez")
 	t.ok(g.rival_target(100) == 47, "kışa girerken karşı hanın hedefi iner: %d" % g.rival_target(100))
-	var plain: Dictionary = g.make_feast(3, "wheat", 6)
+	var plain: Dictionary = g.make_feast(3, "wheat")
 	for pending in [true, false]:      # teklif hafta sonunda gelecek haftaya, yeniden çekilişte bu haftaya göre çıkar
 		g.week = 6 if pending else 7
 		g.week_pending = pending

@@ -57,7 +57,7 @@ const FUN := {"sahne": {"gold": 250, "wood": 350}, "zar_masasi": {"gold": 300, "
 const SEATED: Array[String] = ["masa_altigen", "masa_uzun", "masa_fici", "zar_masasi"]      # çevresinde oturulanlar: köşe süsü sınırlı
 # Haftanın eli: iki zarın toplamı x HAND_UNIT mal; geçen hafta çok toplayana her zar noktası için toplananın %1'i
 const HAND_UNIT := {"wheat": 5, "wood": 10, "stone": 10}
-const HAND_TRIES := 2
+const HAND_TRIES := 2                   # Yedi Nişanı ve Rıza'nın hikâyesi birer atış ekler
 # Süslerin işlevi yoktur. Yuva: "rug" zemin, "s0"-"s5" köşe (açısı 30 + 60k derece), "w0" ve "w1" arka duvar. Bedel: taverna_ici_bedel.md bölüm 4
 const DECOR := {
 	"hali": {"gold": 20, "wood": 40},
@@ -446,14 +446,19 @@ func hand_dice() -> Array:
 	return hand["dice"] if _hand_now() and not hand["done"] else []
 
 
+func hand_tries() -> int:
+	return HAND_TRIES + int("seven" in bank.medals) + int(bank.stories.finished("dice"))
+
+
 func hand_left() -> int:
-	return HAND_TRIES - hand["tries"] if _hand_now() else HAND_TRIES
+	return maxi(0, hand_tries() - hand["tries"]) if _hand_now() else hand_tries()
 
 
 func throw_hand() -> bool:
 	if not hand_open() or hand_left() <= 0:
 		return false
-	hand = {"week": bank.week, "dice": [randi_range(1, 6), randi_range(1, 6)], "tries": HAND_TRIES - hand_left() + 1, "done": false}
+	hand = {"week": bank.week, "dice": [randi_range(1, 6), randi_range(1, 6)], "tries": hand_tries() - hand_left() + 1, "done": false}
+	bank.stories.on_hand(hand["dice"][0] + hand["dice"][1])
 	return true
 
 
@@ -462,7 +467,7 @@ func hand_prize(id: String) -> int:
 	if d.is_empty():
 		return 0
 	var total: int = d[0] + d[1]
-	return maxi(total * HAND_UNIT[id], roundi(bank.made_last.get(id, 0) * total / 100.0))
+	return maxi(total * HAND_UNIT[id], roundi(bank.made_last.get(id, 0) * total / 100.0)) * (2 if "dicers" in bank.districts else 1)
 
 
 # Döner: alınan miktar
@@ -917,7 +922,7 @@ func from_save(d: Variant, level: int):
 	big_hearth = d.get("big_hearth") is bool and d["big_hearth"]
 	var h: Variant = d.get("hand")
 	if h is Dictionary and h.get("dice") is Array and h["dice"].size() == 2:
-		hand = {"week": _int(h.get("week"), -1), "dice": h["dice"].map(func(n): return clampi(_int(n, 1), 1, 6)), "tries": clampi(_int(h.get("tries"), HAND_TRIES), 1, HAND_TRIES), "done": h.get("done") is bool and h["done"]}
+		hand = {"week": _int(h.get("week"), -1), "dice": h["dice"].map(func(n): return clampi(_int(n, 1), 1, 6)), "tries": clampi(_int(h.get("tries"), HAND_TRIES), 1, HAND_TRIES + 2), "done": h.get("done") is bool and h["done"]}
 	var kept: Variant = d.get("store")
 	if kept is Dictionary:
 		for id in kept:

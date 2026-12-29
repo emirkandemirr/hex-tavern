@@ -191,7 +191,7 @@ func _hover():
 
 
 func _building_under_mouse() -> Node2D:
-	if main.current_ghost != null or GameManager.token_hand != 0 or get_tree().paused:
+	if main.current_ghost != null or get_tree().paused:
 		return null
 	var over := get_viewport().gui_get_hovered_control()
 	if over != null and main.get_node("CanvasLayer").is_ancestor_of(over):

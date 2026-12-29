@@ -149,11 +149,11 @@ func test_fici_zar_calgi(t):
 	g.tick_orders(0.01)
 	t.ok(g.aged == 30, "kaçan masanın birası fıçıda kalır")
 	# zarcılar
-	var r = t.get_nodes_in_group("resources").filter(func(x): return x.resource_type == "wood")[0]
-	m.attach_token(r, 3)
-	m.turning_dice = true
-	m.turn_dice(r)
-	t.ok(m.token_of(r).number in [6, 8] and not m.turning_dice and not g.can_turn_dice(), "jeton döndü, haftada bir")
+	g.interior.hand = {"week": g.week, "dice": [4, 5], "tries": 1, "done": false}
+	g.made_last = {}
+	var twice: int = g.interior.hand_prize("wood")
+	g.districts = ["coopers", "minstrels"]
+	t.ok(twice == 180 and g.interior.hand_prize("wood") == 90, "haftanın eli iki kat")
 	# çalgıcılar
 	g.feast_offers = []
 	g.favors = 1

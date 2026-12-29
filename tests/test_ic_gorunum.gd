@@ -123,7 +123,7 @@ func test_girdi_haritaya_gecmez(t):
 	var ui = m.interior_ui
 	var cam: Camera2D = m.get_node("Camera2D")
 	await _enter(t, m)
-	var before := [cam.position, cam.zoom, m.unlocked.size(), t.gm().resources["gold"], t.gm().token_hand]
+	var before := [cam.position, cam.zoom, m.unlocked.size(), t.gm().resources["gold"]]
 	var goal = m.manual_worker.target_tree
 	Input.action_press("ui_right")
 	await t.frames(5)
@@ -139,7 +139,7 @@ func test_girdi_haritaya_gecmez(t):
 				Input.parse_input_event(e)
 				await t.frames(1)
 		ui.put_back()
-	t.ok(before == [cam.position, cam.zoom, m.unlocked.size(), t.gm().resources["gold"], t.gm().token_hand], "kamera, sis, altın ve jeton değişmedi")
+	t.ok(before == [cam.position, cam.zoom, m.unlocked.size(), t.gm().resources["gold"]], "kamera, sis, altın değişmedi")
 	t.ok(is_same(goal, m.manual_worker.target_tree), "oduncu yeni hedef almadı")
 	t.ok(not m.hint_label.visible, "harita ipucu görünmez")
 
@@ -156,10 +156,6 @@ func test_taverna_tiki_iceri_sokar(t):
 	await _press(t, KEY_ESCAPE)
 	await _wait(t, m)
 	t.ok(not m.inside, "Esc dışarı çıkarır")
-	t.gm().token_hand = 1
-	m.interior_ui.enter()
-	t.ok(not m.inside and not m.interior_ui.busy, "elde jeton varken girilmez")
-	t.gm().token_hand = 0
 
 
 # --- 8: tür yazısı, fiş, alışveriş ---

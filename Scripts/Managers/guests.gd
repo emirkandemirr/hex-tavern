@@ -223,7 +223,7 @@ func _on_story(by: String, chapter: int):
 		main.free_waiter()
 	get_tree().call_group("tips", "notify", {"promise": "Nazmi artık her hafta gelir, iki kat öder. Şapkası Döşe ve büyüt, Özel sekmesinde.",
 		"rival": "Karşı han kapandı. Garsonu artık senin yanında çalışıyor.",
-		"dice": "Kule onarıldı. Kuleye tıkla, haftada bir ona sayı söylet."}[by] if last else "%s: bölüm tamam. Gelecek gelişinde sürecek." % Lines.STORIES[by]["title"], "iyi")
+		"dice": "Rıza'nın taş zarları masanda. Haftanın elinde hep bir atış fazlan var."}[by] if last else "%s: bölüm tamam. Gelecek gelişinde sürecek." % Lines.STORIES[by]["title"], "iyi")
 	main.save_now.call_deferred()
 
 
@@ -318,14 +318,7 @@ func indoor_lines(kind: String) -> Array:
 
 func conditions() -> Dictionary:
 	var g = GameManager
-	var tokens := []
-	var tree_token := false
-	for r in get_tree().get_nodes_in_group("resources"):
-		var t = main.token_of(r)
-		if t != null:
-			tokens.append(t.number)
-			tree_token = tree_token or r.resource_type == "wood"
-	return {"tavern": g.tavern_level >= 1, "order": not g.orders.is_empty(), "seven": g.last_roll == 7, "token12": 12 in tokens,
-		"tree_token": tree_token, "week70": g.week_progress() >= 0.7, "week80": g.week_progress() >= 0.8, "workers8": g.workers_total >= 8,
+	return {"tavern": g.tavern_level >= 1, "order": not g.orders.is_empty(), "dice": has_item("zar_masasi"),
+		"week70": g.week_progress() >= 0.7, "week80": g.week_progress() >= 0.8, "workers8": g.workers_total >= 8,
 		"empty": main.unlocked.any(func(u): return str(u[2]) == ""), "smith": g.building_count["blacksmith"] > 0,
 		"mill": g.building_count["windmill"] > 0, "feast": not g.feast.is_empty()}

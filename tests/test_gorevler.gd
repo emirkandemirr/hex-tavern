@@ -89,10 +89,11 @@ func test_kazan_kacir(t):
 				"promise": serve(g, 2)
 				"rival": g.stats["beers_sold"] += 60
 				"dice":
-					g.zar_sonucu_islesin(10); g.zar_sonucu_islesin(8)
+					g.quest["number"] = 13
+					t.ok(g.throw_quest().size() == 2 and g.quest_state()["active"]["note"] == "%d geldi, 2 atış kaldı" % g.quest["roll"], "ilk atış")
 			var have = g.quest_have()
 			m = await reopen(t)
-			t.ok(g.quest.get("id", "") == id and g.quest_have() == have and have > 0 and m.guests.quest_ui.tracker.visible, "%s: yolda kayıt %s" % [ad, g.quest])
+			t.ok(g.quest.get("id", "") == id and g.quest_have() == have and (have > 0 or id == "dice" and g.quest["throws"] == 2) and m.guests.quest_ui.tracker.visible, "%s: yolda kayıt %s" % [ad, g.quest])
 			match id:
 				"promise":
 					serve(g, 2)
@@ -105,8 +106,10 @@ func test_kazan_kacir(t):
 					t.ok(g.give_feast("beer") == 25 and g.quest_have() == 85, "%s: şölen birası %d" % [ad, g.quest_have()])
 					g.stats["beers_sold"] += 15 if ok else 14
 				"dice":
-					for i in (2 if ok else 1): g.zar_sonucu_islesin(10)
-			if id == "promise": t.ok(g.quest_state()["active"].get("failed", false) == not ok, ad + ": fiş notu")
+					if ok: g.quest["number"] = 2
+					t.ok(g.throw_quest().size() == 2, "ikinci atış")
+					t.ok(g.throw_quest().is_empty() == ok and g.throw_quest().is_empty(), "tutunca ya da üçten sonra atılmaz")
+			if id in ["promise", "dice"]: t.ok(g.quest_state()["active"].get("failed", false) == not ok, ad + ": fiş notu")
 			await end_week(t)
 			var gain = {"promise": 1, "rival": 2, "dice": 2}[id] if ok else 0
 			for i in 3:
@@ -171,7 +174,8 @@ func test_hatir_ve_yeniden_cek(t):
 	g.favors = 2
 	arrive(g)
 	g.accept_quest(2, 12)
-	for i in 3: g.zar_sonucu_islesin(12)
+	g.quest["number"] = 2
+	g.throw_quest()
 	t.ok(not g.can_reroll() and not g.reroll() and g.favors == 2, "hafta içinde çekilmez")
 	await end_week(t)
 	t.ok(g.favors == 3 and g.quest_last["reward"] == 1, "hatır 3'ü aşmaz, satır gerçek kazancı yazar")
@@ -236,13 +240,14 @@ func test_siradan_kosullar(t):
 	var gu = m.guests
 	g.orders = []
 	var before: Array = gu.speech_lines()
-	g.tavern_level = 1; g.last_roll = 7; g.week_time = g.WEEK_LENGTH * 0.85; g.workers_total = 8
-	g.feast = g.make_feast(1, "wood", 6); g.resources["beer"] = 60
+	g.tavern_level = 1; g.week_time = g.WEEK_LENGTH * 0.85; g.workers_total = 8
+	g.feast = g.make_feast(1, "wood"); g.resources["beer"] = 60
 	g.orders = [g.new_order({"no": -1, "kind": "bar"})]
-	m.attach_token(m.get_node("WorldMap/Tree"), 12)
+	g.interior.items.append({"no": 99, "id": "zar_masasi", "c": Vector2i(1, 0), "slot": "big", "rot": 0})
 	m.unlocked.append([0, 0, ""])
-	t.ok(gu.speech_lines().size() == 25 and before.size() == 15, "koşulsuz %d, hepsi %d" % [before.size(), gu.speech_lines().size()])
+	t.ok(gu.speech_lines().size() == 22 and before.size() == 14, "koşulsuz %d, hepsi %d" % [before.size(), gu.speech_lines().size()])
 	m.unlocked.pop_back()
+	g.interior.items.pop_back()
 	# konuşan müşteri durur, sözü bitince yürür
 	var tav = m.get_node("WorldMap/Tavern")
 	tav.spawn_guest()

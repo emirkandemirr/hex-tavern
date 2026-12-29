@@ -88,7 +88,7 @@ func _row(id: String, icon: String, name_: String, quote: String) -> Control:
 func toggle():
 	visible = not visible
 	if visible:
-		for b in [main.menu_board, main.army_board, main.dice_board, main.event_panel]:
+		for b in [main.menu_board, main.army_board, main.event_panel]:
 			if b.visible: b.toggle()
 	stale = true
 	UIStyle.sfx(self, "collect", -10.0)
@@ -135,17 +135,6 @@ func _press(id: String):
 				main.save_now.call_deferred()
 			else:
 				main.error("Fıçıda bira var, haftayı bekle." if g.aged_next > 0 else "Ayıracak %d bira yok." % g.AGED_BEER)
-			return
-		"dicers" when id in g.districts:
-			if not g.can_turn_dice():
-				main.error("Bu hafta bir jeton değişti. Gelecek haftayı bekle.")
-			elif g.token_hand != 0:
-				main.error("Önce elindekini yerleştir.")
-			elif g.placed_tokens == 0:
-				main.error("Haritada jeton yok.")
-			else:
-				main.turning_dice = true
-				visible = false
 			return
 	main.village.start(id)
 	if main.current_ghost != null:
@@ -219,7 +208,7 @@ func refresh():
 			"coopers":
 				_show(id, "Fıçıda %d bira, gelecek hafta çıkar" % g.aged_next if g.aged_next > 0 else ("Bu hafta %d pahalı bira kaldı" % g.aged if g.aged > 0 else "Fıçı boş"), "30 ayır", not g.can_age())
 			"dicers":
-				_show(id, "Bu hafta kullanılmadı" if g.can_turn_dice() else "Bu hafta kullanıldı", "Jeton seç", not g.can_turn_dice() or g.placed_tokens == 0)
+				_show(id, "Haftanın eli iki kat mal getirir")
 			"bakers":
 				_show(id, "Tahtada bir yer fazla, ekmek asılabilir")
 			"carpenters":

@@ -137,3 +137,5 @@
 | 2026-12-29 | Mahzen fıçısı şarapla değil üzümle dolar: üzüm birikiyor, şarap hep az | lider, ölçüm |
 | 2026-12-29 | "Katları hedef zincirine bağla": Sofra bölümünden sonra sekiz hedeflik "Katlar" (0.11.1), ödülsüz | kullanıcı |
 | 2026-12-29 | Hedef zincirinin sonuna ödülsüz kutlama ekranı "Mahzenden çatıya" (0.11.2) | lider; kullanıcı "geliştirmelere devam" dedi |
+| 2026-12-29 | "Zar kulesine gerek yok", "Kaldır", karşılıklar listesi için "Başla": kule ve jetonlar çıktı (0.12.0, `tasarim/kule_cikisi.md`) | kullanıcı |
+| 2026-12-29 | Uğurlu El %10 yerine %20: eski nişanın ölçülen payı bu; onaylanan listeden tek sapma, kullanıcıya söylenir | lider, ölçüm |

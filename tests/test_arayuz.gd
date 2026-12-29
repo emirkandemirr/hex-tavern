@@ -216,7 +216,7 @@ func test_hata_nedenleri(t):
 	await t.frames(1)
 	t.ok(m.current_ghost == null and g.resources["gold"] == 900, "Esc yapıyı iptal etmeli")
 
-# Gerçek fare olayıyla: elde jeton varken sis altın harcamaz, yokken harcar
+# Gerçek fare olayıyla: elde yapı varken sis altın harcamaz, yokken harcar
 func test_sis_tiklamasi(t):
 	var m = await quiet(t)
 	var g = t.gm()
@@ -225,12 +225,6 @@ func test_sis_tiklamasi(t):
 	cam.global_position = m.world_map.to_global(m.cell_to_world(fog))
 	await t.frames(3)
 	var p = screen(t, m, m.cell_to_world(fog))
-	m.set_hand(6)
-	clear_tips(m)
-	await click(t, p)
-	t.ok(g.resources["gold"] == 500 and m.unlocked.is_empty(), "elde jetonla sis altın harcadı")
-	t.ok(shown(m) == "Önce elindekini yerleştir.", shown(m))
-	m.set_hand(0)
 	var cost = m.unlock_cost()
 	await click(t, p)
 	t.ok(g.resources["gold"] == 500 - cost and m.unlocked.size() == 1, "bölge açılmalı")
@@ -243,10 +237,10 @@ func test_menu_duzeni(t):
 	var g = t.gm()
 	m.toggle_build_menu()
 	await t.create_timer(0.4).timeout
-	for b in m.build_buttons.values() + [m.tavern_button, m.token_button]:
+	for b in m.build_buttons.values() + [m.tavern_button]:
 		t.ok(b.get_meta("pic").size.x >= 76, "bina rozeti küçük")
 	var ham: Rect2 = m.btn_toggle_menu.get_global_rect()
-	var all = m.build_buttons.values() + [m.tavern_button, m.token_button]
+	var all = m.build_buttons.values() + [m.tavern_button]
 	for lv in [0, g.MAX_TAVERN_LEVEL - 1, g.MAX_TAVERN_LEVEL]:
 		g.tavern_level = lv
 		m.refresh_build_buttons()
@@ -255,16 +249,14 @@ func test_menu_duzeni(t):
 			t.ok(b.size.x <= 264.5 and not b.get_global_rect().intersects(ham), "düğme taşıyor: %s %s" % [b.text, b.size])
 			t.ok(b.get_global_rect().end.y <= 1080 and b.get_global_rect().position.x >= 312 - 1, "düğme ekran dışında: %s" % b.get_global_rect())
 	t.ok(m.menu_info.is_visible_in_tree() and m.menu_info.get_global_rect().end.y <= 1080 and all.all(func(b): return not b.get_global_rect().intersects(m.menu_info.get_global_rect())), "bilgi şeridi %s" % m.menu_info.get_global_rect())
-	for id in ["", "blacksmith", "windmill", "lumbermill", "tavern", "token"]:
+	for id in ["", "blacksmith", "windmill", "lumbermill", "tavern"]:
 		m.set_menu_info(id)
 		t.ok(m.menu_info_label.text != "" and m.menu_info_label.get_minimum_size().x < 1340, "bilgi metni: " + id)
 	g.tavern_level = 0
 	t.ok(m.info_text("tavern") == "Yeni masaya yer açar. Bütün fiyatlar %10 artar, turda işlenen bira 2 yerine 3", m.info_text("tavern"))
-	var r: Rect2 = m.token_button.get_global_rect()
-	await click(t, Vector2(r.end.x - 5, r.get_center().y))
-	t.ok(g.token_hand != 0 and g.tokens_bought == 1, "jeton düğmesinin sağ kenarı jeton almalı")
-	t.ok(not m.is_menu_open, "jeton alınca menü kapanmalı")
+	await click(t, ham.get_center())
 	await t.create_timer(0.4).timeout
+	t.ok(not m.is_menu_open, "çekiç menüyü kapatmalı")
 	await click(t, ham.get_center())
 	t.ok(m.is_menu_open, "çekiç menüyü açmalı")
 
@@ -314,10 +306,7 @@ func test_yuzen_yazi_turkce(t):
 		var yapi = t.get_first_node_in_group("depot_" + k)
 		t.ok(yapi != null and c.distance_to(yapi.position + Vector2(0, -40)) < 2.0, "yazı yapının üstünde olmalı")
 	var res = m.get_node("WorldMap/Tree2")
-	m.attach_token(res, 8)
-	m.get_node("WorldMap/DiceTower/Timer").wait_time = 3.0
-	t.ok(m.hint_text(Vector2i(6, 6), res) == "Odun: 10/10\nJeton 8: yaklaşık 22 saniyede bir +6 odun. Sağ tık: geri al", m.hint_text(Vector2i(6, 6), res))
-	g.zar_sonucu_islesin(8)
+	t.ok(m.hint_text(Vector2i(6, 6), res) == "Odun: 10/10", m.hint_text(Vector2i(6, 6), res))
 	for l in m.world_map.find_children("*", "Label", false, false):
 		t.ok(not (l.text.contains("wood") or l.text.contains("wheat") or l.text.contains("stone")), "İngilizce yazı: " + l.text)
 
@@ -346,7 +335,7 @@ func test_kucuk_pencere(t):
 	g.orders = []
 	for i in 3: g.orders.append({"item": "wheat", "qty": 18, "reward": 236, "left": 150.0, "total": 150.0})
 	g.orders_changed.emit()
-	g.feast = g.make_feast(3, "wheat", 6)
+	g.feast = g.make_feast(3, "wheat")
 	g.feast_changed.emit()
 	g.building_count["blacksmith"] = g.MAX_BUILDINGS
 	m.toggle_build_menu()
@@ -355,7 +344,7 @@ func test_kucuk_pencere(t):
 		if (c is Label or (c is Button and c.text != "")) and c.is_visible_in_tree():
 			t.ok(c.get_theme_font_size("font_size") * 720.0 / 1080.0 >= 15.9, "küçük yazı: " + c.text)
 	var screen := Rect2(0, 0, 1920, 1080)
-	var cards = m.build_buttons.values() + [m.tavern_button, m.token_button]
+	var cards = m.build_buttons.values() + [m.tavern_button]
 	t.ok(screen.encloses(m.worker_btn.get_global_rect()), "işçi düğmesi taşıyor")
 	for b in cards:
 		t.ok(screen.encloses(b.get_global_rect()) and not b.get_global_rect().intersects(m.btn_toggle_menu.get_global_rect()), "düğme taşıyor: " + b.text)

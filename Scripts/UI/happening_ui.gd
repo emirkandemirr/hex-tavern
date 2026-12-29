@@ -96,7 +96,7 @@ func _choice(k: String, title: String) -> Control:
 func toggle():
 	visible = not visible and GameManager.happenings.here()
 	if visible:
-		for b in [main.menu_board, main.village_board, main.trader_panel, main.army_board, main.dice_board]:
+		for b in [main.menu_board, main.village_board, main.trader_panel, main.army_board]:
 			if b.visible: b.toggle()
 		_build()
 		_refresh()

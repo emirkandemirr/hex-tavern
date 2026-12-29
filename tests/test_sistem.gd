@@ -1,5 +1,5 @@
 extends RefCounted
-# Oyun sistemleri: jeton, hafta sonu, bina sınırı, taverna, sipariş süresi, işçi yükü
+# Oyun sistemleri: hafta sonu, bina sınırı, taverna, sipariş süresi, işçi yükü
 
 # Oyunu açar ve dünyayı durdurur: zar, işçi ve taverna sonucu etkilemesin
 func quiet(t) -> Node:
@@ -8,45 +8,48 @@ func quiet(t) -> Node:
 	t.gm().order_cooldown = 1000.0
 	return m
 
+# Kuleli kayıt: jeton altını bir kez geri gelir, hedef sırası kayar, süren şölen hafifler, kuleye bakan görev cezasız kapanır
+func test_kule_cikisi(t):
+	var m = await quiet(t)
+	var g = t.gm()
+	g.goal_index = 5
+	g.resources["gold"] = 1000
+	m.save_now()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.SAVE_PATH))
+	d.erase("rules")
+	d.merge({"tokens_bought": 3, "token_hand": 9, "tokens": [[1, 2, 6]], "goal_index": 5, "medals": ["lucky"],
+		"feast": {"goods": "wood", "stars": 1, "beer": 25, "beer_left": 25, "goods_total": 100, "goods_left": 60, "gold": 900, "lucky": 6, "fresh": true, "hold": true},
+		"quest": {"id": "dice", "reward": 3, "need": 3, "number": 12, "hits": 1},
+		"stories": {"who": {"dice": {"done": 1, "on": true, "n": 0}}, "call_week": 2, "called": {"n": 6, "left": 3}}}, true)
+	var f := FileAccess.open(g.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d)); f.close()
+	for tur in 2:
+		t.change_scene_to_file("res://Scenes/UI/main.tscn")
+		await t.frames(6)
+		m = t.current_scene
+		m.world_map.process_mode = Node.PROCESS_MODE_DISABLED
+		t.ok(g.resources["gold"] == 1288 and g.goal_index == 4, "tur %d: altın %d hedef %d" % [tur, g.resources["gold"], g.goal_index])
+		t.ok(g.tokens_back == (288 if tur == 0 else 0), "bir kez ödenir")
+		t.ok(g.feast["goods_left"] == 37 and g.feast["goods_total"] == 62 and g.quest.is_empty() and g.quest_penalty_week == 0, "şölen %s görev %s" % [g.feast, g.quest])
+		t.ok(g.stories.state["dice"]["done"] == 1 and g.stories.state["dice"]["on"], "hikâye sürer")
+		m.save_now()
+	t.ok(m.get_node_or_null("WorldMap/DiceTower") == null and m.is_tile_free(m.cell_to_world(Vector2i(8, 5))), "kulenin yeri boş")
+	# Bereketli hafta
+	var w = m.manual_worker
+	var got := []
+	for p in ["", "bounty"]:
+		g.perk = p
+		w.tasinan_kaynak_turu = "wood"; w.tasinan_miktar = 2
+		var had: int = g.resources["wood"]
+		w.on_arrival("base")
+		got.append(g.resources["wood"] - had)
+	t.ok(got[1] == got[0] + 1, "her teslimat bir fazla: %s" % [got])
+	g.reset_game()
+
 func free_cell(m):
 	for c in m.tile_map.get_used_cells():
 		if m.is_tile_free(m.cell_to_world(c)): return m.cell_to_world(c)
 	return null
-
-func test_jeton(t):
-	var m = await quiet(t)
-	var g = t.gm()
-	g.resources["gold"] = 59
-	m.buy_token()
-	t.ok(g.token_hand == 0 and g.resources["gold"] == 59, "parasız jeton alınmamalı")
-	g.resources["gold"] = 1000
-	m.buy_token()
-	t.ok(g.token_hand in g.TOKEN_POOL and g.resources["gold"] == 940, "jeton 60 altın olmalı")
-	m.buy_token()
-	t.ok(g.tokens_bought == 1 and g.resources["gold"] == 940, "elde jeton varken ikinci alınmamalı")
-	t.ok(g.token_cost() == 96, "ikinci jeton 96 olmalı")
-	var res = m.get_node("WorldMap/WheatFarm")
-	var n = g.token_hand
-	m.place_token_on(res)
-	t.ok(g.token_hand == 0 and g.placed_tokens == 1 and m.token_of(res).number == n, "yerleştirme")
-	var wheat = g.resources["wheat"]
-	g.zar_sonucu_islesin(7)
-	t.ok(g.resources["wheat"] == wheat, "eşleşmeyen zar bonus vermemeli")
-	g.zar_sonucu_islesin(n)
-	t.ok(g.resources["wheat"] == wheat + g.TOKEN_BONUS, "eşleşen zar bonusu")
-	g.perk = "bounty"
-	g.zar_sonucu_islesin(n)
-	t.ok(g.resources["wheat"] == wheat + 3 * g.TOKEN_BONUS, "Bereketli zarlar iki kat vermeli")
-	m.set_hand(12)
-	m.place_token_on(res)
-	t.ok(m.token_of(res).number == 12 and g.token_hand == n and g.placed_tokens == 1, "dolu kaynakta takas")
-	g.token_hand = 0
-	m.pick_token(res)
-	t.ok(g.token_hand == 12 and g.placed_tokens == 0, "geri alma")
-	m.set_hand(0)
-	g.tokens_bought = g.MAX_TOKENS
-	m.buy_token()
-	t.ok(g.token_hand == 0, "jeton sınırı")
 
 func test_hafta_sonu(t):
 	var m = await quiet(t)

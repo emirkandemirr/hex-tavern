@@ -18,7 +18,6 @@ const BUILDING_MODELS := {
 	"res://Scenes/Buildings/Windmill.tscn": "building_mill",
 	"res://Scenes/Buildings/Blacksmith.tscn": "building_blacksmith",
 	"res://Scenes/Buildings/Lumbermill.tscn": "building_lumbermill",
-	"res://Scenes/Buildings/dice_tower.tscn": "building_dice_tower",
 }
 # Taverna görünümleri: seviye 0-1 / 2-3 / 4-6
 const TAVERN_TIERS := ["building_tavern", "building_tavern_l2", "building_tavern_l3"]
@@ -51,7 +50,6 @@ const WORKER_MODELS := {"wood": "char_lumberjack", "wheat": "char_farmer", "ston
 const HEX_MODELS := {"wheat": "tile_wheat", "stone": "tile_stone", "fish": "tile_lake", "game": "tile_hunt", "grape": "tile_vineyard"}      # hücrenin tamamını kaplayan kaynaklar
 const STRIKE_LEAD := 0.42     # vuruş, kaynağa varmadan bu kadar saniye önce başlar
 const GROW_TIME := 0.6        # taverna büyüme animasyonu
-const DICE_TIME := 0.5        # zar kulesi tepkisi
 const DELIVER_TIME := 0.35    # yük giren yapının esnemesi
 const LOAD_COLORS := {"wood": Color("af7847"), "stone": Color("aca69d"), "wheat": Color("ffce53"),
 	"fish": Color("fdecc5"), "game": Color("bc5b43"), "grape": Color("784682")}
@@ -59,7 +57,6 @@ const SPIN_SPEED := 0.9
 
 # Modeli yoksa kullanılan eski resim, ayakta duran düzlem olarak (taban çizgisi px)
 const OLD_SPRITES := {
-	"res://Scenes/Buildings/dice_tower.tscn": 34.0,
 	"res://Scenes/Buildings/Blacksmith.tscn": 74.0,
 	"res://Scenes/Buildings/Lumbermill.tscn": 74.0,
 }
@@ -169,7 +166,6 @@ func _ready():
 	fog_layer.self_modulate.a = 0.0
 	tile_map.visibility_layer = 0      # saydam karolar da tam ekran çiziliyordu (retina'da 2,5 ms); 0 = hiç çizilmez
 	fog_layer.visibility_layer = 0
-	GameManager.zar_atildi.connect(_on_dice)
 	feasting = not GameManager.feast.is_empty()
 	feast_glow = float(feasting)
 	GameManager.feast_changed.connect(_on_feast)
@@ -276,7 +272,7 @@ func has_model(n: String) -> bool:
 func model_scene(n: String, mat: Material = null) -> Node3D:
 	has_model(n)
 	if mat == null:
-		mat = mat_built if n.begins_with("building_") and n != "building_dice_tower" or n == "prop_well" else mat_palette
+		mat = mat_built if n.begins_with("building_") or n == "prop_well" else mat_palette
 	var inst: Node3D = scenes[n].instantiate()
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
@@ -383,7 +379,7 @@ func setup_lawn():
 	for u in main.unlocked:
 		skip[Vector2i(int(u[0]), int(u[1]))] = true
 	for n in world_map.get_children():
-		if n.is_in_group("resources") or n.is_in_group("base") or n.scene_file_path.ends_with("dice_tower.tscn"):
+		if n.is_in_group("resources") or n.is_in_group("base"):
 			skip[tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))] = true
 	var cells := []
 	for c in tile_map.get_used_cells():
@@ -613,10 +609,10 @@ func streets() -> Dictionary:
 	for c in main.village.linked:
 		if main.village.ring(c) <= main.village.GATE_RING:
 			out[c] = true
-	# taşların arasında kalan işlik ve zar kulesi çim adası olmasın
+	# taşların arasında kalan işlik çim adası olmasın
 	for n in views:
 		var kind: String = views[n]["kind"]
-		if views[n]["ghost"] or n == main.current_ghost or not kind in ["building_mill", "building_lumbermill", "building_blacksmith", "building_dice_tower"]:
+		if views[n]["ghost"] or n == main.current_ghost or not kind in ["building_mill", "building_lumbermill", "building_blacksmith"]:
 			continue
 		var c := tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))
 		if main.village.ring(c) <= main.village.GATE_RING and tile_map.get_surrounding_cells(c).filter(func(x): return out.has(x)).size() >= 2:
@@ -955,11 +951,6 @@ func set_model(v: Dictionary, model: String):
 			spins.append([p, Vector3.BACK, p.basis])
 	v["spins"] = spins
 
-func _on_dice(_n):
-	for n in views:
-		if views[n]["kind"] == "building_dice_tower":
-			views[n]["dice"] = 0.0
-
 # Şölen kabul edilince tavernanın üstünde konfeti, ışık bir an parlar
 func _on_feast():
 	var on: bool = not GameManager.feast.is_empty()
@@ -1122,13 +1113,6 @@ func building_pulse(v: Dictionary) -> Vector3:
 			else:
 				var t: float = v["grow"] - 1.0
 				k *= 0.7 + 0.3 * (1.0 + 2.7 * t * t * t + 1.7 * t * t)    # hafif taşıp oturur
-	if v.has("dice"):
-		v["dice"] += dt / DICE_TIME
-		if v["dice"] >= 1.0:
-			v.erase("dice")
-		else:
-			var y: float = -sin(v["dice"] * TAU * 1.5) * (1.0 - v["dice"]) * 0.2
-			k *= Vector3(1.0 - y * 0.6, 1.0 + y, 1.0 - y * 0.6)
 	if v.has("deliver"):
 		v["deliver"] += dt / DELIVER_TIME
 		if v["deliver"] >= 1.0:

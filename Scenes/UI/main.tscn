@@ -14,7 +14,6 @@
 [ext_resource type="PackedScene" uid="uid://1wv8epldodnt" path="res://Scripts/WorkerScr/worker.tscn" id="8_ayamy"]
 [ext_resource type="PackedScene" uid="uid://6mbd51hy5bhp" path="res://Resources/Items/StoneMine.tscn" id="9_7dvw4"]
 [ext_resource type="PackedScene" uid="uid://cmakdqvno7nwb" path="res://Resources/Items/WheatFarm.tscn" id="10_y7ngx"]
-[ext_resource type="PackedScene" uid="uid://dll6thv5x7253" path="res://Scenes/Buildings/dice_tower.tscn" id="13_dice"]
 [ext_resource type="Texture2D" uid="uid://6o8sidmh3be7" path="res://Assets/Art/UI/bg_kit.png" id="12_smf5i"]
 
 [node name="Main" type="Node2D" unique_id=1782804668]
@@ -181,9 +180,6 @@ position = Vector2(-53, 134)
 
 [node name="Tavern" parent="WorldMap" unique_id=1268554254 instance=ExtResource("6_tvx3w")]
 position = Vector2(768.5, 454)
-
-[node name="DiceTower" parent="WorldMap" instance=ExtResource("13_dice")]
-position = Vector2(1104, 476.5)
 
 [node name="Worker2" parent="WorldMap" unique_id=1095972408 instance=ExtResource("8_ayamy")]
 position = Vector2(860, 474)

@@ -1,5 +1,5 @@
 extends RefCounted
-# Misafirlerin geliş aralığı, yeni işler (Damak Tadı, Gece Kervanı, Mola Haftası) ve zar tablosu
+# Misafirlerin geliş aralığı, yeni işler (Damak Tadı, Gece Kervanı, Mola Haftası)
 const Gorevler = preload("res://tests/test_gorevler.gd")
 const Lines = preload("res://Scripts/Managers/guest_lines.gd")
 
@@ -98,28 +98,3 @@ func test_mola_isci(t):
 	t.ok(w.bosta(), "dinlenir")
 	g.quest = {}
 	t.ok(not w.bosta(), "yine çalışır")
-
-func test_zar_tablosu(t):
-	for size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
-		t.root.size = size
-		var m = await Gorevler.new().quiet(t)
-		var g = t.gm()
-		var b = m.dice_board
-		b.toggle()
-		await t.frames(4)
-		t.ok(b.visible and "Henüz jetonun yok" in b.note.text, "jetonsuz")
-		t.ok("zar tablosu" in m.hint_text(m.tower_cell(), null), "kule ipucu")
-		m.attach_token(m.get_node("WorldMap/Tree"), 8)
-		var had: int = g.resources["wood"]
-		g.zar_sonucu_islesin(8)
-		t.ok(g.week_stats["tokens"] == g.TOKEN_BONUS and g.resources["wood"] == had + g.TOKEN_BONUS, "sayaç")
-		await t.frames(3)
-		# 36 atışın 5'i, atış arası roll_time
-		t.ok(is_equal_approx(b.weekly()["wood"], 5.0 / 36.0 * g.TOKEN_BONUS * g.WEEK_LENGTH / m.roll_time()), "haftalık %s" % b.weekly())
-		t.ok("Son atış: 8" in b.note.text and "odun" in b.note.text, b.note.text)
-		t.ok(Rect2(Vector2.ZERO, b.get_viewport_rect().size).encloses(b.get_global_rect()), "%s sığar %s" % [size, b.get_global_rect()])
-		m.menu_board.visible = true
-		b.toggle(); b.toggle()
-		t.ok(not m.menu_board.visible and b.visible, "tek tahta")
-		b.toggle()
-	t.root.size = Vector2i(1920, 1080)

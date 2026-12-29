@@ -25,6 +25,7 @@ var t_time: Label
 var t_icon: Control
 var t_count: Label
 var t_bar: ProgressBar
+var t_throw: Button            # Zarın Sözü: iki zarı at
 var built := ""                # kartın kurulduğu teklifler
 
 
@@ -223,6 +224,7 @@ func refresh():
 	t_time.add_theme_color_override("font_color", UIStyle.RED if a.get("failed", false) else UIStyle.INK)
 	_put(t_count, "%d/%d" % [a["have"], a["need"]])
 	t_count.add_theme_color_override("font_color", UIStyle.GREEN if a["have"] >= a["need"] else UIStyle.INK)
+	t_throw.visible = a.get("throw", false)
 	t_bar.max_value = a["need"]
 	t_bar.value = a["have"]
 	t_bar.set_meta("steps", a["need"] if a["need"] <= 6 else 4)
@@ -233,6 +235,18 @@ func refresh():
 			c.hide()
 			c.queue_free()
 		t_icon.add_child(_picture(a["icon"], a.get("number", 0), 38))
+
+
+func _on_throw():
+	var d: Array = GameManager.throw_quest()
+	if d.is_empty():
+		return
+	UIStyle.sfx(main, "dice", -8.0)
+	var won: bool = GameManager.quest["hits"] > 0
+	var left: int = GameManager.quest["throws"]
+	get_tree().call_group("tips", "notify", "Zar: %d + %d = %d. %s" % [d[0], d[1], d[0] + d[1],
+		"Tuttu! Rıza hatırını hafta sonunda verir." if won else ("%d atışın kaldı." % left if left > 0 else "Olmadı, atışın bitti.")], "iyi" if won else "bilgi")
+	main.save_now.call_deferred()
 
 
 static func _put(l: Label, text: String):
@@ -285,6 +299,12 @@ func _build_tracker():
 	t_count.custom_minimum_size.x = 56
 	t_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	low.add_child(t_count)
+	t_throw = Button.new()
+	t_throw.text = "Zar at"
+	UIStyle.button(t_throw, 18, "btn_main")
+	t_throw.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	t_throw.pressed.connect(_on_throw)
+	v.add_child(t_throw)
 
 
 # ---------- kart ----------

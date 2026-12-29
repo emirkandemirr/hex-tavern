@@ -123,7 +123,7 @@ func test_arayuz(t):
 	m.toggle_build_menu()
 	await t.create_timer(0.5).timeout
 	var scr: Rect2 = m.get_viewport().get_visible_rect()
-	for b in [m.road_button, m.house_button, m.token_button]:
+	for b in [m.road_button, m.house_button]:
 		t.ok(scr.encloses(b.get_global_rect()), "kart ekranda %s" % b.get_global_rect())
 	t.ok(not m.road_button.get_global_rect().intersects(m.btn_build_blacksmith.get_global_rect()), "sıralar üst üste binmez")
 	m.toggle_build_menu()
