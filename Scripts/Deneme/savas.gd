@@ -27,7 +27,7 @@ var dice_at: Array[int] = []   # zar -> cephe
 var flags: Array[int] = [0, 0, 0]             # sancak: + bizde önde
 const WALL := 2                # savunmada ayakta sur: o cepheye bu kadar güç, ilk turda sancak geri gitmez
 var walls: Array = [false, false, false]
-var shield_guards_lead := true  # ordu.md: hep tutar. false: öndeyken geri gider (deneme çeşidi, "-- kalkan2")
+var spent: Array = [false, false, false]      # o cephede kalkan sancağı tuttu; bu savaşta bir daha tutamaz
 var log_: Array = []           # her tur: üç cephenin charge() sonucu
 
 
@@ -44,6 +44,7 @@ func start(p_strength: int, p_morale: int, p_seed := -1):
 	teams.fill(TRAY)
 	before = teams.duplicate()
 	flags = [0, 0, 0]
+	spent = [false, false, false]
 	log_.clear()
 	_new_intent()
 
@@ -139,7 +140,7 @@ func has_shield(front: int) -> bool:
 
 
 # ---------- hücum ----------
-# Eşit veya fazlaysa sancak ileri; değilse geri, kalkanlı varsa yerinde kalır
+# Eşit veya fazlaysa sancak ileri; değilse geri. İlk turda sur, sonra kalkanlı (cephede savaş boyunca bir kez) yerinde tutar.
 func charge() -> Array:
 	if step != Step.DICE:
 		return []
@@ -147,9 +148,11 @@ func charge() -> Array:
 	for f in FRONTS:
 		var p := power(f)
 		var won: bool = p["total"] >= intent[f]
-		var held := not won and has_shield(f) and (shield_guards_lead or flags[f] <= 0)
-		var by_wall: bool = not won and not held and walls[f] and round_no == 1
-		held = held or by_wall
+		var by_wall: bool = not won and walls[f] and round_no == 1
+		var by_shield: bool = not won and not by_wall and has_shield(f) and not spent[f]
+		if by_shield:
+			spent[f] = true
+		var held := by_wall or by_shield
 		var go := 1 if won else (0 if held else -1)
 		flags[f] += go
 		out.append({"front": f, "power": p, "enemy": intent[f], "won": won, "held": held, "by_wall": by_wall, "move": go, "flag": flags[f]})

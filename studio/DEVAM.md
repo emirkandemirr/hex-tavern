@@ -24,7 +24,7 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 - **0.9.2 kodu bitti, misafir hikâyeleri:** üç kişi, üçer bölüm (`stories.gd`, `tests/test_hikaye.gd`; botta `HIKAYE=0` kapatır). Kalıcı kazançlar: Nazmi'nin haftalık ziyareti ve şapkası, bedava garson, kuleye sayı söyletme. **Kalan:** kullanıcının oynaması.
 - **0.9.3 kodu bitti, üç komşu köy:** Kuruçay ve Yedikuyu, ziyafet, dostluk getirileri, köy flamaları, ikinci bitiş Dört Köy Sofrası (`week_ui.gd` `show_sofra`). Köyler `army.gd` VILLAGES; konuşulan köy `at`, dostluklar `bonds`. Botta `ORDU=ziyafet` hep ağırlar. **Kalan:** kullanıcının oynaması.
 - **0.9.4 kodu bitti, surlar ve savunma:** kapıdan sonra ordu tahtasının "Surlar" sayfası (Şehir tahtasındaki kapı satırı da açar), üç kol, işçi geçitleri, elçiye "Gelin alın", yenilince mal ve çatlak kol. Yerler `village.gd` wall_edges, geçitler `world_view.gd` wall_openings, sınama `tests/test_ordu.gd`; botta `ORDU=savunma` (bot kapı kurmaz, sur ölçmez). **Kalan:** kullanıcının oynaması.
-- **Sonra:** Windows denemesi, sürüm paketi, yeni trailer. Savaşın kolaylığı kullanıcıya soruldu (`KARARLAR.md`, 29 Aralık). Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi, heyet ve gönüllüler, köylere özel meydan arkası.
+- **Sonra:** Windows denemesi, sürüm paketi, yeni trailer. **0.9.5:** kalkan bir cephede sancağı savaş boyunca bir kez tutar (kullanıcı kararı); 18 gücündeki sefer sert gelirse sayı düşürülür. Dilim 1'den ertelenen: şövalye, "meydan daveti gelmesin" ayarı, içeride oturan elçi, heyet ve gönüllüler, köylere özel meydan arkası.
 - **Yanıtsız, yapma:** duraklat/2x hız, boş tıkta yürüyen oduncu, Harabe.
 
 ## Kullanıcının tercihleri

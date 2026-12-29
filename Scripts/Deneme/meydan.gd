@@ -1,7 +1,7 @@
 extends Node3D
 # Savaş meydanı (studio/tasarim/ordu.md): giriş ekranından deneme, oyundan sefer. GameManager'a dokunmaz, kayıt okumaz ve yazmaz:
 # sefer "sefer" meta'sıyla gelir, sonucu "sefer_sonuc" meta'sıyla döner (army_ui.gd). Kural savas.gd'de, 3D görünüm alan.gd'de; burası akış ve arayüz.
-# Açılış: --screen 1 res://Scenes/Deneme/meydan.tscn   (kalkan çeşidi için sona: -- kalkan2)
+# Açılış: --screen 1 res://Scenes/Deneme/meydan.tscn
 
 const Savas = preload("res://Scripts/Deneme/savas.gd")
 const Alan = preload("res://Scripts/Deneme/alan.gd")
@@ -18,7 +18,7 @@ const SFX := {
 }
 const FRONT_NAMES: Array[String] = ["Sol", "Orta", "Sağ"]
 const TEAM_INFO := {
-	"shield": ["char_shield", "Kalkanlılar", "Yenilse de sancak\ngeri gitmez"],
+	"shield": ["char_shield", "Kalkanlılar", "Yenilince sancağı\nbir kez tutar"],
 	"archer": ["char_archer", "Okçular", "Yandaki cepheye\nde 1 güç verir"],
 }
 const MORALE := [[2, "Kuru yola çıkış"], [3, "Bir tur bira"], [4, "İki tur bira"]]
@@ -36,6 +36,7 @@ class Board:
 	var arrow: Control
 	var seven: Control
 	var wall: Control
+	var tired: Control
 	var foe: PanelContainer
 	var foe_n: Label
 	var verdict: PanelContainer
@@ -68,7 +69,6 @@ var fixed_seed := -1           # testte sabit zar için
 
 
 func _ready():
-	war.shield_guards_lead = not "kalkan2" in OS.get_cmdline_user_args()
 	if get_tree().has_meta("sefer"):
 		sefer = get_tree().get_meta("sefer")
 		get_tree().remove_meta("sefer")
@@ -170,9 +170,9 @@ func _build_battle():
 	battle.visible = false
 
 
-# Takımın özelliği; kalkan çeşidinde kural farklı
+# Takımın özelliği
 func _trait(kind: String) -> String:
-	return TEAM_INFO[kind][2] if kind != "shield" or war.shield_guards_lead else "Sancak öndeyken\ntutamaz"
+	return TEAM_INFO[kind][2]
 
 
 func _build_board() -> Board:
@@ -199,6 +199,8 @@ func _build_board() -> Board:
 	b.wall = _tag("Sur +2")
 	b.wall.position = Vector2(14, -30)
 	b.panel.add_child(b.wall)
+	b.tired = _tag("Kalkan yoruldu")
+	b.panel.add_child(b.tired)
 	b.panel.add_child(b.arrow)
 	b.panel.add_child(b.seven)
 	b.foe = PanelContainer.new()
@@ -308,6 +310,8 @@ func _refresh():
 		b.arrow.visible = w["arrows"] > 0
 		b.seven.visible = w["seven"] > 0
 		b.wall.visible = w["wall"] > 0
+		b.tired.visible = war.spent[f] and war.has_shield(f) and war.step != Savas.Step.OVER
+		b.tired.position = Vector2(110 if b.wall.visible else 14, -30)
 		b.seven.get_child(0).text = "Yedi +%d" % w["seven"]
 		b.seven.reset_size()
 		b.seven.position = Vector2(BOARD.x - b.seven.size.x - 14, -30)

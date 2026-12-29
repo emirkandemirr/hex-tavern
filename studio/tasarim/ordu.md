@@ -72,7 +72,7 @@ Yazan: tasarim-deneyim, 23 Aralık 2026. Kod yok, oyunda denenmedi.
 
 | | Güç | Özelliği | Bedel (deneme) |
 |---|---|---|---|
-| **Kalkanlılar** | 2 | Yenildikleri turda sancak geri gitmez | 400 altın, 60 taş |
+| **Kalkanlılar** | 2 | Yenildikleri turda sancak geri gitmez; her cephede savaş boyunca bir kez (0.9.5) | 400 altın, 60 taş |
 | **Okçular** | 1 | Yanındaki cephelere de +1 verir | 400 altın, 100 odun |
 | **Şövalye** (görev 12'den gelir) | - | Savaşta bir kez zarları yeniden attırır; eskisi daha iyiyse eskisi kalır | bedava, tek |
 

@@ -50,13 +50,13 @@ func test_kural_tam_savas(t):
 	t.ok(w.place(2, 1) and w.place(0, 1), "geri koyunca hak geri gelir")
 	t.ok(w.place(0, 0) and not w.place(0, -1), "sonraki turlarda rafa dönülmez")
 	for turn in 2:
-		w.intent.assign([3, 9, 9])
+		w.intent.assign([3, 9, 2])
 		w.roll()
 		for i in 2:
 			w.put(i, 1)
 		w.charge()
 		w.next_round()
-	t.ok(w.flags == [2, -3, 1] and w.result() == 1, "iki cephede önde biten kazanır: %s" % [w.flags])
+	t.ok(w.flags == [2, -3, 3] and w.result() == 1, "iki cephede önde biten kazanır: %s" % [w.flags])
 	t.ok(w.step == Savas.Step.OVER and not w.next_round(), "üç turdan sonra savaş biter")
 
 
@@ -71,23 +71,29 @@ func test_kural_sonuc(t):
 		t.ok(w.intent.reduce(func(a, b): return a + b) == total and w.intent.min() >= 2, "niyet toplamı %d: %s" % [total, w.intent])
 
 
-# kalkan2: kalkan sancağı ortada ve geride tutar, öndeyken tutmaz
-func test_kural_kalkan2(t):
-	for lead in [true, false]:
-		var w = _war([9, 9, 9], [0, 1, 2], [1, 1], [2, 2])
-		w.shield_guards_lead = lead
-		w.flags.assign([1, 0, 1])
-		var r: Array = w.charge()
-		t.ok(w.flags == ([1, 0, 0] if lead else [0, 0, 0]), "%s, önde ve ortada: %s" % ["eski kural" if lead else "kalkan2", w.flags])
-		t.ok(r[0]["held"] == lead and r[1]["held"] and not r[2]["held"], "öndeki kalkan yalnız eski kuralda tutar")
-	var w = _war([9, 9, 9], [0, 1, 2], [1, 1], [2, 2])
-	w.shield_guards_lead = false
-	w.flags.assign([-1, 2, 0])
-	w.charge()
-	t.ok(w.flags == [-1, 1, -1], "kalkan2, geride tutar, 2 önden 1 öne iner: %s" % [w.flags])
+# Kalkan bir cephede sancağı savaş boyunca bir kez tutar
+func test_kural_kalkan_bir_kez(t):
+	var w := Savas.new()
+	w.start(12, 2, 3)
+	w.place(0, 0); w.place(1, 1); w.place(2, 2)
+	var turn := func(foes: Array):
+		w.intent.assign(foes)
+		w.roll()
+		for i in w.dice.size(): w.put(i, 2)
+		return w.charge()
+	var r: Array = turn.call([9, 2, 9])
+	t.ok(r[0]["held"] and w.flags[0] == 0 and w.spent == [true, false, false], "ilk yenilgide tutar")
+	w.next_round()
+	r = turn.call([9, 9, 9])
+	t.ok(not r[0]["held"] and w.flags[0] == -1, "ikincide tutamaz")
+	t.ok(r[1]["held"] and w.flags[1] == 1, "öbür cephenin hakkı ayrı, öndeyken de tutar")
+	w.start(12, 2, 3)
+	t.ok(w.spent == [false, false, false], "yeni savaşta hak yenilenir")
+	w.walls = [true, false, false]
+	w.place(0, 0); w.place(1, 1); w.place(2, 2)
+	r = turn.call([9, 2, 2])
+	t.ok(r[0]["by_wall"] and not w.spent[0], "sur tutunca kalkanın hakkı durur")
 
-
-# ---------- fare ----------
 func _button(e_at: Vector2, t, down: bool):
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT

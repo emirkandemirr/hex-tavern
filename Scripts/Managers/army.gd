@@ -5,7 +5,7 @@ extends RefCounted
 const STAGE := 2                       # kasabada açılır
 const BARRACKS_COST := {"wood": 300, "stone": 200}
 const TEAMS := {
-	"shield": {"name": "Kalkanlılar", "model": "char_shield", "cost": {"gold": 400, "stone": 60}, "text": "Güç 2. Yenilseler de sancak geri gitmez."},
+	"shield": {"name": "Kalkanlılar", "model": "char_shield", "cost": {"gold": 400, "stone": 60}, "text": "Güç 2. Yenilince her cephede bir kez sancağı tutarlar."},
 	"archer": {"name": "Okçular", "model": "char_archer", "cost": {"gold": 400, "wood": 100}, "text": "Güç 1. Yandaki cephelere de 1 güç verir."},
 }
 const MAX_TEAMS := 3
