@@ -234,7 +234,7 @@ func rows() -> Array:
 		elif by == "promise" and s["done"] == 1:
 			note = "bu hafta %s" % ("kızan yok" if bank.week_stats["failed"] == 0 else "olmadı, haftaya")
 		return {"by": by, "title": "%s %d/%d" % [Lines.STORIES[by]["title"], s["done"] + 1, CHAPTERS], "note": note,
-			"icon": [["stew", "slip", "tavern"], ["", "beer", "beer"], ["dicers", "dicers", "stone"]][["promise", "rival", "dice"].find(by)][s["done"]],
+			"icon": [["stew", "slip", "tavern"], ["", "beer", "beer"], ["dice", "dice", "stone"]][["promise", "rival", "dice"].find(by)][s["done"]],
 			"have": have(by), "need": need(by), "pay": is_paid(by), "can": not payable(by).is_empty()})
 
 

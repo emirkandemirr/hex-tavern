@@ -89,7 +89,11 @@ func news(metin: String):
 func _trim():
 	while queue.size() + (0 if current.is_empty() else 1) > MAX_ITEMS:
 		if queue[0]["id"] == "" and queue.size() > 1 and queue[1]["id"] == "": queue.pop_front()
-		else: queue.pop_back()
+		else:
+			var at := queue.size() - 1      # haber düşmez: bir kez söylenir, bir daha gelmez
+			while at >= 0 and queue[at]["id"] == "news": at -= 1
+			if at < 0: return
+			queue.remove_at(at)
 
 func _next():
 	if queue.is_empty():
@@ -120,6 +124,7 @@ func _process(delta: float):
 			current = {}
 			if ended == "hosgeldin": tip("kamera")
 			if current.is_empty(): _next()
+	elif not queue.is_empty(): _next()      # açılışta, etiket kurulmadan gelen haber
 	var show_ := 0.0 if current.is_empty() else 1.0
 	panel.modulate.a = move_toward(panel.modulate.a, show_, delta / FADE)
 	panel.visible = panel.modulate.a > 0.0

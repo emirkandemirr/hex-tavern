@@ -32,6 +32,14 @@ func test_kule_cikisi(t):
 		t.ok(g.tokens_back == (288 if tur == 0 else 0), "bir kez ödenir")
 		t.ok(g.feast["goods_left"] == 37 and g.feast["goods_total"] == 62 and g.quest.is_empty() and g.quest_penalty_week == 0, "şölen %s görev %s" % [g.feast, g.quest])
 		t.ok(g.stories.state["dice"]["done"] == 1 and g.stories.state["dice"]["on"], "hikâye sürer")
+		if tur == 0:      # haber: ipuçları kapalıyken de görünür, bildirim yağmurunda düşmez
+			for i in 6: m.tips.notify("Bildirim %d" % i)
+			await t.frames(3)
+			t.ok(m.tips.current["id"] == "news" or m.tips.queue.any(func(q): return q["id"] == "news"), "haber sırada kalır")
+			m.tips.queue = m.tips.queue.filter(func(q): return q["id"] == "news")
+			if m.tips.current["id"] == "": m.tips.current["left"] = 0.0
+			await t.frames(3)
+			t.ok("Zar kulesi yıkıldı" in m.tips.label.text, "haber görünür: " + m.tips.label.text)
 		m.save_now()
 	t.ok(m.get_node_or_null("WorldMap/DiceTower") == null and m.is_tile_free(m.cell_to_world(Vector2i(8, 5))), "kulenin yeri boş")
 	# Bereketli hafta

@@ -1625,7 +1625,7 @@ class Die extends Control:
 			queue_redraw()
 
 	func _draw():
-		draw_set_transform(size / 2.0, tilt, Vector2.ONE)
+		draw_set_transform(size / 2.0, tilt, Vector2.ONE * custom_minimum_size.x / 64.0)
 		draw_style_box(body, Rect2(-28, -28, 56, 58))
 		for k in AT.get(face, []):
 			draw_circle(Vector2(k % 3 - 1, k / 3 - 1) * 15.0 + Vector2(0, -1), 5.0, Color("4d3221"), true, -1.0, true)
