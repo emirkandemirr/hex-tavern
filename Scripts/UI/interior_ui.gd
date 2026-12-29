@@ -682,6 +682,8 @@ func effect(id: String, no := -1) -> Array:
 			"both": "Sıcak ve şen masa: bir yemek ister\nbir içki. İkisinde de fazla öder."}[kind]]
 	var bed := "Akşam bir misafir burada yatar.\nSabah %d altın bırakır." % rules.bed_pay()
 	match id:
+		"salon" when rules.grow_cost()["gold"] >= 1000:
+			return ["Salonu büyüt", "Avluya bir masa yeri açar.\nAvlu masası %%%d az öder." % roundi((1.0 - Rules.WING_PAY) * 100)]
 		"salon": return ["Salonu büyüt", "Bir hücre açar. Bütün fiyatlar %%%d artar,\ntaverna turda 1 bira fazla işler." % roundi(GameManager.PRICE_LEVEL * 100)]
 		"misafir": return ["Misafir odası", "Yatak yalnız buraya konur.\nYatakta kalan her gece para bırakır."]
 		"kiler": return ["Kiler", "Fıçı istifi yalnız buraya konur."]

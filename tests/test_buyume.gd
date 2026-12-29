@@ -110,6 +110,7 @@ func test_kanat(t):
 		t.ok(way.size() > 1 and way.size() < 40 and way[-1].distance_to(to) < 0.1, "kapıdan %s masasına yol" % c)
 	i.wing.clear()
 	v._refresh()
+	t.ok("Avlu masası %35 az öder" in v.effect("salon")[1] and not "fiyat" in v.effect("salon")[1], "kart doğruyu söyler: %s" % v.effect("salon")[1])
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		t.root.size = size
 		m.fit_ui()
