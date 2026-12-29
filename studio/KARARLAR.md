@@ -132,3 +132,4 @@
 | 2026-12-29 | Kenney sesleri kalsın; trailer yeni seslerle şimdilik yenilenmesin | kullanıcı |
 | 2026-12-29 | "Üst kata başla": misafirhaneye üst kat ve üç oda türü, 0.10.0 | kullanıcı |
 | 2026-12-29 | Üst katta müşteri yerine sabah sofrası (buğday, bira, şarap); yapım işçi bağlamaz | lider, ölçüm |
+| 2026-12-29 | Taverna içi her kat ve bölümde genişler, masalar arası yol kalır; içeride WASD ile gezilir (0.10.1) | kullanıcı |

@@ -11,6 +11,7 @@ const FADE = 0.2
 const EDGE = 12.0          # ekran altına ve menüye boşluk
 const MAX_ITEMS = 3        # ekrandaki dahil
 const TIPS = {
+	"gezinme": "Tavernanın içinde de W A S D ile gez, fare tekerleğiyle yaklaş ve uzaklaş.",
 	"hosgeldin": "Hoş geldin! Çiftçi buğday getirir, taverna bira yapar, müşteri masada ister.",
 	"kamera": "Haritayı W A S D ile gez, fare tekerleğiyle yakınlaş.",
 	"siparis": "İlk masan sipariş verdi. Soldaki fişe bas ya da işçi menüsünden garson al, o götürsün. Geç kalırsan kalkar, itibarın düşer.",

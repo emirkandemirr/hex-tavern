@@ -11,6 +11,8 @@ const KIT := "res://Assets/Models/"
 const PALETTE := "res://hextavern_test_set/hextavern_palette.png"
 const SIN_E := 110.0 * 1.7320508 / 262.0       # oyundaki kamera eğimi
 const W := Shell.W
+const BACK := Shell.BACK
+const HOME := 1.15             # içeri girince yakınlık; WASD ile gezilir, tekerlek 1.0'a kadar uzaklaşır
 const LAMP := 1.0 / 32.0       # Blender ışık gücü (W) -> Godot enerjisi
 const FIRE := Color(1.0, 0.77, 0.53)
 const SHADE := Color("5b5166")                 # mor fon
@@ -73,8 +75,8 @@ var places_old := true         # masalar değişti: misafirlerin yeri yeniden bu
 var seen := false              # geçen karede içerisi görünüyordu
 var rng := RandomNumberGenerator.new()
 var clock := 0.0
-var zoom := 1.0
-var focus := Vector2.ZERO      # yakınken bakılan yer; x ve ekran dikeyi
+var zoom := HOME
+var pan := Vector2.ZERO        # bakılan yerin ortaya uzaklığı; x ve ekran dikeyi
 var view_size := 9.0
 var view_at := Vector2.ZERO
 var snap_cam := true
@@ -245,17 +247,17 @@ func _furnish():
 	helper = person(loose, "villager_a", 0.42, 0.33).body
 	helper.visible = false
 	for i in [-1, 0]:
-		put(loose, "raf", (i + 0.5) * W, 0.5)
+		put(loose, "raf", (i + 0.5) * W, BACK)
 		hung[Vector2i(i, 0)] = true
 	put(loose, "tezgah_musluk", -0.42, 0.02, 0.37)
 	put(loose, "kupa", 0.1, -0.08, 0.37)
 	put(loose, "mum", 0.72, -0.04, 0.37)
 	lamp(loose, 0.72, -0.1, 0.75, 4)
 	wood = put(loose, "odun_yigini", 0, 0)
-	for y in [-1.25, -1.68]:
+	for y in [-1.25 * Shell.AIR, -1.25 * Shell.AIR - 0.43]:
 		barrels.append(put(loose, "fici", -W + 0.3, y))
 	sconce = _child(loose)
-	put(sconce, "aplik", 2 * W, 0.5)
+	put(sconce, "aplik", 2 * W, BACK)
 	lamp(sconce, 2 * W, 0.3, 0.92, 5)
 	for c in Rules.POTS:
 		for k in Rules.POTS[c]:
@@ -281,7 +283,7 @@ func sync(animate := true):
 	if Vector2i(2, 1) in rules.cells:
 		wood.transform = Transform3D(Basis.IDENTITY, Shell.at(rules.hearth) + to3(0.54, -0.31))
 	else:
-		wood.transform = Transform3D(Basis(Vector3.UP, PI / 2), to3(5 * W - 0.34, -1.45))
+		wood.transform = Transform3D(Basis(Vector3.UP, PI / 2), to3(5 * W - 0.34, -1.45 * Shell.AIR))
 	wood.visible = not (rules.big_hearth and Vector2i(2, 1) in rules.cells)
 	sconce.visible = rules.hearth != Vector2i(1, 0)
 	for g in groups.duplicate():
@@ -399,7 +401,7 @@ func wall_under(mouse: Vector2) -> Array:
 	var best := []
 	var near := INF
 	for m in plan["backs"]:
-		var t: float = (1.5 * m.y - 0.5 - o.z) / d.z
+		var t: float = (Shell.ROW * m.y - BACK - o.z) / d.z
 		var p := o + d * t
 		var x: float = p.x - (m.x + 0.5) * W
 		if t < near and absf(x) <= W / 2.0 and p.y > 0.0 and p.y < 1.65:
@@ -412,7 +414,7 @@ func wall_under(mouse: Vector2) -> Array:
 # Yuvanın hücre ortasına göre yeri. Arka duvarın yanındaki köşe biraz öne kayar.
 func slot_at(c: Vector2i, slot: String) -> Vector3:
 	if slot.begins_with("w"):
-		return to3(W / 2.0 * (1 if slot == "w1" else -1), 0.5)
+		return to3(W / 2.0 * (1 if slot == "w1" else -1), BACK)
 	if not slot.begins_with("s"):
 		return Vector3.ZERO
 	var k := int(slot.substr(1))
@@ -536,7 +538,7 @@ func _light_rooms():
 		var on: bool = r[0].any(func(c): return c in rules.rooms)
 		if on and not room_lights.has(r[1]):
 			var n := _child(self)
-			lamp(n, r[1] + 0.1, -1.2, 1.05, 5)
+			lamp(n, r[1] + 0.1, -1.2 * Shell.AIR, 1.05, 5)
 			lamp(n, r[2], -0.35, 1.0, 12)
 			room_lights[r[1]] = n
 		elif not on and room_lights.has(r[1]):
@@ -622,6 +624,8 @@ func _empty(g: Group):
 
 
 func _hearth(n: Node3D, big: bool):
+	n = _child(n)      # duvara yaslanır
+	n.position.z = 0.5 - BACK
 	put(n, "ocak_buyuk" if big else "ocak_kucuk", 0, 0.5)
 	if not big:
 		lamp(n, 0, -0.14, 0.42, 26)
@@ -670,6 +674,8 @@ func layout(g: Group, used := {}):
 	if not g.id in Rules.SEATED:
 		if g != held:
 			var to := Shell.at(g.cell) + slot_at(g.cell, g.slot)
+			if (g.id in Rules.FURNITURE or g.id in Rules.LODGE) and true in walls_of(g.cell):
+				to.z -= BACK - 0.5      # yatak ve raf duvara yaslanır
 			g.node.position = Vector3(to.x, g.node.position.y, to.z)
 		var now := "%s %d" % [g.id, g.turn]
 		if now != g.look:
@@ -779,12 +785,12 @@ func route(to: Vector3) -> PackedVector3Array:
 			var way := route(gate_at + Vector3(W, 0, 0))
 			way.append(gate_at)
 			if not Rules.touching(c, Rules.GUEST_GATE):
-				way.append(Shell.at(Rules.GUEST[0] if Rules.GUEST[0] in rules.rooms else Rules.GUEST[1]) + Vector3(0, 0, 0.75))
+				way.append(Shell.at(Rules.GUEST[0] if Rules.GUEST[0] in rules.rooms else Rules.GUEST[1]) + Vector3(0, 0, 0.75 * Shell.AIR))
 			way.append(Vector3(to.x + 0.5, 0, to.z + 0.1))      # yatağın yanından
 			way.append(Vector3(to.x, 0, to.z))
 			return way
-	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25)])
-	out.append_array(path(gate + Vector3(0, 0, 1.0), to))
+	var out := PackedVector3Array([gate + Vector3(0, 0, 1.25 * Shell.AIR)])
+	out.append_array(path(gate + Vector3(0, 0, Shell.AIR), to))
 	return out
 
 
@@ -799,7 +805,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 		var ring := []
 		for i in 12:
 			var a := i * PI / 6.0
-			var p := o + Vector3(cos(a), 0, -sin(a)) * (1.0 if i % 2 == 1 else W)
+			var p := o + Vector3(cos(a), 0, -sin(a)) * (Shell.AIR if i % 2 == 1 else W)
 			var key := Vector2i(roundi(p.x * 20.0), roundi(p.z * 20.0))
 			var e: Array = spots.get(key, [p, Vector3.ZERO, 0, 3 if i % 2 == 1 else 2])      # köşeyi üç, kenarı iki hücre paylaşır
 			spots[key] = [p, e[1] + o, e[2] + 1, e[3]]
@@ -840,8 +846,8 @@ func fit() -> Array:
 		var p := Shell.at(c)
 		x0 = minf(x0, p.x - W)
 		x1 = maxf(x1, p.x + W)
-		y0 = minf(y0, -(p.z + 1.0) * SIN_E - 0.3)
-	var y1 := 0.5 * SIN_E + 1.9 * cos(asin(SIN_E))
+		y0 = minf(y0, -(p.z + Shell.AIR) * SIN_E - 0.3)
+	var y1 := BACK * SIN_E + 1.9 * cos(asin(SIN_E))
 	var box := Rect2(x0 - 0.12, y0, x1 - x0 + 0.24, y1 + 0.12 - y0)
 	var rect := get_viewport().get_visible_rect().size
 	var free := Rect2(margin.x, margin.y, rect.x - margin.x - margin.z, rect.y - margin.y - margin.w)
@@ -854,8 +860,8 @@ func _aim(dt: float):
 	var rect := get_viewport().get_visible_rect().size
 	var f := fit()
 	var size: float = f[1] / zoom
-	var room := Vector2(f[1] * rect.x / rect.y - size * rect.x / rect.y, f[1] - size) / 2.0
-	var off := (focus - f[0] as Vector2).clamp(-room, room)
+	var room := _room(f[1])
+	var off := pan.clamp(-room, room)
 	var k := 1.0 if snap_cam else 1.0 - exp(-9.0 * dt)
 	snap_cam = false
 	view_size = lerpf(view_size, size, k)
@@ -864,13 +870,32 @@ func _aim(dt: float):
 	cam.position = Vector3(view_at.x, 0, 0) + cam.basis.y * view_at.y + cam.basis.z * 20.0
 
 
+# Ortadan ne kadar uzağa bakılabilir; en uzakta da biraz oynar
+func _room(whole: float) -> Vector2:
+	var rect := get_viewport().get_visible_rect().size
+	return Vector2(rect.x / rect.y, 1.0) * whole * ((1.0 - 1.0 / zoom) / 2.0 + 0.06)
+
+
+# WASD: dir ekran yönü (aşağı artı)
+func walk(dir: Vector2, dt: float):
+	var room := _room(fit()[1])
+	pan = (pan + Vector2(dir.x, -dir.y) * view_size * 0.9 * dt).clamp(-room, room)
+
+
+# Kata ya da içeri girince: ortaya döner
+func home():
+	zoom = 1.0 if upper else HOME      # üst kat küçük, bütünü sığar
+	pan = Vector2.ZERO
+	snap_cam = true
+
+
 # Tekerlek: farenin altındaki yer ekranda aynı kalır
 func zoom_at(mouse: Vector2, factor: float):
 	var rect := get_viewport().get_visible_rect().size
 	var under := view_at + Vector2(mouse.x - rect.x / 2, rect.y / 2 - mouse.y) * view_size / rect.y
 	var was := zoom
 	zoom = clampf(zoom * factor, 1.0, 2.4)
-	focus = under + (view_at - under) * was / zoom
+	pan = under + (view_at - under) * was / zoom - (fit()[0] as Vector2)
 
 
 # Fare altındaki hücre; masanın üstüne tıklamak da hücresini seçsin diye biraz yukarıdan
@@ -879,8 +904,8 @@ func cell_under(mouse: Vector2) -> Vector2i:
 	var d := cam.project_ray_normal(mouse)
 	var p := o + d * ((0.12 - o.y) / d.y)
 	var best := NONE
-	var near := 1.0
-	var r := roundi(p.z / 1.5)
+	var near := Shell.AIR
+	var r := roundi(p.z / Shell.ROW)
 	for row in range(maxi(r - 1, 0), r + 2):
 		var q := roundi((p.x / W - (row & 1)) / 2.0)
 		var c := Vector2i(q, row)

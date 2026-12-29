@@ -7,7 +7,10 @@ extends RefCounted
 # Parça: [ad, x, z, y, dönüş]; x yarım modül (W/2), z çeyrek birim (arkaya eksi), y yüzde bir, dönüş 60 derece.
 
 const Rules = preload("res://Scripts/Managers/interior.gd")
-const W := 0.8660254
+const AIR := 1.25                 # yerler modelden bu kadar geniş: eşya aynı boyda kalır, aralarında yürünecek yol açılır
+const W := 0.8660254 * AIR
+const ROW := 1.5 * AIR           # sıra adımı
+const BACK := 0.5 * AIR          # hücre ortasından arka duvara
 
 
 static func j(c: Vector2i) -> Vector2i:
@@ -19,12 +22,20 @@ static func cell(k: Vector2i) -> Vector2i:
 
 
 static func at(c: Vector2i) -> Vector3:
-	return Vector3(j(c).x * W, 0.0, 1.5 * c.y)
+	return Vector3(j(c).x * W, 0.0, ROW * c.y)
 
 
 # Parçanın sahnedeki yeri
 static func place(p: Array) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, p[4] * PI / 3.0), Vector3(p[1] * W / 2.0, p[3] / 100.0, p[2] / 4.0))
+	var n: String = p[0]
+	var size := Vector3(AIR, 1, AIR)            # zemin iki yöne, duvar yalnız boyuna uzar; direk aynı kalır
+	if n.begins_with("duvar"):
+		size.z = 1.0
+	elif n.ends_with("direk"):
+		size = Vector3.ONE
+	elif not n.begins_with("zemin") and n != "arsa":
+		size.x = 1.0
+	return Transform3D(Basis.from_scale(size) * Basis(Vector3.UP, p[4] * PI / 3.0), Vector3(p[1] * W / 2.0, p[3] / 100.0, p[2] / 4.0 * AIR))
 
 
 # Oyundaki taverna. opened: açılan salon hücreleri, locked: arsa görünenler, rooms: açılan oda hücreleri, hearth: ocağın hücresi

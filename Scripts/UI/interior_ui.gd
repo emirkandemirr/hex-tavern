@@ -158,7 +158,7 @@ func _ensure_view():
 	add_child(view)
 	view.life.clinked.connect(main.sound.clink)
 	ring = MeshInstance3D.new()
-	ring.mesh = main.get_node("View3D").hex_ring(0.86, 0.97)
+	ring.mesh = main.get_node("View3D").hex_ring(0.86 * Shell.AIR, 0.97 * Shell.AIR)
 	ring.material_override = _flat(UIStyle.CREAM)
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.visible = false
@@ -166,7 +166,7 @@ func _ensure_view():
 	spots = MultiMeshInstance3D.new()
 	spots.multimesh = MultiMesh.new()
 	spots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	spots.multimesh.mesh = main.get_node("View3D").hex_ring(0.86, 0.92)
+	spots.multimesh.mesh = main.get_node("View3D").hex_ring(0.86 * Shell.AIR, 0.92 * Shell.AIR)
 	spots.material_override = _flat(UIStyle.CREAM)
 	spots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.add_child(spots)
@@ -479,6 +479,7 @@ func enter(with_shelf := false):
 	_ensure_view()
 	main.inside = true
 	await _pass(true)
+	main.tips.tip("gezinme")
 	if with_shelf and not _locked():
 		furnish()
 
@@ -509,8 +510,8 @@ func _pass(to_inside: bool):
 	main.inside = to_inside
 	if to_inside:
 		out.approach = 0.0
-		view.zoom = 1.0
 		view.upper = false
+		view.home()
 		_enter_layout()
 	else:
 		_leave_layout()
@@ -637,6 +638,10 @@ func _process(dt: float):
 	if stale:
 		stale = false
 		_refresh()
+	if not busy and not _locked() and not main.guests.quest_ui.is_open():
+		var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+		if dir != Vector2.ZERO:
+			view.walk(dir, dt)
 	_place()
 	view.set_night(clampf((GameManager.week_progress() - 0.5) / 0.3, 0.0, 1.0))
 	_place_visits()
@@ -933,8 +938,7 @@ func climb(up: bool):
 	_pick(NONE)
 	_close_hand()
 	view.upper = up
-	view.zoom = 1.0
-	view.snap_cam = true
+	view.home()
 	hover = NONE
 	if up and page in [0, 4]:
 		page = 3
@@ -950,6 +954,8 @@ func furnish():
 	_close_hand()
 	rules.begin()
 	shelf_open = true
+	if is_equal_approx(view.zoom, View.HOME):      # döşerken bütün yerler görünür; oyuncunun seçtiği yakınlığa dokunma
+		view.zoom = 1.0
 	_refresh()
 
 
@@ -960,6 +966,8 @@ func finish():
 	if not shelf_open:
 		return
 	shelf_open = false
+	if view.zoom == 1.0 and not view.upper:
+		view.zoom = View.HOME
 	if rules.commit():
 		UIStyle.notify(box, "Masanın yeri, ne isteyeceğini belirler", "iyi")
 	_refresh()
