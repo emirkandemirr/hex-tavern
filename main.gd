@@ -278,6 +278,8 @@ var goal_how: Label
 var goal_step: Label         # "Hedef 3/8"
 var goal_count: Label        # "0/2"
 var goal_panel: PanelContainer
+var goal_open: Button        # büyüme hedefinin panosunu açar
+var path_seen := []          # bittiği söylenmiş büyüme hedefleri
 var orders_panel: Control
 var village: Node           # Scripts/Managers/village.gd: taş yol ve evler
 var village_board: Control   # Scripts/UI/village_ui.gd
@@ -373,6 +375,9 @@ func _ready():
 	army_board = preload("res://Scripts/UI/army_ui.gd").new()
 	army_board.setup(self)
 	$CanvasLayer.add_child(army_board)
+	path_seen = GameManager.PATH.filter(GameManager.path_met)
+	GameManager.village_changed.connect(_path_changed)
+	GameManager.army.changed.connect(_path_changed)
 	place_orders_panel()
 	$CanvasLayer.add_child(preload("res://Scripts/UI/feast_ui.gd").new())
 	$CanvasLayer.add_child(preload("res://Scripts/UI/week_ui.gd").new())
@@ -1602,6 +1607,12 @@ func setup_goal_ui():
 	UIStyle.ink(goal_count, 20)
 	UIStyle.title(goal_count)
 	row.add_child(goal_count)
+	goal_open = Button.new()
+	goal_open.text = "Aç"
+	UIStyle.button(goal_open, 18, "btn_main", Vector4(14, 2, 14, 4))
+	goal_open.visible = false
+	goal_open.pressed.connect(_open_goal)
+	row.add_child(goal_open)
 	var curl = Control.new()      # parşömenin kıvrık köşesi boş kalsın
 	curl.custom_minimum_size.x = 4
 	row.add_child(curl)
@@ -1612,7 +1623,7 @@ func setup_goal_ui():
 		layer.add_child(n)
 		gp.resized.connect(func(): n.position = gp.position + Vector2(10 if x == 0.0 else gp.size.x - 34, 9))
 
-	win_label = UIStyle.text("Bütün hedefler tamam!", 32, false, true)
+	win_label = UIStyle.text("Hanın ayakta!", 32, false, true)
 	win_panel = PanelContainer.new()
 	UIStyle.panel(win_panel, "sign")
 	win_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1686,6 +1697,36 @@ func place_orders_panel():
 	if orders_panel != null:
 		orders_panel.position.y = goal_panel.position.y + goal_panel.size.y + 10.0
 
+var path_stale := false
+
+func _path_changed():
+	if not path_stale:
+		path_stale = true
+		_check_path.call_deferred()
+
+# Biten büyüme hedefini bir kez söyler, paneli yeniler
+func _check_path():
+	path_stale = false
+	var names := []
+	for p in GameManager.PATH:
+		if not p in path_seen and GameManager.path_met(p):
+			path_seen.append(p)
+			names.append(p["text"])
+	if not names.is_empty() and GameManager.goals_done():
+		tips.notify("Hedef tamam: " + ", ".join(names), "iyi")
+		play_sfx("chime")
+	update_goal_ui()
+
+func _open_goal():
+	if get_tree().paused or GameManager.week_flow_pending():
+		return
+	match GameManager.path_next().get("opens", ""):
+		"village":
+			if not village_board.visible: village_board.toggle()
+		"army":
+			if not army_board.visible: army_board.toggle()
+		"walls": army_board.show_page("walls")
+
 func set_goal_text(title: String, how: String, step: String, count: String, ratio: float):
 	var cut = how.rfind(" ")      # son iki kelime ayrılmasın: tek kelime alt satıra düşmesin
 	if cut > 0:
@@ -1704,16 +1745,25 @@ func set_goal_text(title: String, how: String, step: String, count: String, rati
 func update_goal_ui():
 	if goal_label == null:
 		return
+	var next: Dictionary = GameManager.path_next() if GameManager.goals_done() else {}
+	goal_open.visible = not next.is_empty()
 	if GameManager.goals_done():
-		goal_bar.set_meta("steps", GameManager.FEAST_TARGET)
 		var fame = mini(GameManager.feast_stars, GameManager.FEAST_TARGET)
-		set_goal_text("Şöhret: %d/%d yıldız" % [fame, GameManager.FEAST_TARGET],
-			"Hafta sonunda bir şölen daveti seç. İstenen birayı ve malı hafta bitmeden ver.", "", "", float(fame) / GameManager.FEAST_TARGET)
+		if not next.is_empty():
+			var part = GameManager.PATH.filter(func(p): return p["part"] == next["part"])
+			var now = mini(GameManager.path_progress(next["id"]), next["target"])
+			goal_bar.set_meta("steps", next["target"] if next["target"] <= 14 else 5)
+			set_goal_text(next["text"], next["how"], "%s %d/%d" % [next["part"], part.filter(GameManager.path_met).size() + 1, part.size()],
+				"%d/%d" % [now, next["target"]], float(now) / next["target"])
+		else:
+			goal_bar.set_meta("steps", GameManager.FEAST_TARGET)
+			set_goal_text("Şöhret: %d/%d yıldız" % [fame, GameManager.FEAST_TARGET],
+				"Hafta sonunda bir şölen daveti seç. İstenen birayı ve malı hafta bitmeden ver.", "", "", float(fame) / GameManager.FEAST_TARGET)
 		if win_seen:
 			return
 		win_seen = true
 		var secs = int(GameManager.stats["play_time"])
-		win_text.text = "%d dakika %d saniyede %d bira sattın, %d bölge açtın.\nTavernan açık kalıyor, istediğin kadar sürdürebilirsin." % [secs / 60, secs % 60, GameManager.stats["beers_sold"], GameManager.stats["unlocked"]]
+		win_text.text = "%d dakika %d saniyede %d bira sattın, %d bölge açtın.\nŞimdi sıra köyde: yol döşe, ev kur, hanın bir şehre dönüşsün." % [secs / 60, secs % 60, GameManager.stats["beers_sold"], GameManager.stats["unlocked"]]
 		win_panel.visible = true
 	else:
 		var g = GameManager.GOALS[GameManager.goal_index]

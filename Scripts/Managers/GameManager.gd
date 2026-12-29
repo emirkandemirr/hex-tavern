@@ -932,6 +932,7 @@ const FOUND_BEER = [60, 150, 300]            # sıradaki aşamanın şöleni
 const FOUND_HOUSES = [3, 7, 14]             # ve istediği ev
 const FOUND_DISTRICTS = 2               # şehrin istediği mahalle
 const STAGE_NAMES = ["", "Köy", "Kasaba", "Şehir"]
+var road_length: int = 0                # tavernaya bağlı yol hücresi (village.gd yazar)
 var stage: int = 0                      # 0 = han, 1 = köy, 2 = kasaba, 3 = şehir
 var houses: int = 0                     # village.gd yazar
 var road_ready := false                 # village.gd yazar
@@ -1114,6 +1115,66 @@ func check_goals():
 
 func goals_done() -> bool:
 	return goal_index >= GOALS.size()
+
+# -- BÜYÜME HEDEFLERİ -- sekiz hedeften sonra köyden sofraya giden yol. İlerleme oyunun durumundan okunur, kayda yazılmaz:
+# eski kayıt da kaldığı yerden görür. Biten hedef, sırası gelmemiş olsa da biter. opens: paneldeki düğmenin açtığı pano.
+const PATH = [
+	{"id": "road", "part": "Köy", "text": "Yolu bir işliğe bağla", "target": ROAD_NEED, "opens": "village",
+		"how": "Tavernadan 3 hücre yol döşe, yol bir işliğe değsin."},
+	{"id": "house3", "part": "Köy", "text": "3 ev kur", "target": 3, "opens": "village",
+		"how": "Evler bağlı yolun yanına kurulur. Her ev yeni işçinin bedelini düşürür."},
+	{"id": "found1", "part": "Köy", "text": "Köyün kuruluş şölenini ver", "target": 60, "opens": "village",
+		"how": "60 bira ver, tavernan köy olsun. Biriktir dersen bira şölene ayrılır."},
+	{"id": "market", "part": "Kasaba", "text": "Pazar kur", "target": 1, "opens": "village",
+		"how": "Pazar bir yemeği öne çıkarır, masalar en çok onu ister."},
+	{"id": "house7", "part": "Kasaba", "text": "7 ev kur", "target": 7, "opens": "village",
+		"how": "Yedi ev kasaba sayılır. Yer kalmadıysa yolu uzat."},
+	{"id": "found2", "part": "Kasaba", "text": "Kasabanın kuruluş şölenini ver", "target": 150, "opens": "village",
+		"how": "150 bira ver. Kasaba olunca mahalleler açılır, komşu köyler elçi yollar."},
+	{"id": "envoy", "part": "Şehir", "text": "Elçiyle anlaş", "target": 1, "opens": "army",
+		"how": "Elçi bir hafta bekler. Ticaret, ziyafet ya da savaş: başarırsan dostluk ilerler."},
+	{"id": "district", "part": "Şehir", "text": "2 mahalle kur", "target": 2, "opens": "village",
+		"how": "Haftada bir mahalle kurulur. Seçimin geri alınmaz, hanına uyanı seç."},
+	{"id": "house14", "part": "Şehir", "text": "14 ev kur", "target": 14, "opens": "village",
+		"how": "On dört eve şehir derler. Yer kalmadıysa yolu uzat."},
+	{"id": "found3", "part": "Şehir", "text": "Şehrin kuruluş şölenini ver", "target": 300, "opens": "village",
+		"how": "300 bira ver. Fıçıların dolu olduğu bir hafta seç."},
+	{"id": "gate", "part": "Sofra", "text": "Şehir kapısını kur", "target": 1, "opens": "village",
+		"how": "Kapı, tavernadan uzaktaki bağlı yola kurulur. Surlar onunla başlar."},
+	{"id": "walls", "part": "Sofra", "text": "3 sur kolu kur", "target": 3, "opens": "walls",
+		"how": "Biriken taşın yeri burası. Üç kol tamamsa kimse yolunu kesemez."},
+	{"id": "friends", "part": "Sofra", "text": "3 köyle dost ol", "target": 3, "opens": "army",
+		"how": "Elçilerle anlaş. Üçü de dost olunca Dört Köy Sofrası kurulur."},
+]
+
+func path_progress(id: String) -> int:
+	match id:
+		"road": return ROAD_NEED if stage > 0 else mini(road_length, ROAD_NEED)
+		"house3": return 3 if stage > 0 else houses
+		"house7": return 7 if stage > 1 else houses
+		"house14": return 14 if stage > 2 else houses
+		"found1": return FOUND_BEER[0] if stage > 0 else founding
+		"found2": return FOUND_BEER[1] if stage > 1 else (founding if stage == 1 else 0)
+		"found3": return FOUND_BEER[2] if stage > 2 else (founding if stage == 2 else 0)
+		"market": return int(market or stage > 1)
+		"district": return districts.size()
+		"envoy": return int(army.bonds.values().any(func(b): return b["steps"] > 0))
+		"gate": return int(gate)
+		"walls": return army.walls.size()
+		"friends": return army.VILLAGES.keys().filter(func(v): return army.friend(v)).size()
+	return 0
+
+func path_met(p: Dictionary) -> bool:
+	if p["id"] == "road":          # uzunluk yetmez, yol bir işliğe de değmeli
+		return stage > 0 or road_ready
+	return path_progress(p["id"]) >= p["target"]
+
+# Sıradaki büyüme hedefi, {} = hepsi tamam. Elçi hedefi yalnız elçi tavernadayken ya da iş sürerken gösterilir.
+func path_next() -> Dictionary:
+	for p in PATH:
+		if not path_met(p) and (p["id"] != "envoy" or army.envoy or army.deal != ""):
+			return p
+	return {}
 
 # -- KAYIT --
 const SAVE_PATH = "user://economy_save_v1.json"

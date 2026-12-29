@@ -166,7 +166,7 @@ func test_nisanlar_ve_efsane(t):
 		if not g.medal_offer.is_empty():
 			t.ok(g.medal_offer.size() == 2 and not g.medal_offer.any(func(id): return id in g.medals), "öneri sahip olunanı içermemeli")
 			g.pick_medal(g.medal_offer[0])
-		if i == 1: t.ok("Şöhret: 6/15 yıldız" == m.goal_label.text, m.goal_label.text)
+		if i == 1: t.ok(g.feast_stars == 6 and m.goal_label.text == g.PATH[0]["text"], "şölen sürerken hedef köye bakar: " + m.goal_label.text)
 	var uniq = {}
 	for id in g.medals: uniq[id] = true
 	t.ok(g.medals.size() == 3 and uniq.size() == 3, "nişanlar %s" % [g.medals])

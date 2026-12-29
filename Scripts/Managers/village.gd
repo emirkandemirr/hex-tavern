@@ -325,6 +325,7 @@ func refresh():
 	GameManager.army.barracks = places.any(func(p): return p["id"] == "barracks")
 	for i in houses.size():      # kasabada üç evden ikisi, şehirde hepsi iki kata çıkar
 		houses[i]["node"].set_meta("tall", GameManager.stage >= 3 or GameManager.stage == 2 and i % 3 != 2)
+	GameManager.road_length = linked.size()
 	GameManager.road_ready = linked.size() >= GameManager.ROAD_NEED and _reaches_work()
 	GameManager.village_changed.emit()
 	changed.emit()

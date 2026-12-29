@@ -112,3 +112,4 @@
 | 2026-12-29 | Soruldu, cevabı aşağıda: kalkan bir cephede sancağı savaş boyunca bir kez tutsun mu? Aynı oyuncuyla 3 zarda sefer 12/15/18 galibiyet %93/%44/%11, yenilgi %0/%11/%32; surlu savunma 16/19/22 galibiyet %99/%78/%31 | ekip lideri |
 | 2026-12-29 | "Bir kez tutsun": kalkanlılar bir cephede sancağı savaş boyunca bir kez tutar, 0.9.5. Sur ilk turda tutarsa kalkanın hakkı durur | kullanıcı |
 | 2026-12-29 | Ölçüm, 0.9.5 (400'er deneme, 3 zar, zarların yarısını düşünmeden koyan oyuncu), galibiyet/yenilgi: sefer 12/15/18 gücünde %90/%0, %46/%9, %10/%33; savunma 16/19/22 surlu %98/%0, %91/%1, %66/%7, sursuz %26/%17, %8/%42, %1/%63 | ölçüldü |
+| 2026-12-29 | "Hedef zincirini yap", 0.9.6: sekiz hedeften sonra Köy, Kasaba, Şehir, Sofra başlıklarında 13 hedef (`GameManager.PATH`). İlerleme durumdan okunur, kayda yazılmaz; ödül yok, denge değişmedi. Sırada önerilen: mevsimler (önce tasarımı kullanıcıya göster), sonra farklı başlangıçlar | kullanıcı |
