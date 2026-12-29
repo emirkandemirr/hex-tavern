@@ -198,7 +198,7 @@ func close():
 	if view != null:
 		view.process_mode = PROCESS_MODE_INHERIT
 	# hafta özeti bekliyorsa ya da taverna içi daha hazırlanıyorsa oyun durmuş kalır
-	get_tree().paused = GameManager.week_flow_pending() or main.holding
+	get_tree().paused = GameManager.week_flow_pending() or main.holding or main.is_reading()
 	var cam: Camera2D = main.get_node("Camera2D")
 	if get_tree().paused:
 		cam.position = cam_was[0]

@@ -92,6 +92,7 @@ func make_slip(o: Dictionary) -> Control:
 	UIStyle.button(b, 20, "card")
 	b.custom_minimum_size = Vector2(400 if o.has("vip") else 330, 58)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # liste sık yenilenir: bırakmayı beklerse tıklama kaybolur
 	b.pressed.connect(_deliver.bind(o))
 	var row = HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -18,6 +18,7 @@ func free_near(m, id: String) -> Vector2i:
 
 func put(m, id: String, c: Vector2i):
 	m.village.start(id)
+	if m.current_ghost == null: return
 	m.current_ghost.position = m.cell_to_world(c)
 	m.place_building()
 	if m.current_ghost != null: m.cancel_building()
@@ -73,6 +74,34 @@ func test_yol_ve_ev(t):
 func put_blocked(t, m):
 	m.village.start("house")
 	t.ok(m.current_ghost == null and t.gm().house_limit() == 3, "şölenden önce dördüncü ev yok")
+
+# Satır yenilenirken gizlenip gösterilirse o an basılı düğmenin tıklaması kaybolur
+func test_basiliyken_yenilenen_dugme(t):
+	var m = await quiet(t)
+	m.village_board.toggle()
+	await t.frames(3)
+	var b: Button = m.village_board.rows["road"]["btn"]
+	for c in b.pressed.get_connections(): b.pressed.disconnect(c["callable"])
+	var n := [0]
+	b.pressed.connect(func(): n[0] += 1)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down
+		e.position = b.get_global_rect().get_center(); e.global_position = e.position
+		t.root.push_input(e, true)
+		t.gm().resource_changed.emit("wood", 1)      # basılıyken işçi mal getirdi
+		await t.frames(3)
+	t.ok(n[0] == 1, "tek tık yeter: %d" % n[0])
+
+func test_yer_yoksa_nedeni(t):
+	var m = await quiet(t)
+	t.gm().add_resource("gold", 5000); t.gm().add_resource("wood", 500); t.gm().add_resource("stone", 500)
+	m.tips.notify("Tüccar geldi.")
+	m.village.start("house")      # hiç yol yok
+	t.ok(m.current_ghost == null, "konamayacak yapı ele alınmaz")
+	var said: Array = m.tips.queue.map(func(q): return q["text"]) + [m.tips.current.get("text", "")]
+	t.ok(m.tips.current.get("kind", "") == "hata", "hata sıra beklemez")
+	t.ok(said.any(func(s): return "yolun ya da başka bir evin" in s), "nedeni söylenir: %s" % [said])
 
 func test_kurulus(t):
 	var m = await quiet(t)

@@ -1,5 +1,5 @@
 extends PanelContainer
-# Tüccar: haftada bir uğrar, fazla odunu, buğdayı ve taşı alır. Kural GameManager'da (TRADER, trader_*). Oyun durmaz.
+# Tüccar: haftada bir uğrar, fazla odunu, buğdayı ve taşı alır. Kural GameManager'da (TRADER, trader_*). Kart açıkken zaman durur (main.read_time).
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const STEP := 25
@@ -15,6 +15,8 @@ func setup(p_main: Node):
 
 
 func _ready():
+	process_mode = PROCESS_MODE_ALWAYS
+	visibility_changed.connect(func(): main.read_time(self, toggle))
 	UIStyle.panel(self, "sign")
 	visible = false
 	z_index = 15
@@ -31,9 +33,10 @@ func _ready():
 	UIStyle.button(close, 19, "btn")
 	close.pressed.connect(toggle)
 	head.add_child(close)
+	v.add_child(UIStyle.text("Fazla malını altına çevirir. İstemezsen satma.", 20))
 	for id in GameManager.trader_prices():
 		v.add_child(_row(id))
-	v.add_child(UIStyle.text("Her gelişinde her maldan en çok %d alır." % GameManager.TRADER_LIMIT if GameManager.inns.now == "liman" else "Çok toplayandan çok alır: iyi haftanın %%%d'u, en az %d." % [roundi(GameManager.TRADER_SHARE * 100), GameManager.TRADER_LIMIT], 19))
+	v.add_child(UIStyle.text("Her gelişinde her maldan en çok %d alır." % GameManager.TRADER_LIMIT if GameManager.inns.now == "liman" else "En iyi haftanda topladığının %%%d'unu alır, en az %d." % [roundi(GameManager.TRADER_SHARE * 100), GameManager.TRADER_LIMIT], 19))
 	btn = Button.new()
 	btn.text = "Tüccar kapıda: mal sat"
 	UIStyle.button(btn, 19, "btn_main")

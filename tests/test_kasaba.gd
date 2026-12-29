@@ -194,3 +194,24 @@ func test_tahta(t):
 	t.ok(g.aged_next == 30, "düğme birayı ayırır")
 	b.rows["market"]["btn"].pressed.emit()
 	t.ok(g.featured in g.menu, "öne çıkan yemek tahtadan")
+
+# Mahalleye boş yer yoksa: açılabilecek yerler belli olur, biri açılınca yapı ele gelir
+func test_yer_ac_ve_kur(t):
+	var m = await town(t)
+	var g = t.gm()
+	for k in ["gold", "wood", "stone"]: g.add_resource(k, 20000)
+	g.district_offer = ["minstrels"]
+	var v = m.village
+	for i in 60:      # kurallı boş yerleri evle doldur
+		var free: Array = m.tile_map.get_used_cells().filter(func(c): return v.why("minstrels", c) == "" and m.is_tile_free(m.cell_to_world(c)))
+		if free.is_empty(): break
+		v._add_house(free[0], v.KINDS[0], v._stand(v.KINDS[0], free[0]))
+	v.refresh()
+	t.ok(not v.has_room("minstrels"), "boş yer kalmadı")
+	var spots: Array = v.room_spots("minstrels")
+	t.ok(not spots.is_empty(), "açılacak yer var")
+	v.start("minstrels")
+	t.ok(m.current_ghost == null and m.clearing and m.room_for == "minstrels", "yer açma eline gelir")
+	m.clear_resource(m.resource_at(spots[0]))
+	t.ok(not m.clearing and m.placing_id == "minstrels" and m.can_place(m.cell_to_world(spots[0])), "açılan yere kurulur")
+	m.cancel_building()

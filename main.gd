@@ -220,6 +220,7 @@ func do_unlock(cell: Vector2i, type: String):
 
 # ---- arazi açma ---- Yapı rafındaki "Araziyi aç": kaynağa tıklayınca parasıyla kaldırılır, yol ve yapıya yer açılır
 var clearing = false
+var room_for := ""      # yer açılınca kurulacak yapı; açılabilecek yerleri haritada parlar
 var cleared = []             # [x, y]: kaldırılan kaynakların hücreleri, kayda yazılır
 
 func res_cell(res: Node2D) -> Vector2i:
@@ -259,6 +260,13 @@ func clear_resource(res):
 	refresh_build_buttons()
 	clearing = GameManager.can_afford(GameManager.clear_cost(cleared.size()))      # elde kalır: arka arkaya açılır
 	save_now.call_deferred()
+	if room_for != "" and village.has_room(room_for):      # yer açıldı: yapı hemen ele gelir
+		var id := room_for
+		room_for = ""
+		clearing = false
+		tips.current = {}      # "yer yok" sözü geçti
+		tips.notify("Yer açıldı. Şimdi çerçeveli yere tıkla, yapıyı kur.", "iyi")
+		village.start(id)
 
 func remove_resource(res: Node2D):
 	for w in world_map.get_children():
@@ -674,7 +682,7 @@ func is_tile_free(target_pos: Vector2) -> bool:
 
 # Boş ve elindeki yapının kuralına uygun
 func full_text(c: Vector2i) -> String:
-	return "Burası dolu. Boş bir hex seç." if resource_at(c) == null else "Burada kaynak var. Yapı rafındaki “Araziyi aç” ile kaldırabilirsin."
+	return "Burası dolu. Boş bir altıgen seç." if resource_at(c) == null else "Burada kaynak var. Yapı rafındaki “Araziyi aç” ile kaldırabilirsin."
 
 func can_place(pos: Vector2) -> bool:
 	return (is_tile_free(pos) or placing_id == "gate") and (village == null or village.why(placing_id, world_to_cell(pos)) == "")
@@ -840,7 +848,9 @@ func setup_build_buttons():
 		setup_card(d[0], {"road": "Taş yol", "house": "Ev"}[d[1]], d[1], d[2])
 	clear_button = Button.new()
 	village_row.add_child(clear_button)
-	clear_button.pressed.connect(start_clearing)
+	clear_button.pressed.connect(func():
+		room_for = ""
+		start_clearing())
 	setup_card(clear_button, "Araziyi aç", "clear", [["gold"]])
 	for id in build_buttons:
 		setup_card(build_buttons[id], BUILDINGS[id]["name"], id, [["gold"], ["wood", "stone"]])
@@ -892,6 +902,33 @@ func hold_time(on: bool):
 	if on:
 		hold_before = get_tree().paused
 	get_tree().paused = on or hold_before or (title_screen != null and title_screen.visible)      # açılış hazırlığı biterken giriş ekranı durabilir
+
+# Misafir, yolcu ya da tüccar kartı açıkken zaman durur, arkası kararır; kartın dışına basmak kartı kapatır
+var reader := Callable()        # açık kartı kapatan işlev; boş = kart yok
+var read_veil: ColorRect
+
+func is_reading() -> bool:
+	return reader.is_valid()
+
+func read_time(panel: Control, close: Callable):
+	var on := panel.visible
+	if not on and reader != close:      # başka kart açıkken kapanan kart zamanı başlatmasın
+		return
+	reader = close if on else Callable()
+	if read_veil == null:
+		read_veil = ColorRect.new()
+		read_veil.color = Color(UIStyle.INK, 0.45)
+		read_veil.z_index = 14
+		read_veil.process_mode = Node.PROCESS_MODE_ALWAYS
+		read_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		read_veil.set_meta("floating", true)
+		read_veil.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and is_reading(): reader.call())
+		$CanvasLayer.add_child(read_veil)
+	read_veil.visible = on
+	if on:      # tıklama ağaç sırasına bakar: önce kart, sonra karartma
+		$CanvasLayer.move_child(read_veil, -1)
+		$CanvasLayer.move_child(panel, -1)
+	get_tree().paused = on or holding or GameManager.week_flow_pending() or (title_screen != null and title_screen.visible)
 
 # İçerideyken harita, kuşlar, bulutlar ve renk katmanı çizilmez; hepsi çalışmayı sürdürür
 func hide_outside(on: bool):
@@ -1753,7 +1790,7 @@ func setup_new_game_panel():
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	new_game_panel.add_child(v)
-	for t in [["Yeni oyuna başlansın mı?", 28], [{"yol": "Yol Hanı'ndaki", "borc": "Borçlu Han'daki", "dag": "Dağ Hanı'ndaki", "liman": "Liman Hanı'ndaki"}[GameManager.inns.now] + " ilerlemen silinir. Öbür hanlar kalır.\nBu geri alınamaz.", 22]]:
+	for t in [["Yeni oyuna başlansın mı?", 28], [{"yol": "Yol Hanı'ndaki", "borc": "Borçlu Han'daki", "dag": "Dağ Hanı'ndaki", "liman": "Liman Hanı'ndaki"}[GameManager.inns.now] + " oyunun baştan başlar.\nÖbür hanlar kalır, bu oyunun kopyası saklanır.", 22]]:
 		var l = UIStyle.text(t[0], t[1], false, t[1] == 28)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
@@ -1792,6 +1829,7 @@ func close_new_game_panel():
 
 func start_new_game():
 	get_tree().paused = false
+	GameManager.archive_save()
 	GameManager.reset_game()
 	GameManager.save_locked = true      # yeni sahne açılana dek
 	get_tree().reload_current_scene()

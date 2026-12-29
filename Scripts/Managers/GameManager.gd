@@ -1144,11 +1144,11 @@ const MARKET_PULL = 0.4                 # masaların bu kadarı öne çıkan yem
 const BREAD_WHEAT = 10                  # ekmek asılıyken bira bu kadar buğdaya dokunmaz
 const TOWN_CROWD = [0.0, 0.0, 5.0, 10.0]      # aşamaya göre haftada gelen fazladan masa
 const DISTRICTS = {
-	"bakers": {"name": "Fırıncılar", "text": "Tahtada bir yer daha açılır, menüye ekmek gelir: buğdaydan, beklemeden."},
-	"coopers": {"name": "Fıçıcılar", "text": "Haftada bir 30 bira ayır. Gelecek hafta %60 pahalı satılır."},
-	"carpenters": {"name": "Marangozlar", "text": "Evde, işlikte ve tavernada altın ve odun bedeli %25 düşer."},
+	"bakers": {"name": "Fırıncılar", "text": "Menüye ekmek eklenir ve menüde bir yer daha açılır."},
+	"coopers": {"name": "Fıçıcılar", "text": "Her hafta 30 bira ayırabilirsin. Ayırdığın bira gelecek hafta %60 pahalıya satılır."},
+	"carpenters": {"name": "Marangozlar", "text": "Ev, işlik ve taverna için ödediğin altın ve odun %25 azalır."},
 	"dicers": {"name": "Zarcılar", "text": "Zar masasında haftanın eli iki kat mal getirir."},
-	"minstrels": {"name": "Çalgıcılar", "text": "Her hafta sonu avantajı ya da daveti bir kez bedava yeniden çek."},
+	"minstrels": {"name": "Çalgıcılar", "text": "Hafta sonunda çıkan avantaj ya da şölen kartlarını bir kez bedava değiştirirsin."},
 }
 const DISTRICT_COST = [{"gold": 2500, "wood": 400, "stone": 200}, {"gold": 3750, "wood": 600, "stone": 300}, {"gold": 5000, "wood": 800, "stone": 400}]
 const GATE_COST = {"wood": 200, "stone": 300}
@@ -1335,27 +1335,27 @@ func goals_done() -> bool:
 # eski kayıt da kaldığı yerden görür. Biten hedef, sırası gelmemiş olsa da biter. opens: paneldeki düğmenin açtığı pano.
 const PATH = [
 	{"id": "road", "part": "Köy", "text": "Yolu bir işliğe bağla", "target": ROAD_NEED, "opens": "village",
-		"how": "Tavernadan 3 hücre yol döşe, yol bir işliğe değsin."},
+		"how": "Tavernadan 3 yol döşe. Ucu demirci, değirmen ya da keresteye değsin."},
 	{"id": "house3", "part": "Köy", "text": "3 ev kur", "target": 3, "opens": "village",
-		"how": "Evler bağlı yolun yanına kurulur. Her ev yeni işçinin bedelini düşürür."},
+		"how": "Evi bir yolun ya da evin yanına kur. Her ev yeni işçiyi ucuzlatır."},
 	{"id": "found1", "part": "Köy", "text": "Köyün kuruluş şölenini ver", "target": 60, "opens": "village",
-		"how": "60 bira ver, tavernan köy olsun. Biriktir dersen bira şölene ayrılır."},
+		"how": "“Aç”a bas, 60 bira ver. Bira tamamlanınca burası köy olur."},
 	{"id": "market", "part": "Kasaba", "text": "Pazar kur", "target": 1, "opens": "village",
-		"how": "Pazar bir yemeği öne çıkarır, masalar en çok onu ister."},
+		"how": "Kasaba için 1. şart. Tavernanın ya da bir yolun yanına kur."},
 	{"id": "house7", "part": "Kasaba", "text": "7 ev kur", "target": 7, "opens": "village",
-		"how": "Yedi ev kasaba sayılır. Yer kalmadıysa yolu uzat."},
+		"how": "Kasaba için 2. şart. Yer yoksa yolu uzat ya da “Araziyi aç”ı kullan."},
 	{"id": "found2", "part": "Kasaba", "text": "Kasabanın kuruluş şölenini ver", "target": 150, "opens": "village",
-		"how": "150 bira ver. Kasabada mahalle ve üst kat açılır, komşular elçi yollar."},
+		"how": "Kasaba için son şart. “Aç”a bas, azar azar 150 bira ver."},
 	{"id": "envoy", "part": "Şehir", "text": "Elçiyle anlaş", "target": 1, "opens": "army",
 		"how": "Elçi bir hafta bekler. Ticaret, ziyafet ya da savaş: başarırsan dostluk ilerler."},
 	{"id": "district", "part": "Şehir", "text": "2 mahalle kur", "target": 2, "opens": "village",
-		"how": "Haftada bir mahalle kurulur. Seçimin geri alınmaz, hanına uyanı seç."},
+		"how": "Şehir için 1. şart. Mahalleyi iki eve birden bitişik boş yere kur."},
 	{"id": "house14", "part": "Şehir", "text": "14 ev kur", "target": 14, "opens": "village",
-		"how": "On dört eve şehir derler. Yer kalmadıysa yolu uzat."},
+		"how": "Şehir için 2. şart. Yer yoksa yolu uzat ya da “Araziyi aç”ı kullan."},
 	{"id": "found3", "part": "Şehir", "text": "Şehrin kuruluş şölenini ver", "target": 300, "opens": "village",
-		"how": "300 bira ver. Fıçıların dolu olduğu bir hafta seç."},
+		"how": "Şehir için son şart. “Aç”a bas, azar azar 300 bira ver."},
 	{"id": "gate", "part": "Sofra", "text": "Şehir kapısını kur", "target": 1, "opens": "village",
-		"how": "Kapı, tavernadan uzaktaki bağlı yola kurulur. Surlar onunla başlar."},
+		"how": "Kapıyı, tavernadan 4 adım uzaktaki bağlı yolun üstüne kur."},
 	{"id": "walls", "part": "Sofra", "text": "3 sur kolu kur", "target": 3, "opens": "walls",
 		"how": "Biriken taşın yeri burası. Üç kol tamamsa kimse yolunu kesemez."},
 	{"id": "friends", "part": "Sofra", "text": "3 köyle dost ol", "target": 3, "opens": "army",
@@ -1569,6 +1569,11 @@ func load_game() -> Dictionary:
 	var marks = data.get("stats", {}).get("marks", {})
 	stats["marks"] = marks if marks is Dictionary else {}
 	return data
+
+# "Yeni oyun" öncekini silmez: kaydın kopyası haftasıyla yanında durur
+func archive_save():
+	if week > 1 and FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_PATH.trim_suffix(".json") + "_eski_hafta%d_%d.json" % [week, int(Time.get_unix_time_from_system())])
 
 func reset_game():
 	for p in [SAVE_PATH, TMP_PATH]:

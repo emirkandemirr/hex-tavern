@@ -47,6 +47,9 @@ func _ready():
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.visible = false
+	card.process_mode = Node.PROCESS_MODE_ALWAYS
+	card.z_index = 15      # karartmanın üstünde
+	card.visibility_changed.connect(func(): if main.has_method("read_time"): main.read_time(card, close))
 	layer.add_child(card)
 	_build_tracker()
 
@@ -177,7 +180,7 @@ static func favor_seals(count: int, total := FAVOR_MAX, size := 36) -> HBoxConta
 
 # ---------- yenileme ----------
 func _process(_delta):
-	if is_open() and get_tree().paused:
+	if is_open() and GameManager.week_flow_pending():
 		close()
 	if marks.get_child_count() > 0:
 		_place_marks()
@@ -212,8 +215,7 @@ func _place_marks():
 func refresh():
 	var time := time_text(state.get("time_left", 0.0), state.get("week_length", 1.0))
 	if is_open():
-		var stay := " Misafirler %d sn daha bekler." % maxi(0, ceili(state["stay"])) if state.has("stay") else ""
-		_put(card_time, "Hafta sonuna %s var. Birini seçersen öbürleri gider.%s" % [time, stay])
+		_put(card_time, "Birini seç, öbürleri gider. Hafta sonuna %s var. Kart açıkken zaman durur." % time)
 	var a: Dictionary = state.get("active", {})
 	tracker.visible = not a.is_empty()
 	if a.is_empty():
@@ -311,7 +313,7 @@ func _build_tracker():
 func _build_card():
 	# hedef kâğıdını ve hafta çubuğunu örtmesin; küçük pencerede ikisi de büyür
 	card.offset_left = 180 + 90 * UIStyle.small
-	card.offset_top = 104 + 70 * UIStyle.small
+	card.offset_top = 104 + 130 * UIStyle.small
 	for c in card.get_children():
 		c.hide()
 		c.queue_free()
@@ -359,7 +361,7 @@ func _offer(i: int, o: Dictionary) -> Control:
 	var paper := PanelContainer.new()
 	UIStyle.panel(paper, "invite")
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 5)
 	paper.add_child(v)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
@@ -371,11 +373,7 @@ func _offer(i: int, o: Dictionary) -> Control:
 	top.add_child(names)
 	names.add_child(UIStyle.text(o["title"], 24, true, true))
 	names.add_child(UIStyle.text(o["name"], 20, true))
-	var quote := _para(o["quote"], 20, width)
-	quote.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(quote)
-	v.add_child(_rule())
-	v.add_child(_para(o["condition"], 20, width, true))
+	v.add_child(_para(o["condition"], 20, width, true))      # önce ne istediği, sözü altta
 	var b := Button.new()
 	var choices: Array = o.get("choices", [])
 	var pick := [0]
@@ -399,6 +397,10 @@ func _offer(i: int, o: Dictionary) -> Control:
 				b.text = "Kabul et: %d" % c["value"]))
 	var bad: String = o.get("penalty", "")
 	v.add_child(_para("Süresi yok, haftalık işle birlikte yürür." if o.has("gain") else "Tutmazsa ceza yok." if bad == "" else "Tutmazsa " + bad + ".", 18, width))
+	v.add_child(_rule())
+	var quote := _para("“%s”" % o["quote"], 18, width)
+	quote.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(quote)
 	b.text = "Kabul et" if choices.is_empty() else "Önce sayı seç" if not choices[0].has("icon") else "Önce miktar seç"
 	b.disabled = not choices.is_empty()
 	UIStyle.button(b, 20)

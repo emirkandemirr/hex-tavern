@@ -64,6 +64,14 @@ func notify(metin: String, tur := "bilgi"):
 		return
 	if queue.any(func(q): return q["text"] == metin):
 		return
+	if tur == "hata":           # az önceki tıklamanın cevabı: beklemez, uzun söz uzun durur
+		if not current.is_empty() and current["kind"] != "hata":
+			queue.push_front(current)
+		current = {}
+		queue.push_front({"text": metin, "kind": tur, "id": "", "left": maxf(NOTIFY_TIME, metin.length() / 14.0)})
+		_next()
+		_trim()
+		return
 	var at := 0                 # bekleyen bildirimlerin arkasına, ipuçlarının önüne
 	while at < queue.size() and queue[at]["id"] == "": at += 1
 	queue.insert(at, {"text": metin, "kind": tur, "id": "", "left": NOTIFY_TIME})
@@ -110,7 +118,7 @@ func _next():
 	panel.reset_size()
 
 func _process(delta: float):
-	if get_tree().paused:
+	if get_tree().paused and not get_tree().current_scene.get("reader"):
 		if GameManager.week_flow_pending(): panel.visible = false
 		return
 	if GameManager.is_evening(): tip("aksam")
@@ -118,7 +126,7 @@ func _process(delta: float):
 	if not current.is_empty():
 		current["left"] -= delta
 		# arkada bildirim bekliyorsa öndeki en çok 1,2 sn durur
-		var hurry: bool = current["id"] == "" and not queue.is_empty() and queue[0]["id"] == ""
+		var hurry: bool = current["id"] == "" and current["kind"] != "hata" and not queue.is_empty() and queue[0]["id"] == ""
 		if current["left"] <= (NOTIFY_TIME - 1.2 if hurry else 0.0):
 			var ended: String = current["id"]
 			current = {}

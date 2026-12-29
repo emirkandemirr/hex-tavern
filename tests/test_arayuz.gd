@@ -203,7 +203,7 @@ func test_hata_nedenleri(t):
 	m.try_start_building("blacksmith")
 	m._process(0.0)
 	t.ok(m.hint_text(Vector2i.ZERO, null).contains("Esc: vazgeç"), "yapı ipucu")
-	for c in [[m.world_to_cell(m.get_node("WorldMap/Tavern").position + Vector2(83, 96)), "Burası dolu. Boş bir hex seç."], [Vector2i(-4, 6), "Buraya yapı kurulamaz."], [fog, "Önce elindekini yerleştir."]]:
+	for c in [[m.world_to_cell(m.get_node("WorldMap/Tavern").position + Vector2(83, 96)), "Burası dolu. Boş bir altıgen seç."], [Vector2i(-4, 6), "Buraya yapı kurulamaz."], [fog, "Önce elindekini yerleştir."]]:
 		clear_tips(m)
 		m.current_ghost.position = m.cell_to_world(c[0])
 		var e = InputEventMouseButton.new()

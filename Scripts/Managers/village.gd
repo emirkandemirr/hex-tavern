@@ -153,16 +153,16 @@ func describe(c: Vector2i) -> String:
 # Bu iş oraya neden konamaz; "" = konur. Boş yer denetimi main.is_tile_free'de.
 func why(id: String, c: Vector2i) -> String:
 	if id == "road":
-		return "" if near(c).any(func(n): return n == home() or roads.has(n)) else "Yol tavernanın yanından başlar, kesilmeden uzar."
+		return "" if near(c).any(func(n): return n == home() or roads.has(n)) else "Yolu tavernanın ya da başka bir yolun yanına döşe."
 	if id == "house":
 		var ok := near(c).any(func(n): return roads.has(n) or not (house_at(n).is_empty() or house_at(n) == moving))
-		return "" if ok else "Ev bir yolun ya da başka bir evin yanına kurulur."
+		return "" if ok else "Evi bir yolun ya da başka bir evin yanına kur."
 	if id == "gate":      # yolun üstünde durur, hücre kaplamaz
-		return "" if linked.has(c) and ring(c) == GATE_RING else "Kapı, tavernadan %d hücre uzaktaki bağlı yola kurulur." % GATE_RING
+		return "" if linked.has(c) and ring(c) == GATE_RING else "Kapıyı, tavernaya bağlı yolun %d adım uzaktaki parçasına kur." % GATE_RING
 	if id == "market":
 		if c in front():
 			return "Tavernanın önü meydan kalsın. Pazarı onun yanına kur."
-		return "" if near(c).any(func(n): return linked.has(n) or n in front()) else "Pazar meydana ya da yola komşu olur."
+		return "" if near(c).any(func(n): return linked.has(n) or n in front()) else "Pazarı tavernanın önündeki meydanın ya da bir yolun yanına kur."
 	if GameManager.WORKS.has(id):
 		var farms := get_tree().get_nodes_in_group("resources").filter(func(r): return r.resource_type == "wheat").map(func(r): return main.global_to_cell(r.get_node("Sprite2D").global_position))
 		var ok := near(c).any(func(n): return linked.has(n) or not house_at(n).is_empty() or n in farms)
@@ -170,7 +170,7 @@ func why(id: String, c: Vector2i) -> String:
 	if id == "barracks":
 		return "" if near(c).any(func(n): return linked.has(n) or not house_at(n).is_empty()) else "Kışla bağlı bir yolun ya da bir evin yanına kurulur."
 	if PLACES.has(id):
-		return "" if near(c).filter(func(n): return not house_at(n).is_empty()).size() >= 2 else "Mahalle en az iki eve komşu olur."
+		return "" if near(c).filter(func(n): return not house_at(n).is_empty()).size() >= 2 else "Mahalleyi iki eve birden bitişik boş bir altıgene kur."
 	return ""
 
 
@@ -219,9 +219,38 @@ func start(id: String):
 			GameManager.start_work(id)
 			_work_begins(id)
 		return
+	if not has_room(id):
+		var spots := room_spots(id)
+		main.error(no_room(id))
+		if not spots.is_empty() and GameManager.can_afford(GameManager.clear_cost(main.cleared.size())):
+			main.start_clearing()
+			main.room_for = id if main.clearing else ""
+		return
 	if main.is_menu_open:
 		main.toggle_build_menu()
 	_ghost(id)
+
+
+func has_room(id: String) -> bool:
+	if id == "gate" or id == "road" and not roads.is_empty():      # yol eldeyken döşeli yol sökülür
+		return true
+	return main.tile_map.get_used_cells().any(func(c): return why(id, c) == "" and main.is_tile_free(main.cell_to_world(c)))
+
+
+# Kaynağı kaldırılırsa yapının sığacağı hücreler
+func room_spots(id: String) -> Array:
+	return main.tile_map.get_used_cells().filter(func(c):
+		return why(id, c) == "" and main.resource_at(c) != null and main.why_clear(main.resource_at(c)) == "")
+
+
+# Kurallı boş yer kalmadıysa: neden ve ne yapmalı
+func no_room(id: String) -> String:
+	var fix := "Çerçeveli yerlerden birine tıkla, %d altına boşalt." % GameManager.clear_cost(main.cleared.size())["gold"]
+	if room_spots(id).is_empty():
+		fix = "Yer açmak için bir eve tıkla, onu bedava taşı."
+	if GameManager.DISTRICTS.has(id):
+		return "%s için boş yer yok: iki eve birden bitişik olmalı. %s" % [GameManager.DISTRICTS[id]["name"], fix]
+	return why(id, Vector2i(-99, -99)).trim_suffix(".") + ", ama orada boş yer kalmadı. " + fix
 
 
 func _ghost(id: String):

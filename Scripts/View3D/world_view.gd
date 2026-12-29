@@ -87,6 +87,7 @@ var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
 var grounds := {}         # "grass"/"fog"/toprak kaynak no/çeşit modeli -> MultiMeshInstance3D
 var lawn := {}            # hücre -> çim çeşidi (setup_lawn)
 var traces := {}          # kaynak türü -> MultiMeshInstance3D (sisteki iz)
+var room_seen := ""
 var free_cells: MultiMeshInstance3D    # yapı koyarken kurulabilir hücreler
 var place_mark: MeshInstance3D         # hayaletin altındaki hücre
 var mat_ghost: StandardMaterial3D
@@ -682,11 +683,20 @@ func hex_ring(inner: float, outer: float) -> Mesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
+func show_cells(cells: Array):
+	free_cells.multimesh.instance_count = cells.size()
+	for i in cells.size():
+		free_cells.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, cell_pos(cells[i]) + Vector3(0, 0.03, 0)))
+
 func sync_placement():
 	var g = main.current_ghost
 	if not is_instance_valid(g):
 		g = null
 	if g == null:
+		var need: String = main.room_for if main.clearing else ""
+		if need != room_seen:
+			room_seen = need
+			show_cells(main.village.room_spots(need) if need != "" else [])
 		if ghost_seen != null or place_mark.visible:
 			ghost_seen = null
 			place_mark.visible = false
@@ -699,9 +709,8 @@ func sync_placement():
 		for c in tile_map.get_used_cells():
 			if main.can_place(main.cell_to_world(c)):
 				cells.append(c)
-		free_cells.multimesh.instance_count = cells.size()
-		for i in cells.size():
-			free_cells.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, cell_pos(cells[i]) + Vector3(0, 0.03, 0)))
+		room_seen = ""
+		show_cells(cells)
 	var cell: Vector2i = main.world_to_cell(g.position)
 	if cell != ghost_cell:
 		ghost_cell = cell

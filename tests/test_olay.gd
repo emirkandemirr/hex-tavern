@@ -134,3 +134,32 @@ func test_dugmeler_sigar(t):
 			if c.is_visible_in_tree(): bottom = maxf(bottom, c.get_global_rect().end.y)
 		t.ok(bottom < 822, "%s siparişler %d'e iniyor" % [size, bottom])
 	t.root.size = Vector2i(1920, 1080)
+
+# Kart açıkken zaman durur, dışına basınca kapanıp yürür
+func test_kart_zamani_durdurur(t):
+	var m = await t.open_game()
+	var g = t.gm()
+	t.paused = false
+	g.week = g.TRADER_WEEK
+	g.week_time = g.TRADER_TIME[0] + 5.0
+	m.trader_panel.toggle()
+	await t.frames(3)
+	t.ok(m.trader_panel.visible and t.paused, "tüccar kartı zamanı durdurur")
+	var at: float = g.week_time
+	await t.frames(10)
+	t.ok(g.week_time == at, "tüccar beklerken gitmez")
+	var b: Button = m.trader_panel.rows["wood"]["one"]
+	var hit := [0]
+	b.pressed.connect(func(): hit[0] += 1)
+	await tap(t, b.get_global_rect().get_center())
+	t.ok(hit[0] == 1 and m.trader_panel.visible, "karartma kartın düğmesini yutmaz")
+	await tap(t, Vector2(960, 1050))
+	t.ok(not m.trader_panel.visible and not t.paused, "dışına basınca kapanır, zaman yürür")
+
+func tap(t, p: Vector2):
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down
+		e.position = p; e.global_position = p
+		t.root.push_input(e, true)
+		await t.frames(2)

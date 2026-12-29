@@ -8,7 +8,9 @@ var title: Label
 var list: GridContainer      # dörtten çok satır iki sütuna dizilir
 var rows := {}               # iş -> {state, btn}
 var note: Label
+var path: Label              # sıradaki aşama için ne gerekiyor, ne tamam
 var stale := true
+var used := {}               # bu yenilemede görünen satırlar
 
 
 func setup(p_main: Node):
@@ -33,18 +35,21 @@ func _ready():
 	UIStyle.button(close, 19, "btn")
 	close.pressed.connect(toggle)
 	head.add_child(close)
+	path = UIStyle.text("", 21, false, true)
+	path.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(path)
 	list = GridContainer.new()
 	list.add_theme_constant_override("h_separation", 12)
 	list.add_theme_constant_override("v_separation", 10)
 	v.add_child(list)
-	list.add_child(_row("road", "road", "Taş yol", "“Çamurdan bıktım. Kapına kadar bir yol olsa her hafta gelirim.”"))
-	list.add_child(_row("house", "house", "Yerleşen aileler", "“Üç aileyiz, yan yana ev arıyoruz.”"))
-	list.add_child(_row("market", "market", "Pazar yeri", "“Dört malın dördünü de bulsam tezgâhı buraya kurarım.”"))
-	list.add_child(_row("barracks", "barracks", "Kışla", "“Köyün gençleri boş duruyor. Bir çatı ver, kalkan tutsunlar.”"))
-	list.add_child(_row("gate", "gate", "Şehir kapısı", "“Şehir dediğin kapısından belli olur.”"))
+	list.add_child(_row("road", "road", "Taş yol", "Taverna kapısından başla, yan yana 3 yol döşe. Ucu demirciye, değirmene ya da keresteye değsin."))
+	list.add_child(_row("house", "house", "Evler", "Evi bir yolun ya da başka bir evin yanına kur."))
+	list.add_child(_row("market", "market", "Pazar yeri", "Tavernanın yanına ya da bir yolun yanına kur. Seçtiğin yemeği müşteriler daha çok ister."))
+	list.add_child(_row("barracks", "barracks", "Kışla", "Asker toplamanı sağlar. Bir yolun ya da evin yanına kur."))
+	list.add_child(_row("gate", "gate", "Şehir kapısı", "Tavernaya bağlı yolun 4 adım uzaktaki parçasına kur. Sonra sur yapabilirsin."))
 	for id in GameManager.WORKS:
 		list.add_child(_row(id, id, GameManager.WORKS[id]["name"], GameManager.WORKS[id]["text"]))
-	list.add_child(_row("feast", "beer", "Kuruluş şöleni", "Herkes tavernanda içer, bira senden."))
+	list.add_child(_row("feast", "beer", "Kuruluş şöleni", "Son adım budur. Birayı azar azar verebilirsin."))
 	for id in GameManager.DISTRICTS:
 		list.add_child(_row(id, id, GameManager.DISTRICTS[id]["name"], GameManager.DISTRICTS[id]["text"]))
 	note = UIStyle.text("", 19)
@@ -111,7 +116,7 @@ func _press(id: String):
 					visible = false
 				main.save_now.call_deferred()
 			elif not g.can_found():
-				main.error("Önce yukarıdaki işleri bitir.")
+				main.error("Önce %s Sonra bira verirsin." % path_text().get_slice(": ", 1))
 			else:
 				g.founding_hold = not g.founding_hold
 				UIStyle.sfx(self, "collect", -10.0)
@@ -137,7 +142,7 @@ func _press(id: String):
 				main.error("Fıçıda bira var, haftayı bekle." if g.aged_next > 0 else "Ayıracak %d bira yok." % g.AGED_BEER)
 			return
 	main.village.start(id)
-	if main.current_ghost != null:
+	if main.current_ghost != null or main.clearing:
 		visible = false
 
 
@@ -148,6 +153,7 @@ func _cost(cost: Dictionary) -> String:
 # state: satırın son sözü, btn: düğme yazısı ("" = düğme yok), off: şimdi basılamaz görünür
 func _show(id: String, state: String, btn := "", off := false):
 	var r: Dictionary = rows[id]
+	used[id] = true
 	r["slip"].visible = true
 	r["state"].text = state
 	r["state"].visible = state != ""
@@ -156,10 +162,18 @@ func _show(id: String, state: String, btn := "", off := false):
 	UIStyle.set_kind(r["btn"], "btn_main", off)
 
 
+func path_text() -> String:
+	var g := GameManager
+	if g.stage >= g.FOUND_BEER.size():
+		return ""
+	var done := func(now: int, need: int) -> String: return "tamam" if now >= need else "%d/%d" % [now, need]
+	var first: String = ["yol " + ("tamam" if g.road_ready else "eksik"), "pazar " + ("tamam" if g.market else "eksik"), "mahalle " + done.call(g.districts.size(), g.FOUND_DISTRICTS)][g.stage]
+	return "%s olmak için: %s, ev %s, bira %s." % [["Köy", "Kasaba", "Şehir"][g.stage], first, done.call(g.houses, g.FOUND_HOUSES[g.stage]), done.call(g.founding, g.found_beer())]
+
+
 func refresh():
 	var g := GameManager
-	for id in rows:
-		rows[id]["slip"].visible = false
+	used.clear()
 	title.text = ["Köy kuruluyor", "Köy", "Kasaba", "Şehir"][g.stage]
 	if g.stage == 0:
 		var n: int = main.village.linked.size()
@@ -172,7 +186,6 @@ func refresh():
 	if next:
 		var need: int = g.FOUND_HOUSES[g.stage]
 		_show("house", "Ev: %d/%d" % [g.houses, need], "Kur" if g.houses < g.house_limit() else "", not g.can_afford(g.house_cost()))
-	rows["house"]["quote"].text = "“Üç aileyiz, yan yana ev arıyoruz.”" if g.stage == 0 else "“Kardeşimgil de gelecek. Yedi ev olsak kasaba sayılırız.”" if g.stage == 1 else "“Duyan geliyor. On dört eve şehir derler.”"
 	rows["market"]["quote"].visible = not g.market
 	if g.market:
 		_show("market", "Öne çıkan: %s. Masaların %%%d'ı onu ister." % [g.dish_name(g.featured), roundi(g.MARKET_PULL * 100)], "Değiştir", g.menu.size() < 2)
@@ -220,12 +233,15 @@ func refresh():
 		_show(id, "Gelecek hafta kurulabilir" if wait else _cost(g.district_cost()), "Kur", wait or not g.can_afford(g.district_cost()))
 	note.text = "Nüfus %d. Her ev yeni işçinin bedelini düşürür" % g.population()
 	note.text += ": şimdi %d altın, evsiz %d olurdu." % [g.worker_cost(), g.worker_cost(0)] if g.worker_cost() < g.worker_cost(0) else "."
-	if g.stage == 2 and not next:
-		note.text += " Şehir için iki mahalle, on dört ev ve %d bira gerekir." % g.found_beer()
+	path.text = path_text()
+	path.visible = path.text != ""
 	if not g.district_offer.is_empty():
-		note.text += " En çok %d mahalle kurarsın, seçimin geri alınmaz." % g.DISTRICT_MAX[g.stage]
+		note.text += " Mahalle, iki eve birden bitişik boş yere kurulur. En çok %d mahalle kurabilirsin, seçimin geri alınmaz." % g.DISTRICT_MAX[g.stage]
 	elif g.stage > 0:
 		note.text += " Yapıya tıklarsan bedava taşırsın."
+	for id in rows:      # satır gizlenip yeniden gösterilmez: o an basılı düğmenin tıklaması kaybolurdu
+		if not used.has(id):
+			rows[id]["slip"].visible = false
 	var count := rows.values().filter(func(r): return r["slip"].visible).size()
 	list.columns = 2 if count > 4 else 1
 	note.custom_minimum_size.x = 660 * list.columns

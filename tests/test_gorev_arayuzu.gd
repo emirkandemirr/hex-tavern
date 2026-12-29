@@ -68,13 +68,13 @@ func test_kart(t):
 		await t.frames(4)
 		var board: Rect2 = q.card.get_child(-1).get_global_rect()
 		t.ok(Rect2(Vector2.ZERO, q.card.get_viewport_rect().size).encloses(board), "%s: kart ekrana sığmalı %s" % [size, board])
-		t.ok(not board.intersects(m.goal_panel.get_global_rect()), "%s: kart hedef kâğıdını örtmemeli" % size)
+		t.ok(not board.intersects(m.goal_panel.get_global_rect()), "%s: kart hedef kâğıdını örtmemeli %s %s" % [size, board, m.goal_panel.get_global_rect()])
 		var zoom: float = size.y / 1080.0
 		var least := 99.0
 		for l in q.card.find_children("*", "Label", true, false):
 			least = minf(least, l.get_theme_font_size("font_size") * zoom)
 		t.ok(least >= 15.9, "%s: en küçük yazı %.1f px" % [size, least])
-	t.ok(not m.get_tree().paused, "kart oyunu durdurmamalı")
+	t.ok(m.get_tree().paused, "kart açıkken zaman durur")
 	t.ok("4 gün" in q.card_time.text, "kalan süre: " + q.card_time.text)
 	var wait_btn = buttons(q.card, "Önce sayı seç")
 	t.ok(wait_btn.size() == 1 and wait_btn[0].disabled, "sayı seçmeden kabul edilmemeli")
@@ -83,6 +83,7 @@ func test_kart(t):
 	pick[1].pressed.emit()
 	t.ok(not wait_btn[0].disabled, "sayı seçilince kabul açılmalı")
 	wait_btn[0].pressed.emit()
+	t.ok(not m.get_tree().paused, "kart kapanınca zaman yürür")
 	t.ok(got == [[2, 10]] and not q.is_open(), "seçim bildirilmeli: %s" % [got])
 	q.open()
 	q.set_state(state())
@@ -95,10 +96,11 @@ func test_hafta_sonu_karti_kapatir(t):
 	var q = quest(m)
 	q.set_state(state({"offers": offers()}))
 	q.open()
-	m.get_tree().paused = true
+	t.gm().week_pending = true
 	await t.frames(2)
+	t.gm().week_pending = false
 	m.get_tree().paused = false
-	t.ok(not q.is_open(), "oyun durunca kart kapanmalı")
+	t.ok(not q.is_open(), "hafta özeti gelince kart kapanmalı")
 
 func test_takip_fisi(t):
 	var m = await t.open_game()

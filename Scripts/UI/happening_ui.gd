@@ -1,5 +1,5 @@
 extends PanelContainer
-# Mevsim olayının kartı: kapıdaki kişi, sözü ve iki seçenek. Kural Scripts/Managers/happenings.gd'de. Oyun durmaz.
+# Mevsim olayının kartı: kapıdaki kişi, sözü ve iki seçenek. Kural Scripts/Managers/happenings.gd'de. Kart açıkken zaman durur (main.read_time).
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const QuestUI = preload("res://Scripts/UI/quest_ui.gd")
@@ -17,6 +17,8 @@ func setup(p_main: Node):
 
 
 func _ready():
+	process_mode = PROCESS_MODE_ALWAYS
+	visibility_changed.connect(func(): main.read_time(self, toggle))
 	UIStyle.panel(self, "sign")
 	visible = false
 	z_index = 15
@@ -59,7 +61,7 @@ func _build():
 	head.add_child(close)
 	for k in ["a", "b"]:
 		box.add_child(_choice(k, e[k]))
-	box.add_child(UIStyle.text("Birini seçersin. Seçmezsen öğleden sonra yollarına giderler.", 18))
+	box.add_child(UIStyle.text("Birini seçebilirsin. İstemezsen kapat, ceza yok. Bu kart açıkken zaman durur.", 18))
 
 
 func _choice(k: String, title: String) -> Control:
@@ -75,7 +77,7 @@ func _choice(k: String, title: String) -> Control:
 	mid.add_theme_constant_override("separation", 0)
 	row.add_child(mid)
 	mid.add_child(UIStyle.text(title, 22, true, true))
-	var gain := UIStyle.text(h.words(k), 19, true)
+	var gain := UIStyle.text(h.words(k) + (" Hatırla hafta sonundaki kartları değiştirirsin." if "hatır" in h.words(k) else ""), 19, true)
 	gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gain.custom_minimum_size.x = 440
 	mid.add_child(gain)
