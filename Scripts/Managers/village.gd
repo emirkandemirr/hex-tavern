@@ -237,7 +237,7 @@ func _ghost(id: String):
 func place():
 	var id: String = main.placing_id
 	var c: Vector2i = main.world_to_cell(main.current_ghost.position)
-	var bad := why(id, c) if id == "gate" or main.is_tile_free(main.current_ghost.position) else "Burası dolu. Boş bir hex seç."
+	var bad: String = why(id, c) if id == "gate" or main.is_tile_free(main.current_ghost.position) else main.full_text(c)
 	if bad != "":
 		main.error(bad)
 		return

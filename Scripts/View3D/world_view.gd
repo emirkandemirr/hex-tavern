@@ -74,12 +74,15 @@ var cam2d: Camera2D
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
+var back_mat: ShaderMaterial
 var tavern_light: OmniLight3D
 var feasting := false     # şölen sürüyor: taverna gündüz de ışıklı
 var feast_glow := 0.0     # 0..1, yumuşak geçiş; kabul anında kısa süre 1'i aşar
 var mat_palette: StandardMaterial3D
 var mat_glow: StandardMaterial3D
 var mat_fog: StandardMaterial3D
+var mat_land: StandardMaterial3D      # zemin ve ağaçlar: mevsimle boyanan palet
+var land := preload("res://Scripts/View3D/season_palette.gd").new()
 var meshes := {}          # model adı -> Mesh
 var scenes := {}          # model adı -> PackedScene (dosya yoksa null)
 var grounds := {}         # "grass"/"fog"/toprak kaynak no/çeşit modeli -> MultiMeshInstance3D
@@ -138,9 +141,15 @@ func _ready():
 			mi.material_override = mat_fog
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif k is String and k == "tile_plaza":      # açık taş güneşte ve akşam ışığında patlamasın
-			var m: StandardMaterial3D = mat_palette.duplicate()
+			var m: StandardMaterial3D = mat_land.duplicate()
 			m.albedo_color = Color(0.74, 0.76, 0.82)
 			mi.material_override = m
+		elif k is String and k.begins_with("tile_cobble"):      # sokak taşı sıcak: üstündeki yol seçilsin
+			var m: StandardMaterial3D = mat_land.duplicate()
+			m.albedo_color = Color(1.0, 0.9, 0.74)
+			mi.material_override = m
+		elif not DIRT_MODELS.has(k) or has_model(DIRT_MODELS[k]):
+			mi.material_override = mat_land
 		add_child(mi)
 		grounds[k] = mi
 	setup_lawn()
@@ -148,6 +157,11 @@ func _ready():
 	setup_placement()
 	setup_roads()
 	setup_walls()
+	var back: CanvasItem = main.get_node_or_null("BackgroundLayer/TextureRect")
+	if back != null and back.material == null:
+		back_mat = ShaderMaterial.new()
+		back_mat.shader = preload("res://Assets/Shaders/season_back.gdshader")
+		back.material = back_mat
 	# 2D zemini gizle (veri olarak kalır)
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
@@ -175,12 +189,15 @@ func setup_materials():
 	mat_palette.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat_palette.roughness = 1.0
 	mat_palette.metallic_specular = 0.0
+	land.setup(tex)
+	mat_land = mat_palette.duplicate()
+	mat_land.albedo_texture = land.texture
 	mat_glow = mat_palette.duplicate()
 	mat_glow.emission_enabled = true
 	mat_glow.emission_texture = tex
 	mat_glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	mat_glow.emission = Color(1.0, 0.78, 0.45)
-	mat_fog = mat_palette.duplicate()
+	mat_fog = mat_land.duplicate()
 	mat_fog.albedo_color = Color(0.72, 0.72, 0.95, 0.6)
 	mat_fog.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 
@@ -247,14 +264,14 @@ func has_model(n: String) -> bool:
 		scenes[n] = load(path) if ResourceLoader.exists(path) else null
 	return scenes[n] != null
 
-func model_scene(n: String) -> Node3D:
+func model_scene(n: String, mat := mat_palette) -> Node3D:
 	has_model(n)
 	var inst: Node3D = scenes[n].instantiate()
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var m = mi.mesh.surface_get_material(s)
 			var is_glow: bool = m != null and m.resource_name.begins_with("HT_Glow")
-			mi.set_surface_override_material(s, mat_glow if is_glow else mat_palette)
+			mi.set_surface_override_material(s, mat_glow if is_glow else mat)
 	return inst
 
 func model_mesh(n: String) -> Mesh:
@@ -384,7 +401,7 @@ func setup_lawn():
 
 # ---------- sisteki kaynak izi ----------
 func setup_traces():
-	var mat := mat_palette.duplicate()
+	var mat := mat_land.duplicate()
 	mat.albedo_color = Color(0.72, 0.72, 0.95, 0.7)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	for k in TRACE_MODELS:
@@ -585,6 +602,14 @@ func streets() -> Dictionary:
 	for c in main.village.linked:
 		if main.village.ring(c) <= main.village.GATE_RING:
 			out[c] = true
+	# taşların arasında kalan işlik ve zar kulesi çim adası olmasın
+	for n in views:
+		var kind: String = views[n]["kind"]
+		if views[n]["ghost"] or n == main.current_ghost or not kind in ["building_windmill", "building_lumbermill", "building_blacksmith", "building_dice_tower"]:
+			continue
+		var c := tile_map.local_to_map(tile_map.to_local(n.get_node("Sprite2D").global_position))
+		if main.village.ring(c) <= main.village.GATE_RING and tile_map.get_surrounding_cells(c).filter(func(x): return out.has(x)).size() >= 2:
+			out[c] = true
 	return out
 
 func rebuild_town():
@@ -688,6 +713,11 @@ func sync_placement():
 func _process(delta):
 	dt = delta
 	clock += delta
+	land.tick(GameManager.seasons.now() if GameManager.seasons.on else "spring", delta)
+	mat_fog.albedo_color = Color(0.72, 0.72, 0.95, 0.6).lerp(Color(0.5, 0.52, 0.7, 0.72), land.snow)
+	if back_mat != null:
+		back_mat.set_shader_parameter("snow", land.snow)
+		back_mat.set_shader_parameter("gold", land.gold)
 	sync()
 
 func sync():
@@ -958,7 +988,7 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 			rng.seed = int(n.position.x * 7.0 + n.position.y * 13.0)
 			var a0 := rng.randf() * TAU
 			for i in 5:
-				var t := model_scene("prop_tree")
+				var t := model_scene("prop_tree", mat_land)
 				var a := a0 + i * TAU / 5.0 + rng.randf_range(-0.2, 0.2)
 				t.position = Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.46, 0.56)
 				t.rotation.y = rng.randf() * TAU
@@ -966,7 +996,7 @@ func make_view(n: Node2D, k: String) -> Dictionary:
 				t.set_meta("phase", rng.randf() * TAU)
 				root.add_child(t)
 		"wheat", "stone", "fish", "game", "grape":
-			root.add_child(model_scene(HEX_MODELS[k]))
+			root.add_child(model_scene(HEX_MODELS[k], mat_land))
 			root.scale = HEX_FIT
 		"old":
 			var s3 := new_flat(sp)

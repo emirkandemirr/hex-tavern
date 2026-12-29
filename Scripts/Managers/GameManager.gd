@@ -1174,6 +1174,13 @@ func can_turn_dice() -> bool:
 func free_reroll() -> bool:
 	return "minstrels" in districts and not minstrel_used
 
+# -- ARAZİ AÇMA -- kaynağı altınla kaldırır, hex boş araziye döner. Her seferinde pahalanır; geri alınmaz.
+const CLEAR_COST = [250, 50]        # taban, kaldırılan başına
+const CLEAR_KEEP = {"wood": 2, "wheat": 2, "stone": 2}      # oyun tıkanmasın; öbür türlerden en az 1 kalır
+
+func clear_cost(done: int) -> Dictionary:
+	return {"gold": CLEAR_COST[0] + CLEAR_COST[1] * done}
+
 # -- BÜYÜK YAPILAR -- (studio/tasarim/buyuk_isler.md B) kasabadan sonra. Üç aşama, aynı anda bir iş, her aşama bir hafta.
 # Yapım sürerken WORK_CREW işçi şantiyededir, mal toplamaz (main.assign_builders).
 const WORKS = {

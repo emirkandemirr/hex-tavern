@@ -7,6 +7,9 @@ extends RefCounted
 
 const START: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]
 const GROW: Array[Vector2i] = [Vector2i(3, 0), Vector2i(2, 1), Vector2i(3, 2), Vector2i(1, 3), Vector2i(0, 3), Vector2i(2, 3)]   # eski kayıtta ve open_next'te açılış sırası
+# Kanat: salon bitince kapının iki yanından avluya uzar. Yalnız yer açar; taverna seviyesini, yani fiyatı ve birayı değiştirmez.
+const WING: Array[Vector2i] = [Vector2i(3, 3), Vector2i(-1, 3), Vector2i(3, 4), Vector2i(0, 4)]
+const WING_COST := [{"gold": 4000, "wood": 1000, "stone": 600}, {"gold": 7000, "wood": 1800, "stone": 1000}, {"gold": 11000, "wood": 2800, "stone": 1600}, {"gold": 16000, "wood": 4000, "stone": 2400}]
 # Odalar: salon büyüyünce açılır. Kapı hücresi odanın ilk hücresiyle bedava gelir, üstüne eşya konmaz, seviye vermez.
 const GUEST: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(-2, 1), Vector2i(-2, 0)]
 const CELLAR: Array[Vector2i] = [Vector2i(4, 0), Vector2i(4, 1), Vector2i(5, 0)]
@@ -56,6 +59,7 @@ const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlang�
 
 var bank: Object
 var cells: Array[Vector2i] = []      # açılan salon hücreleri, açılış sırasıyla
+var wing: Array[Vector2i] = []       # açılan kanat hücreleri
 var rooms: Array[Vector2i] = []      # açılan oda hücreleri, açılış sırasıyla
 var hearth := HEARTH                 # ocağın hücresi
 var big_hearth := false
@@ -92,7 +96,7 @@ func is_open(c: Vector2i) -> bool:
 
 # Bütün açık hücreler: salon, odalar ve odaların kapıları
 func floor_cells() -> Array:
-	var out: Array = START + cells + rooms
+	var out: Array = START + cells + wing + rooms
 	if rooms.any(func(c): return c in GUEST):
 		out.append(GUEST_GATE)
 	if rooms.any(func(c): return c in CELLAR):
@@ -271,7 +275,21 @@ func room_cost(c: Vector2i) -> Dictionary:
 
 
 func cell_cost(c: Vector2i) -> Dictionary:
-	return next_cost() if c in GROW else room_cost(c)
+	return next_cost() if c in GROW else (wing_cost() if c in WING else room_cost(c))
+
+
+func wing_cost() -> Dictionary:
+	return bank.carved(WING_COST[mini(wing.size(), WING.size() - 1)])
+
+
+# Salonun açılmamış yerleri: önce ilk altı hücre, onlar bitince kanat
+func hall_plots() -> Array:
+	var left := GROW.filter(func(c): return not c in cells)
+	return left if not left.is_empty() else WING.filter(func(c): return not c in wing)
+
+
+func grow_cost() -> Dictionary:
+	return next_cost() if cells.size() < GROW.size() else wing_cost()
 
 
 # Fıçı istiflerinin stok sınırına kattığı bira (GameManager.beer_goal). Taslakta eski düzen geçer.
@@ -358,6 +376,7 @@ func undo() -> bool:
 	var step: Dictionary = _steps.pop_back()
 	var b: Dictionary = step["before"]
 	cells.assign(b["cells"])
+	wing.assign(b["wing"])
 	rooms.assign(b["rooms"])
 	hearth = b["hearth"]
 	big_hearth = b["big_hearth"]
@@ -375,7 +394,7 @@ func _touched() -> bool:
 
 # Adımı yazar ve bedeli keser; değişiklik bundan sonra yapılır
 func _step(cost: Dictionary, table: bool):
-	_steps.append({"before": {"cells": cells.duplicate(), "rooms": rooms.duplicate(), "hearth": hearth, "big_hearth": big_hearth, "items": items.duplicate(true), "store": store.duplicate(), "next": next}, "cost": cost, "table": table})
+	_steps.append({"before": {"cells": cells.duplicate(), "wing": wing.duplicate(), "rooms": rooms.duplicate(), "hearth": hearth, "big_hearth": big_hearth, "items": items.duplicate(true), "store": store.duplicate(), "next": next}, "cost": cost, "table": table})
 	bank.spend(cost)
 
 
@@ -392,6 +411,8 @@ func why_open(c: Vector2i) -> String:
 
 # Oda hücresinin parası dışındaki engeli
 func why_room(c: Vector2i) -> String:
+	if c in WING:
+		return "" if cells.size() == GROW.size() else "Önce salonu bitir."
 	if not c in GUEST + CELLAR:
 		return "Burası açılamaz."
 	if cells.size() < ROOM_LEVEL:
@@ -413,7 +434,7 @@ func open_cell(c: Vector2i) -> bool:
 	if not drafting or why_open(c) != "":
 		return false
 	_step(cell_cost(c), false)
-	(cells if c in GROW else rooms).append(c)
+	(cells if c in GROW else (wing if c in WING else rooms)).append(c)
 	for i in items.duplicate():      # duvarı kalkan süs depoya döner; geri al yerine asar
 		if i["id"] in WALL and not has_wall(i["c"], i["slot"]):
 			items.erase(i)
@@ -584,7 +605,7 @@ func _store(id: String, n: int):
 # ---------- kayıt ----------
 # Taslak açıkken bitmiş gibi yazılır (save_level ile birlikte): ödenen para kaybolmaz, yalnız geri alma hakkı düşer
 func to_save() -> Dictionary:
-	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
+	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "wing": wing.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
 		"items": items.map(func(i): return {"no": i["no"], "id": i["id"], "q": i["c"].x, "r": i["c"].y, "slot": i["slot"], "rot": i["rot"]})}
 
 
@@ -595,6 +616,7 @@ func save_level() -> int:
 # d boşsa (yeni oyun ve 0.6 öncesi kayıt) ilk level hücre açık, iki masa hediye. Bozuk alan atlanır, sinyal çıkmaz.
 func from_save(d: Variant, level: int):
 	cells = []
+	wing = []
 	rooms = []
 	hearth = HEARTH
 	big_hearth = false
@@ -618,6 +640,11 @@ func from_save(d: Variant, level: int):
 			var at := Vector2i(_int(c[0], -99), _int(c[1], -99))
 			if at in GROW and not at in cells:
 				cells.append(at)
+	for c in _list(d.get("wing")):
+		if c is Array and c.size() == 2:
+			var at := Vector2i(_int(c[0], -99), _int(c[1], -99))
+			if at in WING and not at in wing:
+				wing.append(at)
 	for c in _list(d.get("rooms")):
 		if c is Array and c.size() == 2 and not Vector2i(_int(c[0], -99), _int(c[1], -99)) in rooms:
 			rooms.append(Vector2i(_int(c[0], -99), _int(c[1], -99)))
@@ -660,6 +687,8 @@ func _match_level(level: int):
 	for c in GROW:
 		if cells.size() < level and not c in cells:
 			cells.append(c)
+	if cells.size() < GROW.size():
+		wing.clear()
 	var had := rooms.duplicate()      # açılamayacak oda hücresi atılır
 	rooms.clear()
 	for c in had:

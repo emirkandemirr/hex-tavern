@@ -233,6 +233,71 @@ func do_unlock(cell: Vector2i, type: String):
 	refresh_bonuses()
 	refresh_fog()
 
+# ---- arazi açma ---- Yapı rafındaki "Araziyi aç": kaynağa tıklayınca parasıyla kaldırılır, yol ve yapıya yer açılır
+var clearing = false
+var cleared = []             # [x, y]: kaldırılan kaynakların hücreleri, kayda yazılır
+
+func res_cell(res: Node2D) -> Vector2i:
+	return global_to_cell(res.get_node("Sprite2D").global_position)
+
+func why_clear(res) -> String:
+	if res == null:
+		return "Kaldırmak için bir kaynağa tıkla."
+	if token_of(res) != null:
+		return "Önce üstündeki zar jetonunu sağ tıkla geri al."
+	var left = get_tree().get_nodes_in_group("resources").filter(func(r): return r.resource_type == res.resource_type and not r.is_queued_for_deletion()).size()
+	var keep = GameManager.CLEAR_KEEP.get(res.resource_type, 1)
+	if left <= keep:
+		return "Son %s kaldırılamaz." % GameManager.ORDER_NAMES[res.resource_type].to_lower() if keep == 1 else "En az %d %s kalmalı." % [keep, GameManager.ORDER_NAMES[res.resource_type].to_lower()]
+	return "" if GameManager.can_afford(GameManager.clear_cost(cleared.size())) else missing_text(GameManager.clear_cost(cleared.size()))
+
+func start_clearing():
+	if not GameManager.can_afford(GameManager.clear_cost(cleared.size())):
+		error(missing_text(GameManager.clear_cost(cleared.size())))
+		return
+	if GameManager.token_hand != 0:
+		error("Önce elindekini yerleştir.")
+		return
+	clearing = true
+	if is_menu_open:
+		toggle_build_menu()
+
+func clear_resource(res):
+	var no = why_clear(res)
+	if no != "":
+		error(no)
+		return
+	var cost = GameManager.clear_cost(cleared.size())
+	GameManager.spend(cost)
+	var cell = res_cell(res)
+	FloatText.show(world_map, cell_to_world(cell), "-%d altın" % cost["gold"], UIStyle.GOLD_LIGHT)
+	preload("res://Scripts/FX/fx.gd").burst(world_map, cell_to_world(cell), UIStyle.CREAM, 16, 90.0, 0.3)
+	remove_resource(res)
+	cleared.append([cell.x, cell.y])
+	play_sfx("build", -4.0)
+	refresh_bonuses()
+	refresh_build_buttons()
+	clearing = GameManager.can_afford(GameManager.clear_cost(cleared.size()))      # elde kalır: arka arkaya açılır
+	save_now.call_deferred()
+
+func remove_resource(res: Node2D):
+	for w in world_map.get_children():
+		if not "target_tree" in w:
+			continue
+		if w.bekleyen_kaynak == res:
+			w.bekleyen_kaynak = null
+		if w.target_tree == res:
+			if w.current_state == w.State.HARVESTING:
+				w.yuku_al()      # ayrılan yük kaybolmasın
+			w.target_tree = null
+	res.free()
+
+func resource_at(cell: Vector2i):
+	for r in get_tree().get_nodes_in_group("resources"):
+		if res_cell(r) == cell:
+			return r
+	return null
+
 func try_unlock(cell: Vector2i):
 	var cost = unlock_cost()
 	if GameManager.resources["gold"] >= cost:
@@ -478,6 +543,9 @@ func update_hint():
 	var area = get_viewport().get_visible_rect().size
 	hint_label.position = (get_viewport().get_mouse_position() + Vector2(28, 28)).min(area - hint_label.size - Vector2(8, 8)).max(Vector2(8, 8))
 
+func accusative(type: String) -> String:
+	return {"wood": "Ağaçları", "wheat": "Tarlayı", "stone": "Taş ocağını", "fish": "Gölü", "game": "Av yerini", "grape": "Bağı"}[type]
+
 func hint_text(cell: Vector2i, res) -> String:
 	if current_ghost != null and placing_id == "road":
 		if village.roads.has(cell):
@@ -485,6 +553,9 @@ func hint_text(cell: Vector2i, res) -> String:
 		return "Sol tık: %d taşa yol döşe\nDöşeli yola tık: sök\nSağ tık veya Esc: bitir" % GameManager.road_cost()["stone"]
 	if current_ghost != null:
 		return "Sol tık: kur\nSağ tık veya Esc: vazgeç\nWASD: haritayı kaydır"
+	if clearing:
+		var no = why_clear(res)
+		return ("%s\nSağ tık veya Esc: bitir" % no) if no != "" else "%s kaldır: %d altın, geri alınmaz\nSağ tık veya Esc: bitir" % [accusative(res.resource_type), GameManager.clear_cost(cleared.size())["gold"]]
 	if turning_dice:
 		return "Bir jetona tıkla: sayısı 6 ya da 8 olur\nSağ tık veya Esc: vazgeç"
 	if GameManager.token_hand != 0:
@@ -530,9 +601,17 @@ func _unhandled_input(event):
 				elif tile_map.get_cell_source_id(gc) == -1:
 					error("Buraya yapı kurulamaz.")
 				else:
-					error("Burası dolu. Boş bir hex seç.")
+					error(full_text(gc))
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				cancel_building()
+		return
+
+	if clearing:
+		if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+			clearing = false
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			clear_resource(resource_at(global_to_cell(get_canvas_transform().affine_inverse() * event.position)))
 		return
 
 	if turning_dice:
@@ -759,6 +838,9 @@ func is_tile_free(target_pos: Vector2) -> bool:
 	return true # YER BOŞ
 
 # Boş ve elindeki yapının kuralına uygun
+func full_text(c: Vector2i) -> String:
+	return "Burası dolu. Boş bir hex seç." if resource_at(c) == null else "Burada kaynak var. Yapı rafındaki “Araziyi aç” ile kaldırabilirsin."
+
 func can_place(pos: Vector2) -> bool:
 	return (is_tile_free(pos) or placing_id == "gate") and (village == null or village.why(placing_id, world_to_cell(pos)) == "")
 
@@ -867,6 +949,7 @@ func setup_menu_info():
 	all["token"] = token_button
 	all["road"] = road_button
 	all["house"] = house_button
+	all["clear"] = clear_button
 	for id in all:
 		all[id].mouse_entered.connect(set_menu_info.bind(id))
 		all[id].mouse_exited.connect(set_menu_info.bind(""))
@@ -887,15 +970,17 @@ func info_text(id: String) -> String:
 			var tav = $WorldMap/Tavern
 			var price = roundi(GameManager.PRICE_LEVEL * 100)
 			if lv >= GameManager.MAX_TAVERN_LEVEL:
-				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. Taverna en üst seviyede." % [price * lv, tav.batch_size()]
+				return "Bütün fiyatlar %%%d yüksek, turda işlenen bira %d. %s" % [price * lv, tav.batch_size(), "Salon avluya uzar, yeni masaya yer açılır." if not GameManager.interior.hall_plots().is_empty() else "Taverna en üst seviyede."]
 			return "Yeni masaya yer açar. Bütün fiyatlar %%%d artar, turda işlenen bira %d yerine %d" % [price, tav.batch_size(), tav.batch_size() + 1]
 		"token": return "Rastgele sayılı jeton. Kule o sayıyı atınca kaynaktan +%d. Hangi sayı sık gelir: kuleye tıkla. Alınan: %d/%d" % [GameManager.TOKEN_BONUS, GameManager.tokens_bought, GameManager.MAX_TOKENS]
 	match id:
 		"road": return "Tavernadan başlar, istediğin yere uzar. Yol hücresine yapı kurulmaz. Döşeliye tıklarsan taşın geri gelir."
+		"clear": return "Seçtiğin kaynağı kaldırır, yerine yol ya da yapı kurarsın. Geri alınmaz, her seferinde pahalanır. Kaldırılan: %d" % cleared.size()
 		"house": return "3 kişi yerleşir, işçi alma bedeli düşer. Yola ya da başka eve komşu olur. Kurulu: %d/%d" % [GameManager.houses, GameManager.house_limit()]
 	return "Bir yapının üstüne gel, ne işe yaradığını gör."
 
 var village_row: HBoxContainer
+var clear_button: Button
 
 func setup_build_buttons():
 	var box = btn_build_blacksmith.get_parent()
@@ -923,6 +1008,10 @@ func setup_build_buttons():
 		village_row.add_child(d[0])
 		d[0].pressed.connect(func(): village.start(d[1]))
 		setup_card(d[0], {"road": "Taş yol", "house": "Ev"}[d[1]], d[1], d[2])
+	clear_button = Button.new()
+	village_row.add_child(clear_button)
+	clear_button.pressed.connect(start_clearing)
+	setup_card(clear_button, "Araziyi aç", "clear", [["gold"]])
 	for id in build_buttons:
 		setup_card(build_buttons[id], BUILDINGS[id]["name"], id, [["gold"], ["wood", "stone"]])
 	setup_card(tavern_button, "Taverna", "tavern", [["gold"], ["wood", "stone"]])
@@ -1052,12 +1141,13 @@ func refresh_build_buttons():
 	if tavern_button.get_meta("portrait", "tavern") != portrait:
 		tavern_button.set_meta("portrait", portrait)
 		tavern_button.get_meta("pic").texture = UIStyle.art(KIT_UI + "icon_%s.png" % portrait, CARD_PIC)
-	refresh_card(tavern_button, GameManager.tavern_upgrade_cost(), limit_text(GameManager.MAX_TAVERN_LEVEL) if maxed else "")
+	refresh_card(tavern_button, GameManager.tavern_upgrade_cost(), ("Salonu avluya uzat" if not GameManager.interior.hall_plots().is_empty() else limit_text(GameManager.MAX_TAVERN_LEVEL)) if maxed else "")
 	if interior_ui != null:
 		UIStyle.set_kind(tavern_button, "card", false)      # para yetmese de içeri girilir
 	for id in build_buttons:
 		refresh_card(build_buttons[id], building_cost(id), limit_text(GameManager.MAX_BUILDINGS) if at_limit(id) else "")
 	refresh_card(road_button, GameManager.road_cost(), "")
+	refresh_card(clear_button, GameManager.clear_cost(cleared.size()), "")
 	refresh_card(house_button, GameManager.house_cost(), limit_text(GameManager.house_limit()) if GameManager.houses >= GameManager.house_limit() else "")
 	if village_row.visible != GameManager.village_open():
 		village_row.visible = GameManager.village_open()
@@ -1911,7 +2001,7 @@ func save_now():
 	for k in wild:
 		wild_save[k] = [wild[k].x, wild[k].y]
 	GameManager.save_game({"buildings": placed_buildings, "workers": jobs, "worker_loads": loads, "unlocked": unlocked, "tokens": toks, "layout": layout, "map_seed": map_seed,
-		"wild": wild_save, "gift_cells": gift_cells, "village": village.to_save()})
+		"wild": wild_save, "gift_cells": gift_cells, "cleared": cleared, "village": village.to_save()})
 
 func _notification(what):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not (title_screen != null and title_screen.visible and title_screen.fresh):
@@ -1922,6 +2012,11 @@ func restore_from_save(save: Dictionary):
 		GameManager.building_count[id] = 0      # yapılar kurulurken yeniden sayılır
 	for u in save.get("unlocked", []):
 		do_unlock(Vector2i(int(u[0]), int(u[1])), str(u[2]))
+	for c in save.get("cleared", []):
+		var gone = resource_at(Vector2i(int(c[0]), int(c[1])))
+		if gone != null:
+			gone.free()
+			cleared.append([int(c[0]), int(c[1])])
 	for tk in save.get("tokens", []):
 		for r in get_tree().get_nodes_in_group("resources"):
 			if r.position.distance_to(Vector2(tk[0], tk[1])) < 4.0:

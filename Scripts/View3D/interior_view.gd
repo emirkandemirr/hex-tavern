@@ -458,7 +458,7 @@ func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
 # ---------- kabuk ----------
 # Yalnız değişen parçalar kurulur; yenileri yerden yükselir
 func rebuild_shell(animate := true):
-	plan = Shell.tavern(rules.cells, plots(), rules.rooms, rules.hearth)
+	plan = Shell.tavern(rules.cells + rules.wing, plots(), rules.rooms, rules.hearth)
 	var flat := hung.duplicate()      # askı gelen modülde pencere, kapı ve payanda kalkar
 	for i in rules.items + ([{"no": -1, "c": held.cell, "slot": held.slot}] if held != null else []):
 		if (i["slot"] as String).begins_with("w") and (held == null or i["no"] != held.no or i["no"] < 0):
@@ -497,7 +497,7 @@ func rebuild_shell(animate := true):
 
 # Satın alınabilir görünen hücreler
 func plots() -> Array:
-	return Rules.GROW.filter(func(c): return not c in rules.cells) + (rules.room_plots() if room_plots else [])
+	return rules.hall_plots() + (rules.room_plots() if room_plots else [])
 
 
 # Oda açılınca kapısının ve içinin ışığı yanar
@@ -746,7 +746,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var ids := {}
 	var spots := {}            # köşe ve kenar ortası -> [toplam merkez, kaç hücre]
 	var rings := {}
-	for c in Rules.START + rules.cells:
+	for c in Rules.START + rules.cells + rules.wing:
 		var o := Shell.at(c)
 		var ring := []
 		for i in 12:
@@ -788,7 +788,7 @@ func fit() -> Array:
 	var x0 := INF
 	var x1 := -INF
 	var y0 := INF
-	for c in Rules.START + Rules.GROW + rules.rooms + (rules.room_plots() if room_plots else []):
+	for c in Rules.START + Rules.GROW + rules.wing + (rules.hall_plots() if room_plots else []) + rules.rooms + (rules.room_plots() if room_plots else []):
 		var p := Shell.at(c)
 		x0 = minf(x0, p.x - W)
 		x1 = maxf(x1, p.x + W)

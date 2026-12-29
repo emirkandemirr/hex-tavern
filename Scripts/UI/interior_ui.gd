@@ -584,10 +584,16 @@ func _place():
 	var column := (feast if feast.visible else orders).get_global_rect().end.y
 	help.visible = not hold.is_empty() and column < help.position.y
 	var card := Vector2(268, 100) + Vector2(24, 0) * UIStyle.small
+	var dear: bool = rules.grow_cost()["gold"] >= 1000 and grow_card.visible      # kanadın bedeli dört, beş haneli: o kart genişler, masalar daralır
+	if dear:
+		card.x -= 20.0
 	for id in cards:
 		cards[id]["btn"].custom_minimum_size = (Vector2(118, 100) if id in Rules.WALL else Vector2(106, 100)) if id in Rules.DECOR and id != "avize" else card
 	for b in [grow_card, room_cards[0][0], room_cards[1][0]]:
 		b.custom_minimum_size = Vector2(212, 100)
+	if dear:
+		grow_card.custom_minimum_size.x = 272
+		grow_cost.size.x = 250
 	hearth_card.custom_minimum_size = Vector2(244, 100)
 	for id in Rules.PRIZES:
 		cards[id]["btn"].custom_minimum_size = Vector2(200, 100)
@@ -598,7 +604,8 @@ func _place():
 	tabs.reset_size()
 	tabs.position = shelf.position + Vector2(8, -tabs.size.y - 2)
 	var foot := EDGE + (shelf.size.y + tabs.size.y + 2 if shelf_open else BTN.y) + 12      # sekmeleri ne salon ne ipucu örter
-	view.margin = Vector4(EDGE + maxf(orders.size.x, feast.size.x if feast.visible else 0.0) + EDGE, hud.position.y + hud.size.y + 12, EDGE, foot)
+	# solda yalnız "kaç masa bekliyor" kâğıdı durur; üstteki itibar tahtası salonun hizasına inmez
+	view.margin = Vector4(EDGE + maxf(orders.more.get_combined_minimum_size().x + 40.0 if orders.more.visible else 0.0, feast.size.x if feast.visible else 0.0) + EDGE, hud.position.y + hud.size.y + 12, EDGE, foot)
 	var tips: Control = layer.get_node_or_null("Tips")
 	if tips != null:
 		tips.offset_bottom = -foot + 12 if shelf_open else 0.0      # raf kapalıyken iki düğmenin arasına iner, salonu örtmez
@@ -937,10 +944,10 @@ func _refresh():
 	var moving: bool = not hold.is_empty() and hold["no"] > Rules.HEARTH_NO      # ocak depoya kalkmaz
 	side_btn.visible = shelf_open and (moving or (hold.is_empty() and rules.can_undo()))
 	side_btn.text = "Depoya kaldır" if moving else "Geri al"
-	grow_card.visible = page == 0 and GameManager.tavern_level < GameManager.MAX_TAVERN_LEVEL and not view_plots().is_empty()
+	grow_card.visible = page == 0 and not view_plots().is_empty()
 	if grow_card.visible:
-		grow_cost.show_cost(rules.next_cost(), GameManager.resources)
-		UIStyle.set_kind(grow_card, "card", not GameManager.can_afford(rules.next_cost()))
+		grow_cost.show_cost(rules.grow_cost(), GameManager.resources)
+		UIStyle.set_kind(grow_card, "card", not GameManager.can_afford(rules.grow_cost()))
 	for i in ROOMS.size():
 		var b: Button = room_cards[i][0]
 		b.visible = page == 3 and not _room_left(i).is_empty()
@@ -973,7 +980,7 @@ func _refresh():
 		price_cost.show_cost(rules.cell_cost(picked), GameManager.resources)
 		var room := ROOMS.filter(func(r): return picked in r[1])
 		price_title.text = "Salonu büyüt" if room.is_empty() else room[0][0]
-		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1)
+		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1) if picked in Rules.GROW else "Bir masaya daha yer"
 		if not room.is_empty():
 			price_note.text = "Odayı genişletir" if room[0][1].any(func(c): return c in rules.rooms) else "Kapısıyla birlikte"
 		UIStyle.set_kind(price_btn, "btn", why != "")
@@ -988,13 +995,13 @@ func _pick(c: Vector2i):
 
 
 func view_plots() -> Array:
-	return Rules.GROW.filter(func(c): return not c in rules.cells)
+	return rules.hall_plots()
 
 
 # Raftaki kart: sıradaki arsayı gösterir, her basışta bir sonrakini. Yerini görmeden para harcanmaz.
 func _on_grow():
 	put_back()
-	var free := view_plots().filter(func(c): return rules.why_open(c) == "" or not GameManager.can_afford(rules.next_cost()))
+	var free := view_plots().filter(func(c): return rules.why_open(c) == "" or not GameManager.can_afford(rules.grow_cost()))
 	if free.is_empty():
 		return
 	_pick(free[(free.find(picked) + 1) % free.size()])
@@ -1045,6 +1052,8 @@ func _on_open_cell():
 		UIStyle.sfx(self, "build")
 		if c in Rules.GROW:
 			UIStyle.notify(box, "Bitti deyince taverna büyür")
+		elif c in Rules.WING:
+			UIStyle.notify(box, "Salon avluya uzadı. Masanı koy, sonra Bitti de")
 		else:
 			page = 3      # sıradaki iş: odanın eşyası
 			_refresh()

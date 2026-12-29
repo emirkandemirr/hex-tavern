@@ -289,6 +289,9 @@ func hoard():
 # Salon bitince: sıradaki oda hücresi, sonra yatak ve istif. Haftanın son üçte birinde şölenin altını kasada bırakır.
 func room() -> bool:
 	if g.tavern_level < g.MAX_TAVERN_LEVEL: return false
+	if OS.get_environment("KANAT") != "0" and g.stage >= 1 and g.interior.wing.size() < 4 and g.can_afford(g.interior.wing_cost()) and g.resources["gold"] > g.interior.wing_cost()["gold"] + 3000:
+		g.interior.begin(); g.interior.open_cell(g.interior.hall_plots()[0]); g.interior.commit()
+		print("  KANAT %d hafta %d" % [g.interior.wing.size(), g.week]); return true
 	var keep: int = g.make_feast(3, "wood", 6)["gold"] if g.week >= g.FEAST_FIRST_WEEK and g.week_progress() > 0.66 else 0
 	var i = g.interior
 	var rich := func(cost: Dictionary): return g.can_afford(cost) and g.resources["gold"] >= keep + cost["gold"]
@@ -483,7 +486,7 @@ func trade():
 func table() -> bool:
 	var i = g.interior
 	if not g.can_afford(i.item_cost("masa_altigen")) or i.order_tables().size() >= TABLES_WANTED: return false
-	for c in i.START + i.cells:
+	for c in i.START + i.cells + i.wing:
 		if i.why_place("masa_altigen", c) == "":
 			i.begin(); i.place("masa_altigen", c, 0); i.commit()
 			return true

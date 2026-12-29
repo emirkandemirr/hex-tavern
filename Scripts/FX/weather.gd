@@ -1,6 +1,6 @@
 extends Node2D
 # Mevsimin havası: ilkbaharda taç yaprağı, sonbaharda yaprak, kışın kar. Yazın boş (akşam ateş böcekleri var).
-# Görünen alanın üstünden süzülür; zemin ve binalar değişmez. Renkler art/palette.json'dan.
+# Görünen alanın üstünden süzülür; zemini season_palette.gd boyar. Renkler art/palette.json'dan.
 
 const KINDS := {
 	"spring": {"amount": 26, "life": 9.0, "fall": 42.0, "size": [1.1, 1.7], "spin": 70.0, "colors": ["f2efe0", "e3b58a", "e8d8b0"]},

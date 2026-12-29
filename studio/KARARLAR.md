@@ -123,3 +123,5 @@
 | 2026-12-29 | "Şölenlerle başla": büyük yapılar tasarımı onaylandı, denk şölen ve görev 0.9.11. Paylar ölçümle ayarlandı (`buyuk_isler.md`) | kullanıcı |
 | 2026-12-29 | "Su Kemeri'ne geç": büyük yapıların 2. dilimi 0.9.12 | kullanıcı |
 | 2026-12-29 | Büyük yapıların 3. dilimi bekler; önce hız ("tam ekranda hasat zamanı kasıyor") | kullanıcı |
+| 2026-12-29 | Yerler mevsimle değişsin; kaynak para karşılığı kaldırılabilsin; tavernanın içi büyümeye devam etsin (0.9.14) | kullanıcı |
+| 2026-12-29 | Karlı ve sonbahar tonları paletin renklerinden karışım; kanat fiyatı/seviyeyi artırmaz, yalnız masa yeri açar | lider |
