@@ -125,3 +125,4 @@
 | 2026-12-29 | Büyük yapıların 3. dilimi bekler; önce hız ("tam ekranda hasat zamanı kasıyor") | kullanıcı |
 | 2026-12-29 | Yerler mevsimle değişsin; kaynak para karşılığı kaldırılabilsin; tavernanın içi büyümeye devam etsin (0.9.14) | kullanıcı |
 | 2026-12-29 | Karlı ve sonbahar tonları paletin renklerinden karışım; kanat fiyatı/seviyeyi artırmaz, yalnız masa yeri açar | lider |
+| 2026-12-29 | Avlu masalarının kazancı "biraz kısılsın": gelir artışı %29 yerine ~%18 (0.9.15) | kullanıcı |

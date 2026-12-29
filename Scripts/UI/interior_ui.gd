@@ -980,7 +980,7 @@ func _refresh():
 		price_cost.show_cost(rules.cell_cost(picked), GameManager.resources)
 		var room := ROOMS.filter(func(r): return picked in r[1])
 		price_title.text = "Salonu büyüt" if room.is_empty() else room[0][0]
-		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1) if picked in Rules.GROW else "Bir masaya daha yer"
+		price_note.text = "Seviye %d olur" % (rules.cells.size() + 1) if picked in Rules.GROW else "Avlu masası %%%d az öder" % roundi((1.0 - Rules.WING_PAY) * 100)
 		if not room.is_empty():
 			price_note.text = "Odayı genişletir" if room[0][1].any(func(c): return c in rules.rooms) else "Kapısıyla birlikte"
 		UIStyle.set_kind(price_btn, "btn", why != "")
@@ -1142,7 +1142,7 @@ func _show_hold():
 	var why := _why(hold["id"], hover, hold["no"], _slot(hold["id"]))
 	view.hover_held(hover, view.fit_turn(hold["id"], hover, hold["turn"]), _slot(hold["id"]))
 	_ring_at(hover, OK_RING if why == "" else BAD_RING)
-	sign_text.text = why if why != "" else (KINDS[rules.table_kind(hover)] if hold["id"] in Rules.TABLES else ("Yanındaki masalar şen olur" if hold["id"] in Rules.FUN else NAMES[hold["id"]]))
+	sign_text.text = why if why != "" else (KINDS[rules.table_kind(hover)] + ("\nAvlu: %%%d az öder" % roundi((1.0 - Rules.WING_PAY) * 100) if hover in Rules.WING else "") if hold["id"] in Rules.TABLES else ("Yanındaki masalar şen olur" if hold["id"] in Rules.FUN else NAMES[hold["id"]]))
 	sign_text.add_theme_color_override("font_color", UIStyle.INK if why == "" else UIStyle.RED)
 	sign_box.visible = true
 	sign_box.reset_size()

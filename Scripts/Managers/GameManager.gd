@@ -896,7 +896,7 @@ func new_order(seat: Dictionary, round := 1) -> Dictionary:
 	var qty = mini(randi_range(ORDER_QTY[0], ORDER_QTY[1]), portions(item))
 	var old = mini(qty, aged) if item == "beer" else 0      # fıçıda dinlenmiş bira önce gider
 	aged -= old
-	var reward = roundi((qty + old * (AGED_PRICE - 1.0)) * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0))
+	var reward = roundi((qty + old * (AGED_PRICE - 1.0)) * dish_price(item) * s["pay"] * tip_mult() * perk_mult("price") * perk_mult("order_reward") * (EVENING_PRICE if is_evening() else 1.0) * interior.seat_pay(seat["no"]))
 	var time = s["wait"] * perk_mult("order_time") * (1.25 if "loyal" in medals else 1.0) * seasons.mult("wait")
 	var o = {"item": item, "qty": qty, "reward": reward, "left": time, "total": time, "table": seat["no"], "kind": kind, "round": round, "aged": old}
 	if round == 1 and seat["no"] >= 0 and stories.vip_comes():

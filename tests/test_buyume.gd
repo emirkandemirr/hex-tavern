@@ -83,6 +83,15 @@ func test_kanat(t):
 	i.commit()
 	t.ok(g.tavern_level == 6 and i.hall_plots().is_empty() and i.entrance(i.cells) == Vector2i(1, 3), "seviye 6 kalır, kapı yerinde")
 	var tables: int = i.order_tables().size()
+	var out: int = i.item_at(Interior.WING[0])["no"]
+	var home: int = i.items.filter(func(x): return x["id"] == "masa_altigen" and x["c"] in Interior.START)[0]["no"]
+	var per := func(no: int) -> float:
+		seed(5)
+		g.aged = 0
+		for r in g.resources: g.resources[r] = maxi(g.resources[r], 500)      # mutfak dolu
+		var o: Dictionary = g.new_order({"no": no, "kind": "quiet"}, 2)
+		return float(o["reward"]) / o["qty"]
+	t.ok(i.seat_pay(home) == 1.0 and i.seat_pay(-1) == 1.0 and absf(per.call(out) / per.call(home) - Interior.WING_PAY) < 0.03, "avlu masası az öder: %.2f" % (per.call(out) / per.call(home)))
 	var copy = Interior.new(g)
 	copy.from_save(JSON.parse_string(JSON.stringify(i.to_save())), 6)
 	t.ok(copy.wing == i.wing and copy.order_tables().size() == tables, "kayıttan")

@@ -10,6 +10,7 @@ const GROW: Array[Vector2i] = [Vector2i(3, 0), Vector2i(2, 1), Vector2i(3, 2), V
 # Kanat: salon bitince kapının iki yanından avluya uzar. Yalnız yer açar; taverna seviyesini, yani fiyatı ve birayı değiştirmez.
 const WING: Array[Vector2i] = [Vector2i(3, 3), Vector2i(-1, 3), Vector2i(3, 4), Vector2i(0, 4)]
 const WING_COST := [{"gold": 4000, "wood": 1000, "stone": 600}, {"gold": 7000, "wood": 1800, "stone": 1000}, {"gold": 11000, "wood": 2800, "stone": 1600}, {"gold": 16000, "wood": 4000, "stone": 2400}]
+const WING_PAY := 0.65              # avlu masası ocaktan uzak: müşteri bu kadarını öder (ölçüm studio/DEVAM.md 0.9.15)
 # Odalar: salon büyüyünce açılır. Kapı hücresi odanın ilk hücresiyle bedava gelir, üstüne eşya konmaz, seviye vermez.
 const GUEST: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(-2, 1), Vector2i(-2, 0)]
 const CELLAR: Array[Vector2i] = [Vector2i(4, 0), Vector2i(4, 1), Vector2i(5, 0)]
@@ -214,6 +215,11 @@ static func comfort_step(id: String, have: int) -> float:
 
 
 # Siparişin gelebileceği masalar: [{no, kind}]
+func seat_pay(no: int) -> float:
+	var at: Dictionary = item(no) if no > HEARTH_NO else {}
+	return WING_PAY if not at.is_empty() and at["c"] in WING else 1.0
+
+
 func order_tables() -> Array:
 	var from: Array = _live if drafting else items
 	return from.filter(func(i): return i["id"] in TABLES).map(func(i): return {"no": i["no"], "kind": table_kind(i["c"], _live_heat if drafting else [hearth, big_hearth], from)})
