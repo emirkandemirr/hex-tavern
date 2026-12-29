@@ -28,6 +28,8 @@ Bu belge, işi başka bilgisayarda (Mac) sürdürmek için yazıldı. Claude'un 
 
 **Tanıtım videosu (29 Aralık):** `art-src/tanitim/cek.sh <kayıt klasörü> <çalışma> <çıktı.mp4> [sahneler | kurgu]` dokuz sahneyi oyundan çeker, birleştirir (Mac, ~2 dk, ffmpeg). Yazılar ve sahneler `cekim.gd`. Çıktı `art/tanitim/` içinde, git'e girmez. Eleştirideki üç bağ sırayla görünür: buğday, bira, altın, büyüme; zar kararı; dostun sancağı.
 
+**0.9.17:** Balta, kazma, orak, inşaat, para, zar ve kadeh sesleri Kenney kayıtları (CC0, `Assets/Audio/Kenney/`, `art-src/kenney_sfx.py`). Seçim `Scripts/FX/sfx.gd` içinde; bir sesi eskisine döndürmek için `NEW`'den satırını sil, hepsini eski dinlemek için `ESKI_SES=1`. Eski dosyalar duruyor. Oyuncu henüz dinleyip onaylamadı. Uğultu, gülme, ocak ve müzik bizim.
+
 **0.9.16:** Kışın yapıların, surların ve kayaların üstü karlı (`snowy.gdshader`; `mat_built`, `mat_rock`; zar kulesi bilerek hariç). İşçi geçidi saçaklı kapı oldu (`sur_gecit`), sur çizgisi kopmuyor. Değirmenin altı şehirde taş (0.9.14'te tür adı yanlıştı: `building_mill`).
 
 **0.9.15:** Avlu masası %35 az öder (`interior.WING_PAY`, `seat_pay`). Ölçüm (kullanıcı kaydı, 1 hafta, 3 tohum): 10 masa ort. +19.482, 14 masa +22.910 altın; artış %29'dan %18'e indi.

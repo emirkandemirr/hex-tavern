@@ -33,14 +33,7 @@ const BUILDINGS = {
 	"lumbermill": {"name": "Kereste", "res": "wood", "scene": "res://Scenes/Buildings/Lumbermill.tscn", "cost": {"gold": 80, "stone": 15, "wood": 10}},
 }
 # ---- SES ----
-const SFX = {
-	"collect": preload("res://Assets/Audio/SFX/collect.wav"),
-	"coin": preload("res://Assets/Audio/SFX/coin.wav"),
-	"build": preload("res://Assets/Audio/SFX/build.wav"),
-	"chime": preload("res://Assets/Audio/SFX/chime.wav"),
-	"dice": preload("res://Assets/Audio/SFX/dice.wav"),
-	"error": preload("res://Assets/Audio/SFX/error.wav"),
-}
+const Sfx = preload("res://Scripts/FX/sfx.gd")
 var sound: Node      # ortam ve iş sesleri: Scripts/FX/sound.gd
 var sfx_players = []
 var sfx_next = 0
@@ -74,7 +67,7 @@ func play_sfx(name: String, volume_db: float = -6.0):
 	sfx_last_ms[name] = now
 	var p = sfx_players[sfx_next]
 	sfx_next = (sfx_next + 1) % sfx_players.size()
-	p.stream = SFX[name]
+	p.stream = Sfx.pick(name)
 	p.volume_db = volume_db
 	p.play()
 

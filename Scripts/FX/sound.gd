@@ -1,19 +1,19 @@
 extends Node
 # Ortam sesi. İçeride ocak ve uğultu döner, kadehler görüntüyle birlikte tokuşur, ara sıra gülme gelir; dışarıda alet vuruşları duyulur.
 # Müzik iki katmandır: lavta hep, flüt ve davul akşam biner (node art-src/make_music.js). İki tur çalar, biraz susar.
-# Tek seferlik arayüz sesleri main.gd play_sfx'tedir. Sesler: node art-src/make_sfx.js
+# Tek seferlik arayüz sesleri main.gd play_sfx'tedir. Vuruşlar sfx.gd'den gelir
 
+const Sfx = preload("res://Scripts/FX/sfx.gd")
 const DIR := "res://Assets/Audio/SFX/"
 const WORK := {      # iş -> [ses, dB]
-	"wood": [preload(DIR + "chop.wav"), -13.0],
-	"stone": [preload(DIR + "pick.wav"), -17.0],
-	"wheat": [preload(DIR + "scythe.wav"), -17.0],
-	"fish": [preload(DIR + "scythe.wav"), -22.0],
-	"game": [preload(DIR + "scythe.wav"), -22.0],
-	"grape": [preload(DIR + "scythe.wav"), -20.0],
+	"wood": ["chop", -13.0],
+	"stone": ["pick", -17.0],
+	"wheat": ["scythe", -17.0],
+	"fish": ["scythe", -22.0],
+	"game": ["scythe", -22.0],
+	"grape": ["scythe", -20.0],
 }
 const LAUGHS := [preload(DIR + "laugh1.wav"), preload(DIR + "laugh2.wav"), preload(DIR + "laugh3.wav")]
-const CLINK := preload(DIR + "clink.wav")
 const HEARTH_DB := -11.0
 const MURMUR_DB := [-18.0, -9.0]      # gündüz, akşam
 const MUSIC := [preload("res://Assets/Audio/Music/gunduz.wav"), preload("res://Assets/Audio/Music/aksam.wav")]
@@ -91,7 +91,7 @@ func _music(dt: float, night: float):
 # Masadakiler kadeh kaldırdı (interior_life.gd)
 func clink():
 	if main.inside:
-		_shot(CLINK, -19.0, rng.randf_range(0.92, 1.1))
+		_shot(Sfx.pick("clink"), -19.0, rng.randf_range(0.92, 1.1))
 
 
 func _loop(p: AudioStreamPlayer, db: float):
@@ -118,5 +118,5 @@ func work(job: String, at: Vector2, zoom: float) -> bool:
 	if main.inside or gap > 0.0 or not WORK.has(job) or not get_viewport().get_visible_rect().has_point(at):
 		return false
 	gap = WORK_GAP
-	_shot(WORK[job][0], WORK[job][1] + linear_to_db(clampf(zoom / 1.5, 0.35, 1.4)), rng.randf_range(0.9, 1.12))
+	_shot(Sfx.pick(WORK[job][0]), WORK[job][1] + linear_to_db(clampf(zoom / 1.5, 0.35, 1.4)), rng.randf_range(0.9, 1.12))
 	return true

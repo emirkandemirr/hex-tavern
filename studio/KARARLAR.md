@@ -128,3 +128,4 @@
 | 2026-12-29 | Avlu masalarının kazancı "biraz kısılsın": gelir artışı %29 yerine ~%18 (0.9.15) | kullanıcı |
 | 2026-12-29 | "geliştirmelere devam edelim": yarım kalan görsel eksikler (çatıda kar, kopuk sur, çim adasındaki değirmen), 0.9.16. Yeni mekanik eklenmedi | lider |
 | 2026-12-29 | "Yeni trailer": 45 sn, tamamı oyunun kendi görüntüsü ve sesi; oyuncunun kendi şehri kullanıldı | kullanıcı |
+| 2026-12-29 | "Kenney paketlerini indir, oyunda dene": yedi ses Kenney (CC0) kayıtlarıyla değişti, 0.9.17; paketleri oyuncu indirdi, eski sesler silinmedi | kullanıcı |

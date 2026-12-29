@@ -9,13 +9,7 @@ const Parca = preload("res://Scripts/Deneme/parca.gd")
 const Kemik = preload("res://Scripts/Deneme/kemik.gd")
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const FX = preload("res://Scripts/FX/fx.gd")
-const SFX := {
-	"collect": preload("res://Assets/Audio/SFX/collect.wav"),
-	"build": preload("res://Assets/Audio/SFX/build.wav"),
-	"chime": preload("res://Assets/Audio/SFX/chime.wav"),
-	"dice": preload("res://Assets/Audio/SFX/dice.wav"),
-	"error": preload("res://Assets/Audio/SFX/error.wav"),
-}
+const Sfx = preload("res://Scripts/FX/sfx.gd")
 const FRONT_NAMES: Array[String] = ["Sol", "Orta", "Sağ"]
 const TEAM_INFO := {
 	"shield": ["char_shield", "Kalkanlılar", "Yenilince sancağı\nbir kez tutar"],
@@ -124,7 +118,7 @@ func _exit_tree():
 func play_sfx(id: String, volume_db := -6.0):
 	var p := players[next_player]
 	next_player = (next_player + 1) % players.size()
-	p.stream = SFX[id]
+	p.stream = Sfx.pick(id)
 	p.volume_db = volume_db
 	p.play()
 
