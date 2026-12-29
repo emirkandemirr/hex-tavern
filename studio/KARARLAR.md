@@ -127,3 +127,4 @@
 | 2026-12-29 | Karlı ve sonbahar tonları paletin renklerinden karışım; kanat fiyatı/seviyeyi artırmaz, yalnız masa yeri açar | lider |
 | 2026-12-29 | Avlu masalarının kazancı "biraz kısılsın": gelir artışı %29 yerine ~%18 (0.9.15) | kullanıcı |
 | 2026-12-29 | "geliştirmelere devam edelim": yarım kalan görsel eksikler (çatıda kar, kopuk sur, çim adasındaki değirmen), 0.9.16. Yeni mekanik eklenmedi | lider |
+| 2026-12-29 | "Yeni trailer": 45 sn, tamamı oyunun kendi görüntüsü ve sesi; oyuncunun kendi şehri kullanıldı | kullanıcı |
