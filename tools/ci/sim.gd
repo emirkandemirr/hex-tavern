@@ -312,12 +312,16 @@ func room() -> bool:
 # Üst kat: konaklar solda, yatakhaneler sağda, aradaki yer yolcunun. Konağın odasına üç süs.
 func loft(rich: Callable) -> bool:
 	var i = g.interior
-	if i.why_raise() == "":
-		if not rich.call(i.raise_cost()): return false
-		i.begin(); i.raise_loft(); i.commit()
-		print("  KAT hafta %d" % g.week); return true
-	if not i.loft_ready(): return false
-	for w in [[Vector2i(20, 0), "oda_konak"], [Vector2i(20, 1), "oda_konak"], [Vector2i(21, 0), "oda_yolcu"], [Vector2i(22, 0), "oda_yatakhane"], [Vector2i(22, 1), "oda_yatakhane"], [Vector2i(23, 0), "oda_yatakhane"]]:
+	for v in i.items.filter(func(x): return x["id"] == i.VAT):      # üç hafta bekletip satar
+		if i.vat_age(v["no"]) >= 3: i.open_vat(v["no"], true)
+		i.fill_vat(v["no"])
+	for n in [1, -1, 2]:
+		if (n == 1 or OS.get_environment("KATSIZ") != "2") and i.why_raise(n) == "" and rich.call(i.raise_cost(n)):
+			i.begin(); i.raise(n); i.commit()
+			print("  KAT %d hafta %d" % [n, g.week]); return true
+	if not i.floor_ready(1): return false
+	for w in [[Vector2i(20, 0), "oda_konak"], [Vector2i(20, 1), "oda_konak"], [Vector2i(21, 0), "oda_yolcu"], [Vector2i(22, 0), "oda_yatakhane"], [Vector2i(22, 1), "oda_yatakhane"], [Vector2i(23, 0), "oda_yatakhane"], [Vector2i(31, 0), "oda_konak"], [Vector2i(32, 0), "oda_konak"], [Vector2i(30, 1), "oda_yolcu"], [Vector2i(32, 1), "oda_yolcu"],
+			[Vector2i(41, 0), "mahzen_fici"], [Vector2i(40, 0), "mahzen_fici"], [Vector2i(40, 1), "mahzen_fici"], [Vector2i(42, 0), "mahzen_fici"], [Vector2i(42, 1), "fici_istifi"], [Vector2i(43, 0), "fici_istifi"]]:
 		if i.why_place(w[1], w[0]) == "" and rich.call(i.item_cost(w[1])):
 			i.begin(); i.place(w[1], w[0], 0); i.commit()
 			if w[1] == "oda_konak":
@@ -325,9 +329,10 @@ func loft(rich: Callable) -> bool:
 				for d in [["hali", "rug"], ["samdan", "s0"], ["saksi", "s2"]]: i.place(d[0], w[0], 0, d[1])
 				i.commit()
 			return true
-	if not i.loft_plots().is_empty() and rich.call(i.loft_cost()):
-		i.begin(); i.open_cell(i.loft_plots()[0]); i.commit()
-		print("  KATYERI %d hafta %d" % [i.loft.size(), g.week]); return true
+	for n in [1, -1, 2]:
+		if not i.annex_plots(n).is_empty() and rich.call(i.annex_cost(n)):
+			i.begin(); i.open_cell(i.annex_plots(n)[0]); i.commit()
+			print("  KATYERI %d/%d hafta %d" % [n, i.annex[n].size(), g.week]); return true
 	return false
 
 # 7'nin altını bir kez daha atar; en az olan malı alır

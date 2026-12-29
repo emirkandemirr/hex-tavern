@@ -54,6 +54,10 @@ static func tavern(opened: Array, locked: Array = [], rooms: Array = [], hearth 
 	row = ["duvar_payanda", "duvar_pencere", "duvar", "duvar_pencere", "duvar_pencere", "duvar", "duvar_pencere", "duvar_payanda"]
 	for i in row.size():      # üst kat
 		mods[Vector2i(39 + i, 0)] = row[i]
+	for i in 9:      # mahzen
+		for r in 2:
+			mods[Vector2i(79 + i, r)] = "duvar_tas"
+	stone.append_array(loft.filter(func(c): return Rules.floor_of(c) < 0))
 	var walls := []
 	var halves := {}
 	if Rules.GUEST.any(func(c): return c in rooms):

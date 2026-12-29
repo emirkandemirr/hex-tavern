@@ -371,6 +371,31 @@ def merdiven_basi(b):
         for y in (.44, .05, -.34): b.box((x, y, .2), (.05, .05, .4), T)
         b.box((x, .05, .41), (.07, .86, .04), WD)
     b.box((0, .44, .41), (.66, .07, .04), WD); b.box((0, .44, .2), (.05, .05, .4), T)
+def cati_alin(b):
+    """Çatı katının alınlığı: iki hücrelik arka duvarın üstüne oturan üçgen, yuvarlak pencere, kiremit kenar. Köken duvar yüzü, orta alt"""
+    w, h = 2 * W, 1.0
+    V = [(x, y, z) for y in (.03, .15) for x, z in ((-w, H), (w, H), (0, H + h))]
+    b.add(V, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "plaster")
+    for s in (-1, 1):
+        b.beam((s * (w + .16), .03, H - .06), (0, .03, H + h + .03), .13, T, .3)
+        b.beam((s * (w + .2), .06, H + .02), (0, .06, H + h + .13), .08, RF, .42)
+        b.beam((s * w * .5, .0, H + .02), (s * w * .5, .0, H + h * .5), .08, T, .08)
+        b.beam((s * w * .5, .0, H + .1), (s * .1, .0, H + h * .62), .06, T, .06)
+    b.box((0, .0, H + h * .74), (.7, .1, .07), T)
+    k = K(); k.frustum((0, 0, 0), .24, .24, .1, T, n=8); k.frustum((0, 0, .05), .18, .18, .07, "glow", n=8); put(b, k, (0, .06, H + .34), (PI / 2, 0, 0))
+    for r in ((.36, .03, .035), (.035, .03, .36)): b.box((0, -.07, H + .34), r, T)
+def mahzen_fici(b):
+    """Yatık büyük fıçı, kızağı ve musluğu; başı kameraya"""
+    k = K(); _barrel(k, 0, 0, -.42, r=.42, h=.84, n=12); put(b, k, (0, .05, .52), (PI / 2, PI / 12, 0))
+    for y in (-.2, .3):
+        b.box((0, y, .05), (.86, .1, .1), T)
+        for x in (-.32, .32): b.box((x, y, .16), (.14, .1, .16), T)
+    b.box((0, -.4, .52), (.5, .04, .07), T); b.box((0, -.42, .3), (.05, .1, .05), "wheat"); b.box((0, -.46, .35), (.03, .03, .08), "wheat+")
+def mahzen_kazi(b):
+    """Mahzen kazılırken: toprak yığını, kalas, kürek"""
+    b.blob((-.12, .05, .08), .3, "dirt", seed=3, squash=(1.2, 1, .7), colors=["dirt", "dirt-", "dirt2+"]); b.blob((.24, -.1, .05), .18, "dirt-", seed=8, sub=0, squash=(1.1, 1, .7))
+    for i in range(3): b.box((.02 * i, -.34 - .1 * i, .03), (.8, .085, .05), WD)
+    k = K(); k.box((0, 0, .3), (.035, .035, .6), WD); k.box((0, 0, .02), (.15, .03, .18), "stone2"); put(b, k, (-.1, .05, .2), (-.2, .25, 0))
 def komodin(b): b.box((0, 0, .13), (.28, .24, .24), WD); b.box((0, 0, .26), (.33, .29, .03), "wood+"); b.box((0, -.125, .15), (.2, .02, .09), T); b.box((0, -.14, .15), (.03, .02, .03), "wheat")
 def sandik(b):
     b.box((0, 0, .1), (.44, .28, .18), WD); k = B(); k.frustum((0, 0, -.225), .15, .15, .45, "wood", n=8, phase=PI / 8); put(b, k, (0, 0, .2), (0, PI / 2, 0))
@@ -503,6 +528,7 @@ ITEMS = {
     "sahne": ("hücre", 6, "üstünde 1-2 müzisyen, z 0.135"), "yatak": ("hücre", 6, "yatan 1 kişi; başucu yerel +y. Tasarım kuralı: arka duvarlı hücre, 0 dönüş"),
     "oda_yatakhane": ("hücre", 1, "üst kat; yatanlar üst ranzada"), "oda_yolcu": ("hücre", 1, "üst kat"), "oda_konak": ("hücre", 1, "üst kat; dört köşe süse açık"),
     "merdiven": ("hücre", 1, "misafir odasının kapısı yanında"), "merdiven_iskele": ("hücre", 1, "kat yapılırken"), "merdiven_basi": ("hücre", 1, "üst katın sahanlığı"),
+    "cati_alin": ("duvar", 1, "çatı katının arka duvarı üstü"), "mahzen_fici": ("hücre", 1, "mahzen; yıllanan şarap"), "mahzen_kazi": ("hücre", 1, "mahzen kazılırken"),
     "avize": ("hücre", 4, "masayla aynı hücrede durur; direği taburelerin arasındaki köşeye gelir. 60 ve 240 yok: direk halkanın önüne veya arkasına düşer"),
     "fici_istifi": ("hücre", 6, "-"), "ocak_kucuk": ("duvar-hücre", 1, "köken duvar yüzü"), "ocak_buyuk": ("duvar-hücre", 1, "köken duvar yüzü"),
     "raf": ("duvar", 1, "altına tezgâh veya köşe eşyası girer"), "kiler_rafi": ("duvar", 1, "yere basar"), "aski_et": ("duvar", 1, "-"), "aplik": ("duvar", 1, "modül ortası veya iki modülün direği"),

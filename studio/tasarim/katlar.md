@@ -1,4 +1,4 @@
-# Büyüyen misafirhane ve kiler (29 Aralık 2026; dilim 1 yapıldı, 0.10.0)
+# Büyüyen misafirhane ve kiler (29 Aralık 2026; dilim 1 0.10.0, dilim 2 0.11.0)
 
 Kullanıcı: "kiler ve misafirhane de büyümeli, hatta loft katlar çıkılabilmeli. Oyunun büyüyebilmesi gerekli."
 
@@ -33,3 +33,9 @@ Eski kayıt: iki yatak zeminde kalır, bir şey silinmez.
 - "Kalan misafir ertesi gün salonda yer" yerine **sabah sofrası**: yatakhane 40 buğday (+200), yolcu 4 bira (+120), konak 2 şarap (+200). Gelen masa sayısı (haftada ~278) salonu zaten doldurduğu için fazladan müşteri para getirmezdi.
 - Yapım bir hafta sürer ama işçi bağlamaz.
 - Oda parası: yatakhane 450, yolcu 380, konak 500 (+%25 her farklı süs, en çok 3; yatakhanenin yanında yarı). En çok 2 konak.
+
+## Dilim 2 (0.11.0)
+- **Çatı katı:** şehir ve bütün yerleri açık üst kat ister. 18.000 altın, sonra iki yer 8.000 ve 11.000. Dört oda yeri; ranza sığmaz, iki konak daha alır (sınır kat başına). Dolu hâli haftada 3.150 altın.
+- **Mahzen:** şehir ve tam kiler ister. 12.000 altın, beş yer 4.000-10.000. Altı yer: fıçı istifi (sınır 2 -> 6) ya da mahzen fıçısı (900 altın).
+- **Mahzen fıçısı:** 60 üzümle dolar; 1-5 hafta sonra 500, 1.200, 2.000, 2.700, 3.100 altın. Satılır ya da 20 şarap olarak sofraya açılır. Fıçı başına en çok kazanç üçüncü haftada, üzüm başına beşincide. Üzümle dolar çünkü kayıtta 1.100'ü aşkın üzüm birikmiş, şarap ise 5'ti.
+- **Ölçüm** (kullanıcı kaydı, 2 tohum, 3 hafta): odalar üst katla birlikte 7.750, dört fıçı ~2.670 altın/hafta; temel gelir ~19.500. Üç katın toplam bedeli ~138 bin.

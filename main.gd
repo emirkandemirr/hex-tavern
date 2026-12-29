@@ -408,6 +408,8 @@ func _ready():
 			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
 	if not save.is_empty() and not save.get("wild", {}).has("grape") and wild.has("grape"):
 		tips.news("Yenilik: şarap. Haritada asma izini bul, bölgeyi aç, bağcı al. Üzüm kilerdeki fıçı istifinde şarap olur.")
+	if GameManager.stage >= 3 and not save.get("interior", {}).has("deep_week"):
+		tips.news("Yenilik: çatı katı ve mahzen. Döşe ve büyüt, Odalar: kiler tamamsa mahzen kazdır, üst kat dolunca çatıya çık.")
 	if GameManager.stage >= 2 and not save.get("interior", {}).has("loft_week"):
 		tips.news("Yenilik: üst kat. Misafir odan tamamsa Döşe ve büyüt, Odalar sekmesinden kat çık; yatakhane, yolcu ve konak odası kur.")
 	if GameManager.goals_done():
@@ -480,8 +482,8 @@ func _ready():
 	GameManager.dish_learned.connect(func(id): tips.notify("Menüye asıldı: %s. Artık masalar isteyebilir." % GameManager.dish_lower(id), "iyi"))
 	GameManager.loft_paid.connect(func(got):
 		var dry := "" if got["missed"] == 0 else " %d odanın sabah sofrası boş kaldı." % got["missed"]
-		tips.notify("Üst kat: %d misafir %d altın bıraktı.%s" % [got["folk"], got["gold"], dry], "iyi"))
-	GameManager.loft_done.connect(func(): tips.notify("Üst kat bitti. Tavernaya gir, merdivenden çık.", "iyi"))
+		tips.notify("Odalar: %d misafir %d altın bıraktı.%s" % [got["folk"], got["gold"], dry], "iyi"))
+	GameManager.floor_done.connect(func(n): tips.notify({1: "Üst kat bitti. Tavernaya gir, merdivenden çık.", 2: "Çatı katı bitti. Üst kattaki merdivenden çık.", -1: "Mahzen bitti. Kilerin kapağından in, büyük fıçı koy."}[n], "iyi"))
 	var watch := Timer.new()      # başında geçen gerçek süre: duran ekranlar dahil, giriş ekranı hariç
 	watch.process_mode = Node.PROCESS_MODE_ALWAYS
 	watch.autostart = true

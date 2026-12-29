@@ -133,3 +133,5 @@
 | 2026-12-29 | "Üst kata başla": misafirhaneye üst kat ve üç oda türü, 0.10.0 | kullanıcı |
 | 2026-12-29 | Üst katta müşteri yerine sabah sofrası (buğday, bira, şarap); yapım işçi bağlamaz | lider, ölçüm |
 | 2026-12-29 | Taverna içi her kat ve bölümde genişler, masalar arası yol kalır; içeride WASD ile gezilir (0.10.1) | kullanıcı |
+| 2026-12-29 | "Çatı katı ve mahzene başla": çatı katı, mahzen, yıllanan şarap (0.11.0) | kullanıcı |
+| 2026-12-29 | Mahzen fıçısı şarapla değil üzümle dolar: üzüm birikiyor, şarap hep az | lider, ölçüm |

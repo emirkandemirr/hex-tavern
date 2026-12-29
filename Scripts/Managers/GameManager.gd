@@ -172,7 +172,7 @@ func pick_perks() -> Array:
 
 signal beds_paid(beds: int, gold: int)
 signal loft_paid(got: Dictionary)          # üst katın sabahı: interior.morning()
-signal loft_done
+signal floor_done(n: int)               # ek kat bitti: interior.FLOOR
 
 func start_next_week(chosen: String):
 	var told = quest_last
@@ -210,10 +210,11 @@ func start_next_week(chosen: String):
 	if up["folk"] > 0:
 		add_resource("gold", up["gold"])
 		loft_paid.emit(up)
-	if interior.loft_week == week:
-		mark("ust_kat")
-		interior_changed.emit()
-		loft_done.emit()
+	for n in interior.FLOOR:
+		if interior.built[n] == week:
+			mark({1: "ust_kat", 2: "cati_kati", -1: "mahzen"}[n])
+			interior_changed.emit()
+			floor_done.emit(n)
 	army.new_week()
 	happenings.new_week()
 	feast_changed.emit()
