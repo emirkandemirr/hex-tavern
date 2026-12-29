@@ -860,6 +860,44 @@ def townhouse_c():
     for i, (x, q) in enumerate(((.29, -.27), (.39, -.255))): b.blob((x, q, .032), .042, "leaf", seed=i, sub=0, squash=(1, 1, .8), colors=["leaf", "leaf+", "leaf2"]); b.blob((x, q - .01, .072), .017, ("cream", "wheat", "cream")[i], seed=i, sub=0)
     return b, {"smoke": (None, (.02, y + .10, 1.25))}
 
+def _burc(b, x, z=.50):
+    """Kenar ucundaki yarım burç: komşu parçayla üst üste biner, köşe açığı kapanır"""
+    b.frustum((x, 0, 0), .135, .125, z - .06, "stone", n=6); b.frustum((x, 0, z - .06), .150, .150, .06, S2, n=6)
+
+def _sur_govde(b, x0, x1, h=.34):
+    w = x1 - x0; m = (x0 + x1) / 2
+    b.box((m, 0, .03), (w, .21, .06), S2); b.box((m, 0, h / 2), (w, .16, h), "stone")
+    for i in range(int(w / .16)):
+        x = x0 + .10 + i * .16
+        for e in (-1, 1): b.box((x + (.04 if i % 2 else 0), e * .081, .12 + .10 * (i % 2)), (.085, .016, .05), ST)
+
+def sur():
+    """Sur parçası, bir hex kenarı. Dış yüz -Y: mazgal dişleri dışta, arkası yürüyüş yolu"""
+    b = K(); _burc(b, -.5); _burc(b, .5); _sur_govde(b, -.40, .40)
+    for x in (-.28, 0, .28): b.box((x, -.055, .39), (.15, .05, .11), ST)
+    return b
+
+def sur_mesale():
+    """Meşaleli sur parçası: iki yüzde, akşam okunsun"""
+    b = sur()
+    for e in (-1, 1): b.beam((0, e * .085, .20), (0, e * .135, .30), .026, T); b.frustum((0, e * .138, .295), .030, .010, .075, "glow+", n=5)
+    return b
+
+def sur_gecit():
+    """İşçi geçidi: iki alçak ayak, üstü açık"""
+    b = K(); _burc(b, -.5); _burc(b, .5)
+    for s in (-1, 1): b.box((s * .36, 0, .13), (.10, .16, .26), "stone"); b.box((s * .36, 0, .275), (.13, .19, .035), S2)
+    b.box((0, 0, .008), (.62, .22, .016), "dirt")
+    return b
+
+def sur_catlak():
+    """Çatlak kol: ortası inmiş duvar, dibinde moloz, üstünde tahta destek"""
+    b = K(); _burc(b, -.5); _burc(b, .5); _sur_govde(b, -.40, -.12, .30); _sur_govde(b, .14, .40, .25)
+    b.box((0, 0, .06), (.30, .15, .12), "stone-")
+    for x, y, r in ((-.06, -.15, .06), (.08, -.17, .045), (.02, .15, .055), (-.12, .13, .04), (.15, .14, .04)): b.box((x, y, r / 2), (r * 1.5, r * 1.3, r), ST, rot=(0, 0, x * 9))
+    b.beam((-.22, -.10, .04), (.20, -.10, .27), .035, WD); b.beam((-.20, -.10, .27), (.22, -.10, .04), .035, WD)
+    return b
+
 def gate():
     """Şehir kapısı. Yerel X = sur kenarı, dış yüz -Y, yol Y boyunca. Kuleler tam hex köşelerinde: sur hangi açıdan gelirse kulenin içinde biter."""
     b = K(); xk = SUR["kenar"] / 2; rt, n = .20, 10; ph = PI / n; zt = .80
@@ -981,7 +1019,8 @@ MODELS = {"building_blacksmith": blacksmith, "building_lumbermill": lumbermill, 
           "building_watchtower": watchtower, "building_knight_tent": knight_tent,
           "building_guild_bakers": guild_bakers, "building_guild_coopers": guild_coopers, "building_guild_carpenters": guild_carpenters,
           "building_guild_dicers": guild_dicers, "building_guild_minstrels": guild_minstrels,
-          "building_townhouse_a": townhouse_a, "building_townhouse_b": townhouse_b, "building_townhouse_c": townhouse_c, "building_gate": gate, "building_barracks": barracks}
+          "building_townhouse_a": townhouse_a, "building_townhouse_b": townhouse_b, "building_townhouse_c": townhouse_c, "building_gate": gate, "building_barracks": barracks,
+          "prop_wall": sur, "prop_wall_torch": sur_mesale, "prop_wall_gap": sur_gecit, "prop_wall_broken": sur_catlak}
 
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

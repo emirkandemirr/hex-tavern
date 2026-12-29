@@ -310,11 +310,15 @@ var wars := []
 func army() -> bool:
 	var a = g.army
 	if not a.open() or a.all_friends(): return false
-	if OS.get_environment("ORDU") != "savas":
+	if not OS.get_environment("ORDU") in ["savas", "savunma"]:
 		if a.envoy: a.set_deal("feast" if OS.get_environment("ORDU") == "ziyafet" or a.gain("feast") > 1 else "trade")
 		a.hold = true
 		return a.give() > 0
-	if a.envoy: a.set_deal("war")
+	var guard := OS.get_environment("ORDU") == "savunma"
+	if a.envoy and not (guard and a.set_deal("raid")): a.set_deal("war")
+	if guard and g.gate and not a.walled():
+		for id in a.WALLS:
+			if a.build_wall(id): return true
 	a.hold = true
 	if not a.barracks: return put_village("barracks", a.BARRACKS_COST)
 	if a.why_recruit() == "" and a.hire("archer" if a.teams.size() == 2 else "shield"): return true
@@ -328,6 +332,7 @@ func army() -> bool:
 func fight(s: Dictionary) -> Dictionary:
 	var w := preload("res://Scripts/Deneme/savas.gd").new()
 	w.kinds = s["kinds"]
+	w.walls = s.get("walls", w.walls)
 	w.start(s["strength"], s["dice"], s["seed"])
 	for i in w.kinds.size(): w.place(i, [0, 2, 1][i % 3])
 	for turn in w.ROUNDS:
@@ -338,7 +343,7 @@ func fight(s: Dictionary) -> Dictionary:
 			w.put(i, open_.reduce(func(x, y): return y if gap.call(y) < gap.call(x) else x) if not open_.is_empty() else 0)
 		w.charge()
 		w.next_round()
-	return {"result": w.result(), "lost": range(w.teams.size()).filter(func(i): return w.flags[w.teams[i]] < 0)}
+	return {"result": w.result(), "fronts": range(3).filter(func(f): return w.flags[f] < 0), "lost": range(w.teams.size()).filter(func(i): return w.flags[w.teams[i]] < 0)}
 
 # Köy: en yakın işliğe değen yol, üç ev, kuruluş şöleni; sonra odun ve taş arttıkça ev
 func village() -> bool:
@@ -388,7 +393,7 @@ func village() -> bool:
 			g.district_offer = [] if want == "yok" or list.size() <= g.districts.size() else [list[g.districts.size()]]
 		if not g.district_offer.is_empty() and g.why_district(g.district_offer[0]) == "" and put_village(g.district_offer[0], g.district_cost()): return true
 		if g.stage >= 2 and not g.district_offer.is_empty() and g.week > g.district_week and g.resources["gold"] > g.district_cost()["gold"] * 0.5 and g.week_progress() < 0.5: return true      # biriktir
-	if OS.get_environment("ORDU") == "savas" and g.army.open() and not g.army.barracks: return false      # kışlaya biriktir
+	if OS.get_environment("ORDU") in ["savas", "savunma"] and g.army.open() and not g.army.barracks: return false      # kışlaya biriktir
 	if g.stage == 0 and not g.road_ready: return put_village("road", g.ROAD_COST)
 	if g.houses >= g.house_limit() or (g.stage > 0 and g.resources["wood"] < 300 + g.house_cost()["wood"]): return false
 	return put_village("house", g.house_cost())

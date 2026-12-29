@@ -328,3 +328,98 @@ func test_biriktir(t):
 	t.ok(a.trade_room("beer") == 20 and g.portions("beer") == 0, "ticarette de")
 	a.give()
 	t.ok(a.given["beer"] == 20 and a.held() == 40, "verdikçe azalır")
+
+
+# ---------- 0.9.4: surlar ve savunma ----------
+const Sehir = preload("res://tests/test_sehir.gd")
+
+func gated(t) -> Node:
+	var c = Sehir.new()
+	var m = await c.city(t)
+	for x in [2, 1, 0]:
+		if m.tile_map.get_cell_source_id(Vector2i(x, 7)) == -1: m.do_unlock(Vector2i(x, 7), "")
+		k.put(m, "road", Vector2i(x, 7))
+	t.gm().resources.merge({"stone": 5000, "wood": 5000, "gold": 5000}, true)
+	k.put(m, "gate", m.village.linked.keys().filter(func(x): return m.village.ring(x) == m.village.GATE_RING)[0])
+	return m
+
+func test_surlar(t):
+	var m = await gated(t)
+	var g = t.gm()
+	var a = g.army
+	var v = m.village
+	var edges: Array = v.wall_edges()
+	var count := func(id): return edges.filter(func(e): return e[2] == id).size()
+	t.ok(edges.size() == 54 and count.call("gate") == 1 and count.call("middle") == 17 and count.call("left") == 18 and count.call("right") == 18,
+		"üç kol: %s" % [["gate", "middle", "left", "right"].map(count)])
+	var stone: int = g.resources["stone"]
+	t.ok(a.build_wall("left") and g.resources["stone"] == stone - 720 and not a.build_wall("left"), "kol bir kez kurulur")
+	await t.frames(3)
+	var view = m.get_node("View3D")
+	var drawn := func(): return view.walls.values().reduce(func(n, w): return n + w.multimesh.instance_count, 0)
+	t.ok(drawn.call() == 18, "18 parça çizildi: %d" % drawn.call())
+	a.build_wall("middle"); a.build_wall("right")
+	await t.frames(3)
+	t.ok(a.walled() and drawn.call() == 53 and view.wall_gaps < 27, "çember tamam, geçit %d" % view.wall_gaps)
+	t.ok(m.guests.guards.size() == 2, "kapıda iki nöbetçi")
+	# surun dışında bir kaynak: işçinin çizgisi dolu surdan geçmez, geçit en çok bir kenar ötede
+	var gate_cell: Vector2i = v.gate()["cell"]
+	var far: Array = edges.filter(func(e): return e[2] != "gate" and e[0] != gate_cell and m.tile_map.get_cell_source_id(e[1]) == -1).map(func(e): return e[1])
+	var was: int = view.wall_gaps
+	m.do_unlock(far[far.size() / 2], "wood")
+	await t.frames(4)
+	var line: Array = view.work_lines().filter(func(l): return l[0].distance_to(view.cell_pos(far[far.size() / 2])) < 0.6)[0]
+	var hit := []
+	for i in edges.size():
+		var p: Vector3 = view.cell_pos(edges[i][0]); var q: Vector3 = view.cell_pos(edges[i][1])
+		var mid := Vector2(p.x + q.x, p.z + q.z) / 2.0; var side := Vector2(q.x - p.x, q.z - p.z).normalized().orthogonal() * 0.5
+		if Geometry2D.segment_intersects_segment(mid - side, mid + side, Vector2(line[0].x, line[0].z), Vector2(line[1].x, line[1].z)) != null: hit.append(i)
+	var open: Dictionary = view.wall_openings(edges)
+	t.ok(hit.size() > 0 and hit.all(func(i): return open.has(i) or open.has(i - 1)) and view.wall_gaps > was, "geçit açıldı: çizgi %s, geçit %s" % [hit, open.keys()])
+	a.envoy = true; a.envoy_week = g.week - 1; g.week_time = 91.0; g.tick_week(1.0)
+	t.ok(not a.envoy and a.cut_week <= g.week, "surlar tamamsa yol kesilmez")
+	a.walls["right"] = true
+	stone = g.resources["stone"]
+	t.ok(not a.walled() and a.wall_cost("right")["stone"] == 180 and a.build_wall("right") and g.resources["stone"] == stone - 180 and a.walled(), "onarım bedelin çeyreği")
+	a.from_save(JSON.parse_string(JSON.stringify(a.to_save())))
+	t.ok(a.walls == {"left": false, "middle": false, "right": false}, "surlar kayıttan")
+	m.army_board.show_page("walls")
+	await t.frames(3)
+	t.ok(m.army_board.visible and m.army_board.title.text == "Surlar", "sur sayfası")
+
+func test_savunma(t):
+	await k.town(t)
+	var g = t.gm()
+	var a = g.army
+	envoy_comes(g)
+	t.ok(not a.set_deal("raid") and a.envoy, "takımsız çağrılmaz")
+	for x in ["shield", "shield", "archer"]: a.teams.append({"type": x, "rest": 0})
+	t.ok(a.set_deal("raid") and a.strength() == 16, "gelin alın, dört güç fazla")
+	g.resources.merge({"wood": 1000, "wheat": 200, "beer": 100}, true)
+	t.ok(not go(a, 3), "bu hafta gelmezler")
+	g.week += 1
+	a.walls = {"middle": false}
+	t.ok(a.loot() == {"wood": 100, "wheat": 20, "beer": 10}, "en çok onda biri: %s" % [a.loot()])
+	t.ok(go(a, 3) and a.sortie["walls"] == [false, true, false] and a.sortie["loot"]["beer"] == 7, "savunma kuruldu: %s" % [a.sortie])
+	a.from_save(JSON.parse_string(JSON.stringify(a.to_save())))
+	t.ok(a.sortie["walls"] == [false, true, false] and a.sortie["loot"]["wood"] == 100 and a.deal == "raid", "kayıttan")
+	var out: Dictionary = a.come_back({"result": -1, "lost": [0], "fronts": [0, 1]})
+	t.ok(g.resources["wood"] == 900 and g.resources["wheat"] == 180 and g.resources["beer"] == 63, "yalnız yazılan mal gitti")
+	t.ok(out["broken"] == "middle" and not a.whole("middle") and a.ready_teams().size() == 3, "kol çatladı, kimse yatmaz")
+	t.ok(a.deal == "" and a.lesson and a.bonds["taskale"]["steps"] == 0, "giderler, gelecek savaşta bir zar fazla")
+
+func test_savas_sur(t):
+	var w := Savas.new()
+	w.walls = [true, false, false]
+	w.start(18, 2, 3)
+	w.place(0, 1); w.place(1, 1); w.place(2, 2)
+	t.ok(w.power(0)["total"] == 2 and w.power(1)["wall"] == 0, "sur iki güç")
+	w.intent = [9, 2, 7]
+	w.roll()
+	for i in w.dice.size(): w.put(i, 1)
+	var r: Array = w.charge()
+	t.ok(r[0]["by_wall"] and w.flags[0] == 0 and w.flags[2] == -1, "ilk turda sancağı tutar")
+	w.next_round(); w.intent = [9, 2, 7]; w.roll()
+	for i in w.dice.size(): w.put(i, 1)
+	w.charge()
+	t.ok(w.flags[0] == -1, "sonra tutmaz")

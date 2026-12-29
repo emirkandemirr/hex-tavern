@@ -25,6 +25,8 @@ var before: Array[int] = [TRAY, TRAY, TRAY]   # turun başındaki diziliş
 var dice: Array[int] = []
 var dice_at: Array[int] = []   # zar -> cephe
 var flags: Array[int] = [0, 0, 0]             # sancak: + bizde önde
+const WALL := 2                # savunmada ayakta sur: o cepheye bu kadar güç, ilk turda sancak geri gitmez
+var walls: Array = [false, false, false]
 var shield_guards_lead := true  # ordu.md: hep tutar. false: öndeyken geri gider (deneme çeşidi, "-- kalkan2")
 var log_: Array = []           # her tur: üç cephenin charge() sonucu
 
@@ -126,7 +128,7 @@ func power(front: int) -> Dictionary:
 			here.append(dice[i])
 			sum += die_power(dice[i])
 	var seven := sevens(here)
-	return {"team": own, "arrows": arrows, "dice": sum, "seven": seven, "total": own + arrows + sum + seven}
+	return {"team": own, "arrows": arrows, "dice": sum, "seven": seven, "wall": WALL if walls[front] else 0, "total": own + arrows + sum + seven + (WALL if walls[front] else 0)}
 
 
 func has_shield(front: int) -> bool:
@@ -146,9 +148,11 @@ func charge() -> Array:
 		var p := power(f)
 		var won: bool = p["total"] >= intent[f]
 		var held := not won and has_shield(f) and (shield_guards_lead or flags[f] <= 0)
+		var by_wall: bool = not won and not held and walls[f] and round_no == 1
+		held = held or by_wall
 		var go := 1 if won else (0 if held else -1)
 		flags[f] += go
-		out.append({"front": f, "power": p, "enemy": intent[f], "won": won, "held": held, "move": go, "flag": flags[f]})
+		out.append({"front": f, "power": p, "enemy": intent[f], "won": won, "held": held, "by_wall": by_wall, "move": go, "flag": flags[f]})
 	log_.append(out)
 	step = Step.OVER if round_no == ROUNDS else Step.DONE
 	return out

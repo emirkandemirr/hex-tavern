@@ -27,6 +27,12 @@ const VILLAGES := {
 }
 const DICE_GOODS := {"wood": 150, "stone": 100, "wheat": 100, "beer": 40}
 const FAVOR_WEEKS := 2                 # dost Yedikuyu: bu kadar haftada bir 1 hatır
+# Surlar kapının iki yanına göre üç kol; sıraları meydandaki cepheler (sol, orta, sağ). Yerleri village.gd wall_edges'de.
+const WALLS := {"left": "Sol kol", "middle": "Kapı kolu", "right": "Sağ kol"}
+const WALL_COST := {"stone": 720}
+const WALL_REPAIR := 0.25              # çatlayan kolun onarımı, bedelin bu kadarı
+const RAID_EXTRA := 4                  # bize gelen köy bu kadar güçlü gelir; tam sur üç cephede 6 güç verir
+const LOOT := 0.1                      # savunmada yenilirsek: istedikleri mal, elimizdekinin en çok bu kadarı
 const HELPERS := "shield"              # dost Kuruçay'ın gönüllüleri
 const TOLL := 500
 const TOLL_GROWTH := 1.5
@@ -35,7 +41,7 @@ const ENVOY_GAP := 2                   # iş bittikten kaç hafta sonra yenisi g
 const MASONS := 0.75                   # dost Taşkale: kışla, kapı ve kalkanlı takımın taşı
 
 signal changed
-signal told(what: String, info: Dictionary)   # "envoy" | "cut" | "joined" | "traded" | "friend" | "favor" | "war"
+signal told(what: String, info: Dictionary)   # "envoy" | "cut" | "joined" | "traded" | "friend" | "favor" | "raid" | "war"
 
 var bank: Node                         # GameManager
 var barracks := false                  # village.gd yazar
@@ -56,7 +62,9 @@ var tolls: int:
 var envoy := false                     # elçi tavernada
 var envoy_week := 0                    # elçi bu hafta gelir ya da geldi
 var cut_week := 0                      # bu hafta yol kesik: bir müşteri yeri eksik
-var deal := ""                         # "" | "trade" | "feast" | "war"
+var deal := ""                         # "" | "trade" | "feast" | "war" | "raid"
+var raid_week := 0                     # "raid": bu haftadan sonra kapıda bizi beklerler
+var walls := {}                        # kurulu kol -> çatlak mı
 var wants := {}                        # köyün ticarette istediği mal
 var given := {}                        # verilen mal
 var sofra := false                     # Dört Köy Sofrası kuruldu (ikinci bitiş, week_ui.gd)
@@ -127,7 +135,8 @@ func tick():
 		return
 	if envoy and (bank.week > envoy_week + 1 or bank.week == envoy_week + 1 and bank.week_time >= ENVOY_TIME):
 		envoy = false                  # cevap alamadan döndü
-		cut_week = bank.week + 1
+		if not walled():               # surlar tamamsa yol kesilemez
+			cut_week = bank.week + 1
 		envoy_week = bank.week + ENVOY_GAP
 		coming = _after(at)
 		told.emit("cut", {})
@@ -145,10 +154,16 @@ func new_week():
 		teams.append({"type": recruit, "rest": 0})
 		told.emit("joined", {"type": recruit})
 		recruit = ""
+	if deal == "raid" and bank.week == raid_week:
+		told.emit("raid", {})
 	if friend("yedikuyu") and bank.week % FAVOR_WEEKS == 0 and bank.favors < bank.FAVOR_MAX:
 		bank.favors += 1
 		told.emit("favor", {})
 	changed.emit()
+
+
+func road_will_cut() -> bool:
+	return cut_week > bank.week
 
 
 func road_cut() -> bool:
@@ -173,8 +188,10 @@ func pay_toll() -> bool:
 
 # Elçiye söz ver ya da sözü değiştir; verilen mal durur
 func set_deal(kind: String) -> bool:
-	if not (envoy or deal != "") or not kind in ["trade", "feast", "war"] or not sortie.is_empty() or kind == "feast" and why_feast() != "":
+	if not (envoy or deal != "") or not kind in ["trade", "feast", "war", "raid"] or not sortie.is_empty() or kind == "feast" and why_feast() != "" or kind == "raid" and why_raid() != "":
 		return false
+	if kind == "raid":
+		raid_week = bank.week + 1
 	envoy = false
 	deal = kind
 	_settle()
@@ -184,6 +201,15 @@ func set_deal(kind: String) -> bool:
 
 func why_feast() -> String:
 	return "" if bank.interior.order_tables().size() > 0 else "Heyet için tavernada en az bir masa gerekir."
+
+
+# "Gelin alın" ne zaman denebilir
+func why_raid() -> String:
+	return "" if teams.size() >= LEAST_TEAMS else "Önce kışlada en az %d takım topla." % LEAST_TEAMS
+
+
+func fighting() -> bool:
+	return deal in ["war", "raid"]
 
 
 func keeps_table() -> bool:
@@ -206,7 +232,7 @@ func _step(n: int):
 func held() -> int:
 	if not hold or not sortie.is_empty():
 		return 0
-	if deal == "war":
+	if fighting():
 		return beer_for(dice) if ready_teams().size() >= LEAST_TEAMS else 0
 	return trade_left("beer")
 
@@ -257,6 +283,31 @@ func _settle():
 		coming = _after(at)
 
 
+# ---------- surlar ----------
+func whole(id: String) -> bool:
+	return walls.has(id) and not walls[id]
+
+
+func walled() -> bool:
+	return WALLS.keys().all(whole)
+
+
+func wall_cost(id: String) -> Dictionary:
+	var c := masons(WALL_COST)
+	return {"stone": roundi(c["stone"] * WALL_REPAIR)} if walls.has(id) else c
+
+
+# Kolu kurar ya da çatlağını onarır. Kapı şehirde kurulur; surlar ona göre dizilir.
+func build_wall(id: String) -> bool:
+	if not bank.gate or whole(id) or not bank.can_afford(wall_cost(id)):
+		return false
+	bank.spend(wall_cost(id))
+	walls[id] = false
+	bank.village_changed.emit()
+	changed.emit()
+	return true
+
+
 # ---------- kışla ----------
 func masons(cost: Dictionary) -> Dictionary:
 	if not friend("taskale") or not cost.has("stone"):
@@ -294,7 +345,21 @@ func ready_teams() -> Array:           # takım numaraları
 
 # ---------- sefer ----------
 func strength() -> int:
-	return STRENGTH[mini(steps, STRENGTH.size() - 1)]
+	return strength_for(deal)
+
+
+func strength_for(kind: String) -> int:
+	return STRENGTH[mini(steps, STRENGTH.size() - 1)] + (RAID_EXTRA if kind == "raid" else 0)
+
+
+# Savunmada yenilirsek gidecek mal
+func loot() -> Dictionary:
+	var out := {}
+	for k in wants:
+		var n := mini(wants[k], floori(bank.resources[k] * LOOT))
+		if n > 0:
+			out[k] = n
+	return out
 
 
 func beer_for(n: int) -> int:
@@ -306,10 +371,12 @@ func beer_room() -> int:
 
 
 func why_march() -> String:
-	if deal != "war":
+	if not fighting():
 		return "Önce %s davetini kabul et." % info()["gen"]
 	if not sortie.is_empty():
 		return ""
+	if deal == "raid" and bank.week < raid_week:
+		return "Gelecek hafta kapıda olacaklar."
 	if ready_teams().size() < LEAST_TEAMS:
 		return "En az %d dinlenmiş takım gerekir." % LEAST_TEAMS
 	if beer_room() < beer_for(dice):
@@ -329,18 +396,32 @@ func march() -> bool:
 			who.append(-1)
 			kinds.append(HELPERS)
 		sortie = {"dice": dice + int(lesson), "seed": randi() & 0x7fffffff, "strength": strength(), "who": who, "kinds": kinds, "lesson": lesson, "name": info()["name"]}
+		if deal == "raid":
+			sortie["loot"] = loot()
+			sortie["walls"] = WALLS.keys().map(whole)
 		hold = false
 		changed.emit()
 	return true
 
 
-# out: {result: 1 | 0 | -1, lost: geri itilen cephelerdeki takımların seferdeki sıraları}
+# out: {result: 1 | 0 | -1, lost: geri itilen cephelerdeki takımların seferdeki sıraları, fronts: geri itilen cepheler}
 func come_back(out: Dictionary) -> Dictionary:
 	if sortie.is_empty():
 		return {}
 	var res := int(out["result"])
 	var hurt := []
-	if res < 0:                        # yenilince davet açık kalır: dinlen, bir zar fazlayla yine çık
+	var taken := {}
+	var broken := ""
+	if res < 0 and deal == "raid":     # malı alıp giderler, takımlar evinde: kimse dinlenmez
+		for k in sortie.get("loot", {}):
+			taken[k] = mini(sortie["loot"][k], bank.resources[k])
+			bank.add_resource(k, -taken[k])
+		for f in out.get("fronts", []):
+			if broken == "" and whole(WALLS.keys()[int(f)]):
+				broken = WALLS.keys()[int(f)]
+				walls[broken] = true
+		_close_deal()
+	elif res < 0:                      # yenilince davet açık kalır: dinlen, bir zar fazlayla yine çık
 		for i in out["lost"]:
 			if sortie["who"][int(i)] < 0:
 				continue
@@ -355,7 +436,9 @@ func come_back(out: Dictionary) -> Dictionary:
 	_step(GAIN[res])
 	if friend():
 		coming = _after(at)
-	var news := {"result": res, "steps": steps - was, "hurt": hurt}
+	var news := {"result": res, "steps": steps - was, "hurt": hurt, "taken": taken, "broken": broken}
+	if broken != "":
+		bank.village_changed.emit()
 	told.emit("war", news)
 	changed.emit()
 	return news
@@ -364,7 +447,7 @@ func come_back(out: Dictionary) -> Dictionary:
 # ---------- kayıt ----------
 func to_save() -> Dictionary:
 	return {"teams": teams, "recruit": recruit, "bonds": bonds, "at": at, "coming": coming, "wants": wants, "sofra": sofra, "envoy": envoy, "envoy_week": envoy_week,
-		"cut_week": cut_week, "deal": deal, "dice": dice, "hold": hold, "given": given, "sortie": sortie}
+		"cut_week": cut_week, "deal": deal, "raid_week": raid_week, "walls": walls, "dice": dice, "hold": hold, "given": given, "sortie": sortie}
 
 
 func from_save(d: Dictionary):
@@ -391,6 +474,11 @@ func from_save(d: Dictionary):
 	envoy_week = int(d.get("envoy_week", 0))
 	cut_week = int(d.get("cut_week", 0))
 	deal = str(d.get("deal", ""))
+	raid_week = int(d.get("raid_week", 0))
+	walls = {}
+	for id in d.get("walls", {}):
+		if WALLS.has(id):
+			walls[id] = bool(d["walls"][id])
 	dice = int(d.get("dice", 3))
 	if not MORALE.has(dice):
 		dice = 3
@@ -404,3 +492,8 @@ func from_save(d: Dictionary):
 	if not s.is_empty() and s["who"].all(func(i): return int(i) < teams.size()):
 		sortie = {"dice": int(s["dice"]), "seed": int(s["seed"]), "strength": int(s["strength"]), "who": s["who"].map(func(i): return int(i)),
 			"kinds": s["kinds"], "lesson": bool(s["lesson"]), "name": info()["name"]}
+		if s.has("walls"):
+			sortie["walls"] = s["walls"]
+			sortie["loot"] = {}
+			for k in s.get("loot", {}):
+				sortie["loot"][k] = int(s["loot"][k])

@@ -40,6 +40,8 @@ class Actor:
 	var hop_h := 0.0
 	var wait := 0.0            # herkes aynı anda kalkmasın
 
+var home := false          # savunma: şehrin önündeyiz, konuklar çadırlarıyla gelir
+var walls: Array = [false, false, false]
 var mat: StandardMaterial3D
 var glow: StandardMaterial3D
 var cam: Camera3D
@@ -154,11 +156,19 @@ func _ground():
 		mm.material_override = mat
 		add_child(mm)
 	# kenar süsü: bizim çadırlar önde, karşı köyün evleri arkada
-	for d in [["building_knight_tent", -6.93, 1.5], ["prop_camp", 6.93, 1.5], ["building_house_a", -2.17, -3.0], ["building_house_b", 2.17, -3.0],
-			["prop_tree", -6.9, -3.0], ["prop_tree", 6.9, -3.0], ["prop_tree", -7.0, 0.0], ["prop_tree", 7.0, 0.0]]:
+	var ends := [["building_house_a", -6.93, 1.5], ["building_house_b", 6.93, 1.5], ["building_knight_tent", -2.17, -3.0], ["prop_camp", 2.17, -3.0]] if home \
+		else [["building_knight_tent", -6.93, 1.5], ["prop_camp", 6.93, 1.5], ["building_house_a", -2.17, -3.0], ["building_house_b", 2.17, -3.0]]
+	for d in ends + [["prop_tree", -6.9, -3.0], ["prop_tree", 6.9, -3.0], ["prop_tree", -7.0, 0.0], ["prop_tree", 7.0, 0.0]]:
 		var m := model(d[0])
 		m.position = Vector3(d[1], 0.0, d[2])
 		add_child(m)
+	for f in 3:      # ayakta kalan kol, takımlarımızın arkasında
+		if walls[f]:
+			for k in 4:
+				var w := model("prop_wall_torch" if k == 1 else "prop_wall")
+				w.position = Vector3(lane_x(f) + k - 1.5, 0.0, 2.75)
+				w.rotation.y = PI
+				add_child(w)
 	# sancağın yürüdüğü yol: adım başına bir taş
 	for f in 3:
 		for k in range(-3, 4):

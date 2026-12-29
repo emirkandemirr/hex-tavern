@@ -82,12 +82,13 @@ func _soldier(model: String, at: Vector2) -> Sprite2D:
 	return s
 
 
-# Dinlenmiş takımlar kışlanın avlusunda bekler
+# Dinlenmiş takımlar kışlanın avlusunda bekler, nöbetçiler kapının iç yanında
 func _guards():
 	var a = GameManager.army
 	var at: Array = main.village.places.filter(func(p): return p["id"] == "barracks" and p != main.village.moving)
 	var kinds: Array = [] if at.is_empty() or not a.sortie.is_empty() else a.ready_teams().map(func(i): return a.teams[i]["type"])
-	var key := [at[0]["cell"] if not at.is_empty() else null, kinds]
+	var posts: Array = main.village.sentry_posts()
+	var key := [at[0]["cell"] if not at.is_empty() else null, kinds, posts]
 	if key == guard_key:
 		return
 	guard_key = key
@@ -96,6 +97,8 @@ func _guards():
 	guards = []
 	for i in kinds.size():
 		guards.append(_soldier(a.TEAMS[kinds[i]]["model"], _barracks_spot() + Vector2(-34 + i * 34, 0)))
+	for p in posts:      # surlar tamamsa kapıda iki nöbetçi
+		guards.append(_soldier("char_shield", tavern.to_local(main.world_map.to_global(p)) + FEET))
 
 
 func _barracks_spot() -> Vector2:      # tavernaya göre

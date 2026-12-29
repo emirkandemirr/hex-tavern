@@ -147,6 +147,7 @@ func _ready():
 	setup_traces()
 	setup_placement()
 	setup_roads()
+	setup_walls()
 	# 2D zemini gizle (veri olarak kalır)
 	tile_map.self_modulate.a = 0.0
 	fog_layer.self_modulate.a = 0.0
@@ -456,6 +457,91 @@ func rebuild_roads():
 		for i in lists[p].size():
 			mm.set_instance_transform(i, lists[p][i])
 
+# ---------- surlar ----------
+const WALL_PARTS := ["prop_wall", "prop_wall_torch", "prop_wall_gap", "prop_wall_broken"]
+var walls := {}          # parça -> MultiMeshInstance3D
+var wall_gaps := 0       # açılan geçit sayısı (ölçüm ve test)
+
+func setup_walls():
+	for p in WALL_PARTS:
+		if has_model(p):
+			var mi := new_multi(model_mesh(p), null)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if p == "prop_wall_torch":      # meşale akşam parlasın
+				for s in mi.multimesh.mesh.get_surface_count():
+					var m = scenes[p].instantiate()
+					var from: Material = m.find_children("*", "MeshInstance3D", true, false)[0].mesh.surface_get_material(s)
+					if from != null and from.resource_name.begins_with("HT_Glow"):
+						mi.multimesh.mesh.surface_set_material(s, mat_glow)
+					m.free()
+			walls[p] = mi
+	GameManager.village_changed.connect(func(): ground_dirty = true)
+
+# İşçilerin yürüdüğü düz çizgiler: her kaynaktan en yakın uygun yapıya, o türün yapısı yoksa tavernaya (worker.gd depo_sec)
+func work_lines() -> Array:
+	var out := []
+	var home := cell_pos(main.village.home())
+	for r in get_tree().get_nodes_in_group("resources"):
+		var best := home
+		var least := INF
+		for b in get_tree().get_nodes_in_group("depot_" + r.resource_type):
+			var d: float = b.global_position.distance_to(r.global_position)
+			if d < least:
+				least = d
+				best = to3(b.get_node("Sprite2D").global_position)
+		out.append([to3(r.get_node("Sprite2D").global_position), best])
+	return out
+
+# Çizgilerin ve yolların kestiği kenarlar geçit olur: sur işçinin yolunu değiştirmez. Komşu kenarda geçit varsa o yeter.
+func wall_openings(edges: Array) -> Dictionary:
+	var lines := work_lines()
+	var out := {}
+	for i in edges.size():
+		if edges[i][2] == "gate":
+			continue
+		var a := cell_pos(edges[i][0])
+		var b := cell_pos(edges[i][1])
+		if main.village.roads.has(edges[i][0]) and main.village.roads.has(edges[i][1]):
+			out[i] = true
+			continue
+		var mid := Vector2(a.x + b.x, a.z + b.z) / 2.0
+		var side := Vector2(b.x - a.x, b.z - a.z).normalized().orthogonal() * 0.5
+		for l in lines:
+			if Geometry2D.segment_intersects_segment(mid - side, mid + side, Vector2(l[0].x, l[0].z), Vector2(l[1].x, l[1].z)) != null:
+				if not out.has(i - 1):
+					out[i] = true
+				break
+	return out
+
+func rebuild_walls():
+	var lists := {}
+	for p in walls:
+		lists[p] = []
+	var army = GameManager.army
+	var edges: Array = [] if army.walls.is_empty() or walls.is_empty() else main.village.wall_edges()
+	var open := wall_openings(edges)
+	wall_gaps = 0
+	for i in edges.size():
+		var arm: String = edges[i][2]
+		if not army.walls.has(arm):
+			continue
+		var a := cell_pos(edges[i][0])
+		var out: Vector3 = cell_pos(edges[i][1]) - a
+		var kind := "prop_wall"
+		if open.has(i):
+			kind = "prop_wall_gap"
+			wall_gaps += 1
+		elif army.walls[arm] and i % 3 == 0:
+			kind = "prop_wall_broken"
+		elif i % 4 == 0:
+			kind = "prop_wall_torch"
+		lists[kind].append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), a + out * 0.5))
+	for p in walls:
+		var mm: MultiMesh = walls[p].multimesh
+		mm.instance_count = lists[p].size()
+		for i in lists[p].size():
+			mm.set_instance_transform(i, lists[p][i])
+
 # ---------- meydan ve fenerler ----------
 var town_props := []      # kuyu ve sokak fenerleri; zemin yenilenince yeniden dizilir
 
@@ -616,6 +702,7 @@ func sync():
 		rebuild_ground()
 		rebuild_traces()
 		rebuild_roads()
+		rebuild_walls()
 		rebuild_town()
 	sync_light()
 

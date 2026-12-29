@@ -95,6 +95,8 @@ func toggle():
 func _press(id: String):
 	var g := GameManager
 	match id:
+		"gate" when g.gate:
+			main.army_board.show_page("walls")
 		"barracks" when g.army.barracks:
 			visible = false
 			main.army_board.toggle()
@@ -193,7 +195,7 @@ func refresh():
 		_show("barracks", "Takım: %d/%d" % [a.teams.size(), a.MAX_TEAMS] if a.barracks else _cost(main.village.cost("barracks")), "Ordu" if a.barracks else "Kur", not a.barracks and not g.can_afford(main.village.cost("barracks")))
 	if g.stage >= 3:
 		rows["gate"]["quote"].visible = not g.gate
-		_show("gate", "Misafirler buradan girer. Kapıya tıklarsan bedava taşırsın." if g.gate else _cost(g.gate_cost()), "" if g.gate else "Kur", not g.can_afford(g.gate_cost()))
+		_show("gate", "Surlar: %d/3 kol. Kapıya tıklarsan bedava taşırsın." % g.army.walls.size() if g.gate else _cost(g.gate_cost()), "Surlar" if g.gate else "Kur", not g.gate and not g.can_afford(g.gate_cost()))
 	if next:
 		var give: bool = not g.can_found() or g.founding_room() > 0
 		_show("feast", (("Ekmek bekliyor, bira şölene kalıyor: %d/%d" if "bread" in g.menu else "Bira masaya gitmiyor, şölene kalıyor: %d/%d") if g.founding_hold else "Verilen bira: %d/%d") % [g.founding, g.found_beer()],

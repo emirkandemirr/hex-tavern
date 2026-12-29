@@ -96,6 +96,42 @@ func gate_side(c: Vector2i) -> Vector2i:
 	return out.reduce(func(a, b): return b if score.call(b) > score.call(a) else a)
 
 
+# Sur çizgisi: iç ve dış halka arasındaki 54 kenar, [iç hücre, dış hücre, kol]. Kapının kenarı orta kolun ortasında, arm "gate".
+# Kapıdan dışarı bakana göre sol ve sağ. Kapı taşınınca kollar onunla döner.
+func wall_edges() -> Array:
+	var g := gate()
+	if g.is_empty():
+		return []
+	ring(home())
+	var o: Vector2 = main.cell_to_world(home())
+	var list := []
+	for c in _rings:
+		if _rings[c] == GATE_RING:
+			for n in near(c):
+				if ring(n) > GATE_RING:
+					var mid: Vector2 = (main.cell_to_world(c) + main.cell_to_world(n)) / 2.0 - o
+					list.append([c, n, "", mid.angle()])
+	list.sort_custom(func(a, b): return a[3] < b[3])
+	var at := range(list.size()).filter(func(i): return list[i][0] == g["cell"] and list[i][1] == gate_side(g["cell"]))
+	if at.is_empty():
+		return []
+	var n := list.size()
+	for i in n:
+		var d := posmod(i - at[0] + n / 2, n) - n / 2
+		list[i][2] = "gate" if d == 0 else ("middle" if absi(d) <= n / 6 and d != n / 6 else ("left" if d < 0 else "right"))
+	return list
+
+
+# Kapının iç yanındaki iki nöbet yeri, WorldMap'e göre
+func sentry_posts() -> Array:
+	var g := gate()
+	if g.is_empty() or g == moving or not GameManager.army.walled():
+		return []
+	var c: Vector2 = main.cell_to_world(g["cell"])
+	var out: Vector2 = main.cell_to_world(gate_side(g["cell"])) - c
+	return [c + out * 0.2 + out.orthogonal() * 0.32, c + out * 0.2 - out.orthogonal() * 0.32]
+
+
 func describe(c: Vector2i) -> String:
 	var p := thing_at(c)
 	if p.is_empty():
@@ -104,7 +140,7 @@ func describe(c: Vector2i) -> String:
 	if p["id"] == "market":
 		s = "Pazar. Öne çıkan: %s" % GameManager.dish_name(GameManager.featured) if GameManager.featured != "" else "Pazar"
 	elif p["id"] == "gate":
-		s = "Şehir kapısı"
+		s = "Şehir kapısı. Surlar: %d/3 kol" % GameManager.army.WALLS.keys().filter(GameManager.army.whole).size()
 	elif p["id"] == "barracks":
 		s = "Kışla: %d/%d takım" % [GameManager.army.teams.size(), GameManager.army.MAX_TEAMS]
 	elif p["id"] != "house":

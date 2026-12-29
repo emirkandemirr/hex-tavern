@@ -35,6 +35,7 @@ class Board:
 	var flag: Label
 	var arrow: Control
 	var seven: Control
+	var wall: Control
 	var foe: PanelContainer
 	var foe_n: Label
 	var verdict: PanelContainer
@@ -72,11 +73,15 @@ func _ready():
 		sefer = get_tree().get_meta("sefer")
 		get_tree().remove_meta("sefer")
 		war.kinds = sefer["kinds"]
+		war.walls = sefer.get("walls", war.walls)
 	for i in 5:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
 	alan = Alan.new()
+	if sefer.has("walls"):
+		alan.home = true
+		alan.walls = war.walls
 	add_child(alan)
 	alan.clashed.connect(_on_clash)
 	var layer := CanvasLayer.new()
@@ -191,6 +196,9 @@ func _build_board() -> Board:
 		b.panel.add_child(l)
 	b.arrow = _tag("Ok +1")
 	b.seven = _tag("Yedi +1")
+	b.wall = _tag("Sur +2")
+	b.wall.position = Vector2(14, -30)
+	b.panel.add_child(b.wall)
 	b.panel.add_child(b.arrow)
 	b.panel.add_child(b.seven)
 	b.foe = PanelContainer.new()
@@ -299,6 +307,7 @@ func _refresh():
 		b.state.add_theme_color_override("font_color", Color("b6d678") if short <= 0 else UIStyle.CREAM)
 		b.arrow.visible = w["arrows"] > 0
 		b.seven.visible = w["seven"] > 0
+		b.wall.visible = w["wall"] > 0
 		b.seven.get_child(0).text = "Yedi +%d" % w["seven"]
 		b.seven.reset_size()
 		b.seven.position = Vector2(BOARD.x - b.seven.size.x - 14, -30)
@@ -548,7 +557,7 @@ func _verdict(r: Dictionary):
 	if r["won"]:
 		b.verdict_l.text = "Öne geçtik, %s" % how if r["flag"] == 1 else "İlerledik, %s" % how
 	elif r["held"]:
-		b.verdict_l.text = "Kalkan tuttu, %d eksik" % gap
+		b.verdict_l.text = ("Sur tuttu, %d eksik" if r["by_wall"] else "Kalkan tuttu, %d eksik") % gap
 	else:
 		b.verdict_l.text = "Geri itildik, %d eksik" % gap
 	b.verdict_l.add_theme_color_override("font_color", UIStyle.GREEN if r["won"] else (UIStyle.INK if r["held"] else UIStyle.RED))
@@ -645,7 +654,7 @@ func show_result():
 	var res := war.result()
 	var col := _open_overlay("invite_grand" if res > 0 else "invite")
 	col.add_child(_centered(UIStyle.text({1: "Meydan bizim!", 0: "Berabere", -1: "Bu sefer onlar güçlüydü"}[res], 44, true, true)))
-	col.add_child(_centered(UIStyle.text({1: "İki cephede sancağımız önde. Bira bizden.", 0: "Kimse iki cephede öne geçemedi. Herkes evine döner.", -1: "İki cephede geri itildik. Kimse yaralanmadı, tekrar deneriz." if sefer.is_empty() else "İki cephede geri itildik. Oradaki takımlar dinlenecek, sonra yine deneriz."}[res], 22, true)))
+	col.add_child(_centered(UIStyle.text({1: "İki cephede sancağımız önde. Bira bizden.", 0: "Kimse iki cephede öne geçemedi. Herkes evine döner.", -1: "İki cephede geri itildik. Kimse yaralanmadı, tekrar deneriz." if sefer.is_empty() else ("İki cephede geri itildik. Alacaklarını alıp evlerine dönüyorlar." if sefer.has("walls") else "İki cephede geri itildik. Oradaki takımlar dinlenecek, sonra yine deneriz.")}[res], 22, true)))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -664,7 +673,7 @@ func show_result():
 		var end := _centered(UIStyle.text(_flag_text(war.flags[f]), 24, true, true))
 		end.add_theme_color_override("font_color", UIStyle.GREEN if war.flags[f] > 0 else (UIStyle.RED if war.flags[f] < 0 else UIStyle.INK))
 		grid.add_child(end)
-	col.add_child(_centered(UIStyle.text("Bizim güç / düşman gücü. Yeşil: ilerledik. Kırmızı: geri gittik. Siyah: kalkan tuttu.", 18, true)))
+	col.add_child(_centered(UIStyle.text("Bizim güç / düşman gücü. Yeşil: ilerledik. Kırmızı: geri gittik. Siyah: kalkan%s tuttu." % (" ya da sur" if sefer.has("walls") else ""), 18, true)))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
@@ -685,5 +694,5 @@ func show_result():
 
 # Sefer bitti: sonuç ağaçta oyuna döner
 func go_home():
-	get_tree().set_meta("sefer_sonuc", {"result": war.result(), "lost": range(war.teams.size()).filter(func(i): return war.flags[war.teams[i]] < 0)})
+	get_tree().set_meta("sefer_sonuc", {"result": war.result(), "fronts": range(3).filter(func(f): return war.flags[f] < 0), "lost": range(war.teams.size()).filter(func(i): return war.flags[war.teams[i]] < 0)})
 	get_tree().change_scene_to_file("res://Scenes/UI/main.tscn")
