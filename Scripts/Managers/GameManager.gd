@@ -171,6 +171,8 @@ func pick_perks() -> Array:
 	return perk_offer
 
 signal beds_paid(beds: int, gold: int)
+signal loft_paid(got: Dictionary)          # üst katın sabahı: interior.morning()
+signal loft_done
 
 func start_next_week(chosen: String):
 	var told = quest_last
@@ -204,6 +206,14 @@ func start_next_week(chosen: String):
 	if beds > 0:
 		add_resource("gold", beds * interior.bed_pay())
 		beds_paid.emit(beds, beds * interior.bed_pay())
+	var up = interior.morning()
+	if up["folk"] > 0:
+		add_resource("gold", up["gold"])
+		loft_paid.emit(up)
+	if interior.loft_week == week:
+		mark("ust_kat")
+		interior_changed.emit()
+		loft_done.emit()
 	army.new_week()
 	happenings.new_week()
 	feast_changed.emit()
@@ -403,6 +413,7 @@ func resolve_feast():
 	feast_changed.emit()
 	if feast_stars >= FEAST_TARGET and not legend_shown:
 		legend_shown = true
+		mark("efsane")
 		legend_reached.emit()
 
 # Özet, nişan, avantaj veya davet seçimi bekliyor
@@ -1003,7 +1014,13 @@ func fulfill_order(i: int) -> bool:
 	return true
 
 var goal_index: int = 0
-var stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
+var stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0, "real_time": 0.0, "marks": {}}
+# play_time ilk hedeflerin süresidir ve orada durur; real_time başında geçen bütün süre (main.gd).
+# marks: dönüm -> [hafta, real_time]. Yalnız ölçmek için, oyunda görünmez.
+func mark(id: String):
+	if not stats["marks"].has(id):
+		stats["marks"][id] = [week, roundi(stats["real_time"])]
+
 var workers_total: int = 0
 
 # İşçi bedeli toplam işçi sayısıyla artar; ilk WORKER_FLAT işçiye dek sabit ("5 işçi çalıştır" hedefi zorlaşmasın)
@@ -1081,6 +1098,7 @@ func give_founding() -> int:
 			stage += 1
 			founding = 0
 			founding_hold = false
+			mark("asama_%d" % stage)
 			draw_districts()
 			founded.emit()
 		village_changed.emit()
@@ -1278,6 +1296,7 @@ func check_goals():
 		changed = true
 	if goals_done():
 		inns.open_all()
+		if changed: mark("hedefler")
 	if changed:
 		goal_changed.emit()
 
@@ -1298,7 +1317,7 @@ const PATH = [
 	{"id": "house7", "part": "Kasaba", "text": "7 ev kur", "target": 7, "opens": "village",
 		"how": "Yedi ev kasaba sayılır. Yer kalmadıysa yolu uzat."},
 	{"id": "found2", "part": "Kasaba", "text": "Kasabanın kuruluş şölenini ver", "target": 150, "opens": "village",
-		"how": "150 bira ver. Kasaba olunca mahalleler açılır, komşu köyler elçi yollar."},
+		"how": "150 bira ver. Kasabada mahalle ve üst kat açılır, komşular elçi yollar."},
 	{"id": "envoy", "part": "Şehir", "text": "Elçiyle anlaş", "target": 1, "opens": "army",
 		"how": "Elçi bir hafta bekler. Ticaret, ziyafet ya da savaş: başarırsan dostluk ilerler."},
 	{"id": "district", "part": "Şehir", "text": "2 mahalle kur", "target": 2, "opens": "village",
@@ -1482,6 +1501,9 @@ func load_game() -> Dictionary:
 	stats["served"] = int(data.get("stats", {}).get("served", stats["beers_sold"]))
 	stats["unlocked"] = int(data.get("stats", {}).get("unlocked", 0))
 	stats["play_time"] = float(data.get("stats", {}).get("play_time", 0.0))
+	stats["real_time"] = float(data.get("stats", {}).get("real_time", 0.0))
+	var marks = data.get("stats", {}).get("marks", {})
+	stats["marks"] = marks if marks is Dictionary else {}
 	return data
 
 func reset_game():
@@ -1529,7 +1551,7 @@ func clear():
 	token_kinds = 0
 	load_quests({})
 	last_roll = 0
-	stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0}
+	stats = {"beers_sold": 0, "served": 0, "unlocked": 0, "play_time": 0.0, "orders_done": 0, "real_time": 0.0, "marks": {}}
 	reset_week_stats()
 	form = []
 	made_last = {}

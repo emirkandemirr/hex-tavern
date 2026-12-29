@@ -130,3 +130,5 @@
 | 2026-12-29 | "Yeni trailer": 45 sn, tamamı oyunun kendi görüntüsü ve sesi; oyuncunun kendi şehri kullanıldı | kullanıcı |
 | 2026-12-29 | "Kenney paketlerini indir, oyunda dene": yedi ses Kenney (CC0) kayıtlarıyla değişti, 0.9.17; paketleri oyuncu indirdi, eski sesler silinmedi | kullanıcı |
 | 2026-12-29 | Kenney sesleri kalsın; trailer yeni seslerle şimdilik yenilenmesin | kullanıcı |
+| 2026-12-29 | "Üst kata başla": misafirhaneye üst kat ve üç oda türü, 0.10.0 | kullanıcı |
+| 2026-12-29 | Üst katta müşteri yerine sabah sofrası (buğday, bira, şarap); yapım işçi bağlamaz | lider, ölçüm |

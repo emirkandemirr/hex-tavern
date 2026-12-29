@@ -28,8 +28,8 @@ static func place(p: Array) -> Transform3D:
 
 
 # Oyundaki taverna. opened: açılan salon hücreleri, locked: arsa görünenler, rooms: açılan oda hücreleri, hearth: ocağın hücresi
-static func tavern(opened: Array, locked: Array = [], rooms: Array = [], hearth := Rules.HEARTH) -> Dictionary:
-	var cells: Array = Rules.START + opened + rooms
+static func tavern(opened: Array, locked: Array = [], rooms: Array = [], hearth := Rules.HEARTH, loft: Array = []) -> Dictionary:
+	var cells: Array = Rules.START + opened + rooms + loft
 	var stone: Array = [hearth, Rules.entrance(opened)]
 	var mods := {}
 	var row := ["duvar", "duvar", "duvar_pencere", "duvar_kapi", "duvar", "duvar", "duvar_pencere", "duvar_payanda"]
@@ -40,6 +40,9 @@ static func tavern(opened: Array, locked: Array = [], rooms: Array = [], hearth 
 		mods[Vector2i(i - 5, 0)] = row[i]
 		for r in 2:
 			mods[Vector2i(7 + i, r)] = "duvar_tas"
+	row = ["duvar_payanda", "duvar_pencere", "duvar", "duvar_pencere", "duvar_pencere", "duvar", "duvar_pencere", "duvar_payanda"]
+	for i in row.size():      # üst kat
+		mods[Vector2i(39 + i, 0)] = row[i]
 	var walls := []
 	var halves := {}
 	if Rules.GUEST.any(func(c): return c in rooms):

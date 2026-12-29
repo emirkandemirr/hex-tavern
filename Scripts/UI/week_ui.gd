@@ -268,6 +268,7 @@ func show_sofra():
 	sum_box.add_child(_lbl("%d haftada üç komşuyu dost ettin. Flamaları tavernanın içinde, duvar eşyalarında seni bekliyor." % gm.week, 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		gm.army.sofra = true
+		gm.mark("sofra")
 		gm.inns.sofra_done()
 		gm.army.changed.emit()
 		next_step(), "btn_main"))

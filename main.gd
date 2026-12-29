@@ -408,6 +408,8 @@ func _ready():
 			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
 	if not save.is_empty() and not save.get("wild", {}).has("grape") and wild.has("grape"):
 		tips.news("Yenilik: şarap. Haritada asma izini bul, bölgeyi aç, bağcı al. Üzüm kilerdeki fıçı istifinde şarap olur.")
+	if GameManager.stage >= 2 and not save.get("interior", {}).has("loft_week"):
+		tips.news("Yenilik: üst kat. Misafir odan tamamsa Döşe ve büyüt, Odalar sekmesinden kat çık; yatakhane, yolcu ve konak odası kur.")
 	if GameManager.goals_done():
 		GameManager.inns.open_all()
 	win_seen = GameManager.goals_done()   # kayıt zaten bitmişse tebrik paneli açılmaz
@@ -476,6 +478,16 @@ func _ready():
 		save_now.call_deferred())
 	GameManager.quest_changed.connect(func(): save_now.call_deferred())
 	GameManager.dish_learned.connect(func(id): tips.notify("Menüye asıldı: %s. Artık masalar isteyebilir." % GameManager.dish_lower(id), "iyi"))
+	GameManager.loft_paid.connect(func(got):
+		var dry := "" if got["missed"] == 0 else " %d odanın sabah sofrası boş kaldı." % got["missed"]
+		tips.notify("Üst kat: %d misafir %d altın bıraktı.%s" % [got["folk"], got["gold"], dry], "iyi"))
+	GameManager.loft_done.connect(func(): tips.notify("Üst kat bitti. Tavernaya gir, merdivenden çık.", "iyi"))
+	var watch := Timer.new()      # başında geçen gerçek süre: duran ekranlar dahil, giriş ekranı hariç
+	watch.process_mode = Node.PROCESS_MODE_ALWAYS
+	watch.autostart = true
+	add_child(watch)
+	watch.timeout.connect(func():
+		if title_screen == null or not title_screen.visible: GameManager.stats["real_time"] += 1.0)
 	GameManager.beds_paid.connect(func(n, gold): tips.notify("Misafir odası: gece kalan %d kişi %d altın bıraktı." % [n, gold], "iyi"))
 	setup_view3d()
 	setup_interior()

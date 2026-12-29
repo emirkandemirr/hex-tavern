@@ -18,6 +18,23 @@ const GUEST_GATE := Vector2i(-1, 1)
 const CELLAR_GATE := Vector2i(3, 1)
 const CELLAR_MOUTH := Vector2i(2, 1)     # kiler kapısının açıldığı salon hücresi
 const ROOM_LEVEL := 3
+# Üst kat (studio/tasarim/katlar.md): aynı ızgarada, salondan uzakta ayrı bir ada. Ortada merdiven sahanlığı, çevresinde altı oda yeri.
+const LOFT_GATE := Vector2i(21, 1)       # sahanlık: boş kalır
+const LOFT_FIRST := Vector2i(21, 0)      # katla birlikte gelir
+const LOFT: Array[Vector2i] = [Vector2i(20, 0), Vector2i(20, 1), Vector2i(22, 0), Vector2i(22, 1), Vector2i(23, 0)]      # satın alınanlar
+const LOFT_STAGE := 2                    # kasaba
+const RAISE_COST := {"gold": 6000, "wood": 2500, "stone": 800}
+const LOFT_COST := [{"gold": 3000, "wood": 800, "stone": 200}, {"gold": 4500, "wood": 1100, "stone": 300}, {"gold": 6000, "wood": 1400, "stone": 400}, {"gold": 7500, "wood": 1700, "stone": 500}, {"gold": 9000, "wood": 2000, "stone": 600}]
+# Odalar her sabah öder. meal: sabah sofrasının isteği, extra: o mal varsa eklenen altın. Yatakhane bitişikteki konağın parasını yarıya indirir.
+const LODGE := {
+	"oda_yatakhane": {"cost": {"gold": 800, "wood": 900}, "pay": 450, "meal": {"wheat": 40}, "extra": 200, "folk": 4},
+	"oda_yolcu": {"cost": {"gold": 700, "wood": 700}, "pay": 380, "meal": {"beer": 4}, "extra": 120, "folk": 1},
+	"oda_konak": {"cost": {"gold": 2500, "wood": 1200, "stone": 300}, "pay": 500, "meal": {"wine": 2}, "extra": 200, "folk": 1},
+}
+const NOBLE_MAX := 2                     # konak misafiri seyrektir
+const NOBLE_DECOR := 0.25                # odasındaki her farklı süs, en çok NOBLE_DECORS tane
+const NOBLE_DECORS := 3
+const NOISE := 0.5
 const COUNTER := Vector2i(0, 0)
 const HEARTH := Vector2i(2, 0)          # ocağın ilk yeri
 const HEARTH_NO := 0                    # ocak eşya listesinde durmaz ama eldeki eşya gibi bu numarayla taşınır
@@ -53,7 +70,7 @@ const FURNITURE := {"yatak": {"gold": 200, "wood": 250}, "fici_istifi": {"gold":
 const FURNITURE_MAX := 2
 const BED_PAY := [40, 20]                # bir gecelik oda parası: taban, taverna seviyesi başına
 const STACK_BEER := 40                   # bir fıçı istifinin stok sınırına kattığı bira
-const TIGHT := {"yatak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"], "sahne": ["s0", "s1", "s2", "s3", "s4", "s5", "top"]}      # eşyanın gövdesinin değdiği köşeler
+const TIGHT := {"yatak": ["s1", "s4"], "oda_yatakhane": ["s0", "s1", "s2", "s3", "s4", "s5"], "oda_yolcu": ["s0", "s1", "s2", "s3", "s4"], "oda_konak": ["s1", "s4"], "fici_istifi": ["s0", "s2", "s3", "s5"], "sahne": ["s0", "s1", "s2", "s3", "s4", "s5", "top"]}      # eşyanın gövdesinin değdiği köşeler
 const POTS := {Vector2i(2, 2): [5]}      # yeri sabit saksının köşesi
 const TABLE_CORNERS := 2                 # masalı hücrede en çok bu kadar köşe dolar: tabureye yer kalsın
 const GIFTS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(0, 2)]      # başlangıçtaki iki altıgen masa: sıcak ve kuytu
@@ -62,6 +79,8 @@ var bank: Object
 var cells: Array[Vector2i] = []      # açılan salon hücreleri, açılış sırasıyla
 var wing: Array[Vector2i] = []       # açılan kanat hücreleri
 var rooms: Array[Vector2i] = []      # açılan oda hücreleri, açılış sırasıyla
+var loft: Array[Vector2i] = []       # üst katta satın alınan yerler
+var loft_week := 0                   # üst katın biteceği hafta; 0 = başlanmadı
 var hearth := HEARTH                 # ocağın hücresi
 var big_hearth := false
 var items: Array[Dictionary] = []
@@ -102,6 +121,105 @@ func floor_cells() -> Array:
 		out.append(GUEST_GATE)
 	if rooms.any(func(c): return c in CELLAR):
 		out.append(CELLAR_GATE)
+	return out + loft_floor()
+
+
+# ---------- üst kat ----------
+static func upstairs(c: Vector2i) -> bool:
+	return c.x >= 15 and c.x < 90
+
+
+func loft_ready() -> bool:
+	return loft_week > 0 and bank.week >= loft_week
+
+
+func loft_floor() -> Array:
+	return [LOFT_GATE, LOFT_FIRST] + loft if loft_ready() else []
+
+
+# Kat çıkmanın parası dışındaki engeli
+func why_raise() -> String:
+	if loft_week > 0:
+		return "Üst kat hazır." if loft_ready() else "Ustalar çalışıyor, gelecek hafta biter."
+	if bank.get("stage") == null or bank.stage < LOFT_STAGE:
+		return "Önce hanın kasaba olsun."
+	return "" if GUEST.all(func(c): return c in rooms) else "Önce misafir odasını tamamla."
+
+
+func raise_cost() -> Dictionary:
+	return bank.carved(RAISE_COST)
+
+
+# Ustalar gelecek haftanın başına bitirir. Taslağın bir adımıdır, geri alınır.
+func raise_loft() -> bool:
+	if not drafting or why_raise() != "" or not bank.can_afford(raise_cost()):
+		return false
+	_step(raise_cost(), false)
+	loft_week = bank.week + 1
+	bank.interior_changed.emit()
+	return true
+
+
+func loft_plots() -> Array:
+	return LOFT.filter(func(c): return not c in loft and why_room(c) == "") if loft_ready() else []
+
+
+func loft_cost() -> Dictionary:
+	return bank.carved(LOFT_COST[mini(loft.size(), LOFT_COST.size() - 1)])
+
+
+# Geceyi geçiren düzen: taslak sürerken eskisi
+func _now() -> Array:
+	return _live if drafting else items
+
+
+func lodges() -> Array:
+	return _now().filter(func(i): return i["id"] in LODGE)
+
+
+# Konağın yanında yatakhane var mı
+func noisy(c: Vector2i, from := _now()) -> bool:
+	return from.any(func(i): return i["id"] == "oda_yatakhane" and touching(i["c"], c))
+
+
+func noble_decor(c: Vector2i, from := _now()) -> int:
+	var kinds := {}
+	for i in from:
+		if i["c"] == c and i["id"] in COMFORT:
+			kinds[i["id"]] = true
+	return mini(NOBLE_DECORS, kinds.size())
+
+
+# Bir gecelik oda parası, sabah sofrası hariç
+func lodge_pay(id: String, c: Vector2i, from := _now()) -> int:
+	var n: float = LODGE[id]["pay"]
+	if id == "oda_konak":
+		n *= (1.0 + NOBLE_DECOR * noble_decor(c, from)) * (NOISE if noisy(c, from) else 1.0)
+	return roundi(n)
+
+
+# Düzenin bugünkü hâli bir sabah ne bırakır: [misafir, sofrasız altın]
+func night() -> Array:
+	var out := [0, 0]
+	for i in items.filter(func(x): return x["id"] in LODGE):
+		out[0] += LODGE[i["id"]]["folk"]
+		out[1] += lodge_pay(i["id"], i["c"], items)
+	return out
+
+
+# Sabah: bütün odalar öder, malı yeten sofra kurulur. Döner: {folk, gold, meals, missed}
+func morning() -> Dictionary:
+	var out := {"folk": 0, "gold": 0, "meals": 0, "missed": 0}
+	for i in lodges():
+		var l: Dictionary = LODGE[i["id"]]
+		out["folk"] += l["folk"]
+		out["gold"] += lodge_pay(i["id"], i["c"])
+		if bank.can_afford(l["meal"]):
+			bank.spend(l["meal"])
+			out["gold"] += l["extra"]
+			out["meals"] += 1
+		else:
+			out["missed"] += 1
 	return out
 
 
@@ -126,7 +244,7 @@ func corners(c: Vector2i, no := -1) -> Array:
 
 
 static func slots_of(id: String) -> Array:
-	if id in TABLES or id in FURNITURE or id in FUN:
+	if id in TABLES or id in FURNITURE or id in FUN or id in LODGE:
 		return ["big"]
 	if id == "avize":
 		return ["top"]
@@ -203,7 +321,7 @@ static func steps(a: Vector2i, b: Vector2i) -> int:
 func comfort() -> int:
 	var n := {}
 	var sum := 0.0
-	for i in (_live if drafting else items):
+	for i in (_live if drafting else items).filter(func(x): return not upstairs(x["c"])):      # üst katın süsü odanın parasına sayılır
 		sum += comfort_step(i["id"], n.get(i["id"], 0))
 		n[i["id"]] = n.get(i["id"], 0) + 1
 	return mini(COMFORT_MAX, int(sum))
@@ -281,6 +399,8 @@ func room_cost(c: Vector2i) -> Dictionary:
 
 
 func cell_cost(c: Vector2i) -> Dictionary:
+	if c in LOFT:
+		return loft_cost()
 	return next_cost() if c in GROW else (wing_cost() if c in WING else room_cost(c))
 
 
@@ -318,7 +438,7 @@ func bed_pay() -> int:
 
 # Satın alma bedeli; depoda varsa (store) ödenmez
 func item_cost(id: String) -> Dictionary:
-	return bank.carved(TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, FUN.get(id, {}))))
+	return bank.carved(TABLE_COST if id in TABLES else DECOR.get(id, FURNITURE.get(id, FUN.get(id, LODGE.get(id, {}).get("cost", {})))))
 
 
 # ---------- taslak ----------
@@ -384,6 +504,8 @@ func undo() -> bool:
 	cells.assign(b["cells"])
 	wing.assign(b["wing"])
 	rooms.assign(b["rooms"])
+	loft.assign(b["loft"])
+	loft_week = b["loft_week"]
 	hearth = b["hearth"]
 	big_hearth = b["big_hearth"]
 	items.assign(b["items"])
@@ -400,7 +522,7 @@ func _touched() -> bool:
 
 # Adımı yazar ve bedeli keser; değişiklik bundan sonra yapılır
 func _step(cost: Dictionary, table: bool):
-	_steps.append({"before": {"cells": cells.duplicate(), "wing": wing.duplicate(), "rooms": rooms.duplicate(), "hearth": hearth, "big_hearth": big_hearth, "items": items.duplicate(true), "store": store.duplicate(), "next": next}, "cost": cost, "table": table})
+	_steps.append({"before": {"cells": cells.duplicate(), "wing": wing.duplicate(), "rooms": rooms.duplicate(), "loft": loft.duplicate(), "loft_week": loft_week, "hearth": hearth, "big_hearth": big_hearth, "items": items.duplicate(true), "store": store.duplicate(), "next": next}, "cost": cost, "table": table})
 	bank.spend(cost)
 
 
@@ -419,6 +541,10 @@ func why_open(c: Vector2i) -> String:
 func why_room(c: Vector2i) -> String:
 	if c in WING:
 		return "" if cells.size() == GROW.size() else "Önce salonu bitir."
+	if c in LOFT:
+		if not loft_ready():
+			return "Önce üst katı çık."
+		return "" if loft_floor().any(func(o): return touching(o, c)) else "Önce yanındaki yeri aç."
 	if not c in GUEST + CELLAR:
 		return "Burası açılamaz."
 	if cells.size() < ROOM_LEVEL:
@@ -440,7 +566,7 @@ func open_cell(c: Vector2i) -> bool:
 	if not drafting or why_open(c) != "":
 		return false
 	_step(cell_cost(c), false)
-	(cells if c in GROW else (wing if c in WING else rooms)).append(c)
+	(cells if c in GROW else (wing if c in WING else (loft if c in LOFT else rooms))).append(c)
 	for i in items.duplicate():      # duvarı kalkan süs depoya döner; geri al yerine asar
 		if i["id"] in WALL and not has_wall(i["c"], i["slot"]):
 			items.erase(i)
@@ -458,7 +584,7 @@ func open_next() -> bool:
 
 # ---------- eşya ----------
 func _can_hold(c: Vector2i) -> bool:
-	return is_open(c) and not c in [COUNTER, hearth, GUEST_GATE, CELLAR_GATE, entrance(cells)]
+	return is_open(c) and not c in [COUNTER, hearth, GUEST_GATE, CELLAR_GATE, LOFT_GATE, entrance(cells)]
 
 
 # Küçük ocağın yerine büyüğü geçer. Isınan masaların siparişi değişeceği için masa kuralını başlatır.
@@ -477,7 +603,7 @@ func _why_hearth(c: Vector2i) -> String:
 		return ""
 	if not is_open(c):
 		return "Önce burayı aç."
-	if c.y != 0 or c in rooms:
+	if c.y != 0 or c in rooms or upstairs(c):
 		return "Ocak salonun arka duvarına konur."
 	if c == COUNTER:
 		return "Burası dolu."
@@ -499,9 +625,15 @@ func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
 		return "Önce burayı aç."
 	if c in [entrance(cells), GUEST_GATE, CELLAR_GATE]:
 		return "Kapının önü boş kalmalı."
+	if c == LOFT_GATE:
+		return "Merdivenin başı boş kalmalı."
+	if id in LODGE and not upstairs(c):
+		return "Bu oda üst kata kurulur."
+	if id == "avize" and upstairs(c):
+		return "Avize salona asılır."
 	if not _can_hold(c):
 		return "Burası dolu."
-	if (id in TABLES or id in FUN) and c in rooms:
+	if (id in TABLES or id in FUN) and (c in rooms or upstairs(c)):
 		return "%s salona konur." % ("Masa" if id in SEATED else "Sahne")
 	if id == "sahne" and POTS.has(c):
 		return "Saksı yer bırakmıyor."
@@ -541,6 +673,8 @@ func why_place(id: String, c: Vector2i, no := -1, slot := "big") -> String:
 		return "Bundan bir tane konur."
 	if store.get(id, 0) == 0 and id in FURNITURE and items.filter(func(i): return i["id"] == id).size() >= FURNITURE_MAX:
 		return "En çok %d tane konur." % FURNITURE_MAX
+	if id == "oda_konak" and items.filter(func(i): return i["id"] == id).size() >= NOBLE_MAX:
+		return "En çok %d konak odası olur." % NOBLE_MAX
 	if store.get(id, 0) > 0 or bank.can_afford(item_cost(id)):
 		return ""
 	return bank.missing_text(item_cost(id))
@@ -611,7 +745,7 @@ func _store(id: String, n: int):
 # ---------- kayıt ----------
 # Taslak açıkken bitmiş gibi yazılır (save_level ile birlikte): ödenen para kaybolmaz, yalnız geri alma hakkı düşer
 func to_save() -> Dictionary:
-	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "wing": wing.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
+	return {"v": 1, "cells": cells.map(func(c): return [c.x, c.y]), "wing": wing.map(func(c): return [c.x, c.y]), "rooms": rooms.map(func(c): return [c.x, c.y]), "loft": loft.map(func(c): return [c.x, c.y]), "loft_week": loft_week, "hearth": [hearth.x, hearth.y], "big_hearth": big_hearth, "hand": hand.duplicate(true), "arranged": arranged or _touched(), "next": next, "store": store.duplicate(),
 		"items": items.map(func(i): return {"no": i["no"], "id": i["id"], "q": i["c"].x, "r": i["c"].y, "slot": i["slot"], "rot": i["rot"]})}
 
 
@@ -624,6 +758,8 @@ func from_save(d: Variant, level: int):
 	cells = []
 	wing = []
 	rooms = []
+	loft = []
+	loft_week = 0
 	hearth = HEARTH
 	big_hearth = false
 	hand = {}
@@ -654,6 +790,10 @@ func from_save(d: Variant, level: int):
 	for c in _list(d.get("rooms")):
 		if c is Array and c.size() == 2 and not Vector2i(_int(c[0], -99), _int(c[1], -99)) in rooms:
 			rooms.append(Vector2i(_int(c[0], -99), _int(c[1], -99)))
+	loft_week = maxi(0, _int(d.get("loft_week"), 0))
+	for c in _list(d.get("loft")):
+		if c is Array and c.size() == 2:
+			loft.append(Vector2i(_int(c[0], -99), _int(c[1], -99)))
 	var at_h: Variant = d.get("hearth")
 	if at_h is Array and at_h.size() == 2:
 		hearth = Vector2i(_int(at_h[0], -99), _int(at_h[1], -99))
@@ -700,6 +840,13 @@ func _match_level(level: int):
 	for c in had:
 		if why_room(c) == "":
 			rooms.append(c)
+	if loft_week > 0 and not GUEST.all(func(c): return c in rooms):      # merdivensiz kat olmaz
+		loft_week = 0
+	var up := loft.duplicate()
+	loft.clear()
+	for c in up:
+		if c in LOFT and not c in loft and why_room(c) == "":
+			loft.append(c)
 	if hearth.y != 0 or hearth == COUNTER or not hearth in START + cells:
 		hearth = HEARTH
 	var seen := {}
@@ -710,11 +857,13 @@ func _match_level(level: int):
 		if not bad and corner:      # masası olan hücrede fazla köşe, sabit saksının köşesi
 			bad = int((i["slot"] as String).substr(1)) in POTS.get(i["c"], []) or has_table(i["c"]) and corners(i["c"]).size() > TABLE_CORNERS
 		if not bad and (i["id"] in TABLES or i["id"] in FUN):
-			bad = i["c"] in rooms or i["id"] == "sahne" and _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
+			bad = i["c"] in rooms or upstairs(i["c"]) or i["id"] == "sahne" and _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if not bad and i["id"] in FURNITURE:
 			bad = not i["c"] in (GUEST if i["id"] == "yatak" else CELLAR) or _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if not bad and i["id"] == "avize":
-			bad = not i["rot"] in avize_turns(i["c"])
+			bad = upstairs(i["c"]) or not i["rot"] in avize_turns(i["c"])
+		if not bad and i["id"] in LODGE:
+			bad = not upstairs(i["c"])
 		if not bad and i["id"] in WALL:
 			bad = not has_wall(i["c"], i["slot"]) or _shelf_clash(i["id"], i["c"], i["no"], i["slot"])
 		if bad:

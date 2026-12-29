@@ -320,6 +320,57 @@ def yatak(b):
     b.box((0, -.72, .225), (.6, .64, .1), "roof", top="roof+"); b.box((0, -.42, .24), (.61, .1, .09), "cream+")
     b.box((0, -.72, .228), (.61, .1, .1), "wheat")
     b.box((0, -.2, .265), (.4, .2, .07), "plaster+", rot=(.12, 0, 0))
+def _yatak(b, x, y0, y1, w, z=0, quilt="roof"):
+    """Döşek, yastık, yorgan: başı y0'da"""
+    n = y0 - y1
+    b.box((x, (y0 + y1) / 2, z + .12), (w, n, .08), WD); b.box((x, (y0 + y1) / 2, z + .19), (w - .05, n - .03, .08), "cream+")
+    b.box((x, y1 + n * .32, z + .215), (w, n * .6, .09), quilt, top=quilt + "+"); b.box((x, y1 + n * .62, z + .23), (w + .01, .08, .08), "cream+")
+    b.box((x, y0 - .14, z + .255), (w * .68, .18, .06), "plaster+", rot=(.12, 0, 0))
+def oda_yatakhane(b):
+    """İki ranza, dört kişi. Köşeleri doludur"""
+    for x, q in ((-.42, "leaf"), (.42, "wheat2")):
+        for dx in (-.29, .29):
+            for y in (.42, -.56): b.box((x + dx, y, .47), (.06, .06, .94), T)
+        for z in (.02, .5): _yatak(b, x, .4, -.54, .54, z, q)
+        for z in (.34, .82): b.box((x, .43, z), (.6, .04, .1), WD)
+        b.box((x, -.57, .86), (.6, .04, .06), WD)
+    for i in range(4): b.box((0, -.5, .16 + i * .17), (.2, .035, .035), WD)      # ortadaki merdiven
+    for x in (-.1, .1): b.box((x, -.5, .4), (.035, .04, .78), T)
+def oda_yolcu(b):
+    """Tek yatak, komodin, sandık"""
+    for y, h in ((.42, .5), (-.6, .28)): b.box((-.36, y, h / 2), (.6, .06, h), T); b.box((-.36, y, h), (.66, .08, .05), WD)
+    _yatak(b, -.36, .4, -.58, .56)
+    k = K(); komodin(k); put(b, k, (.22, .3, 0)); k = K(); mum(k); put(b, k, (.22, .28, .275))
+    k = K(); sandik(k); put(b, k, (.52, .28, 0), s=.8)
+def oda_konak(b):
+    """Direkli geniş yatak; köşeler, duvar ve zemin oyuncunun süsüne kalır"""
+    for x in (-.34, .34):
+        for y, h in ((.42, 1.2), (-.62, 1.0)):
+            b.box((x, y, h / 2), (.07, .07, h), T); b.box((x, y, h + .03), (.1, .1, .07), "wheat")
+        b.box((x, -.1, 1.02), (.04, 1.04, .05), WD); b.box((x, .3, .74), (.05, .2, .54), "roof", top="roof+"); b.box((x, .3, .56), (.065, .22, .05), "wheat")
+    b.box((0, .43, .42), (.66, .06, .8), WD); b.box((0, .39, .66), (.4, .03, .2), "roof"); b.box((0, .37, .66), (.14, .03, .1), "wheat+")
+    b.box((0, .43, 1.17), (.72, .05, .12), "roof", top="roof+"); b.box((0, .4, 1.1), (.72, .03, .03), "wheat")
+    b.box((0, -.62, .2), (.66, .06, .34), WD)
+    _yatak(b, 0, .4, -.6, .62, .05); b.box((0, -.28, .285), (.63, .08, .1), "wheat")
+def merdiven(b):
+    """Dik merdiven: x=0 duvar yanı, öne iner"""
+    for i in range(7): b.box((0, .42 - i * .13, 1.24 - i * .19), (.44, .17, .05), WD)
+    for x in (-.24, .24):
+        k = K(); k.box((0, 0, 0), (.05, .07, 1.62), T); put(b, k, (x, .02, .64), (-.61, 0, 0))
+        b.box((x, -.44, .3), (.05, .05, .6), T); k = K(); k.box((0, 0, 0), (.04, .045, 1.35), "timber+"); put(b, k, (x, -.04, .98), (-.61, 0, 0))
+def merdiven_iskele(b):
+    """Kat sürerken: dayalı el merdiveni, kalas yığını"""
+    for x in (-.14, .14): k = K(); k.box((0, 0, 0), (.045, .045, 1.5), WD); put(b, k, (x, .22, .7), (-.3, 0, 0))
+    for i in range(6): b.box((0, .02 + i * .075, .16 + i * .22), (.3, .035, .035), T)
+    for i in range(5): b.box((.02 * (i % 2), -.3 - .09 * (i % 3), .04 + .06 * (i // 3)), (.75, .08, .05), WD)
+def merdiven_basi(b):
+    """Üst katta merdivenin indiği boşluk ve korkuluğu"""
+    b.box((0, .05, .006), (.62, .8, .012), "timber-"); b.box((0, .05, .014), (.52, .7, .012), "dirt-")
+    for i in range(3): b.box((0, -.2 + i * .17, .02 + .0), (.46, .1, .02 - i * .004), WD if i == 0 else "timber")
+    for x in (-.31, .31):
+        for y in (.44, .05, -.34): b.box((x, y, .2), (.05, .05, .4), T)
+        b.box((x, .05, .41), (.07, .86, .04), WD)
+    b.box((0, .44, .41), (.66, .07, .04), WD); b.box((0, .44, .2), (.05, .05, .4), T)
 def komodin(b): b.box((0, 0, .13), (.28, .24, .24), WD); b.box((0, 0, .26), (.33, .29, .03), "wood+"); b.box((0, -.125, .15), (.2, .02, .09), T); b.box((0, -.14, .15), (.03, .02, .03), "wheat")
 def sandik(b):
     b.box((0, 0, .1), (.44, .28, .18), WD); k = B(); k.frustum((0, 0, -.225), .15, .15, .45, "wood", n=8, phase=PI / 8); put(b, k, (0, 0, .2), (0, PI / 2, 0))
@@ -450,6 +501,8 @@ ITEMS = {
     "zar_masasi": ("hücre", 6, "6 tabure: 60 derecede bir, merkezden 0.66"),
     "tezgah": ("hücre", 6, "merkezden kenara kol; 1-3 kol birleşir. Tezgâhtar yerel y +0.33"), "tezgah_gobek": ("hücre", 6, "kolların birleştiği yer"),
     "sahne": ("hücre", 6, "üstünde 1-2 müzisyen, z 0.135"), "yatak": ("hücre", 6, "yatan 1 kişi; başucu yerel +y. Tasarım kuralı: arka duvarlı hücre, 0 dönüş"),
+    "oda_yatakhane": ("hücre", 1, "üst kat; yatanlar üst ranzada"), "oda_yolcu": ("hücre", 1, "üst kat"), "oda_konak": ("hücre", 1, "üst kat; dört köşe süse açık"),
+    "merdiven": ("hücre", 1, "misafir odasının kapısı yanında"), "merdiven_iskele": ("hücre", 1, "kat yapılırken"), "merdiven_basi": ("hücre", 1, "üst katın sahanlığı"),
     "avize": ("hücre", 4, "masayla aynı hücrede durur; direği taburelerin arasındaki köşeye gelir. 60 ve 240 yok: direk halkanın önüne veya arkasına düşer"),
     "fici_istifi": ("hücre", 6, "-"), "ocak_kucuk": ("duvar-hücre", 1, "köken duvar yüzü"), "ocak_buyuk": ("duvar-hücre", 1, "köken duvar yüzü"),
     "raf": ("duvar", 1, "altına tezgâh veya köşe eşyası girer"), "kiler_rafi": ("duvar", 1, "yere basar"), "aski_et": ("duvar", 1, "-"), "aplik": ("duvar", 1, "modül ortası veya iki modülün direği"),

@@ -300,12 +300,34 @@ func room() -> bool:
 		if not rich.call(i.cell_cost(c)): break
 		i.begin(); i.open_cell(c); i.commit()
 		return true
+	if OS.get_environment("KATSIZ") != "1" and loft(rich): return true
 	for id in ["fici_istifi", "yatak"]:
 		if not rich.call(i.item_cost(id)): continue
 		for c in i.rooms:
 			if i.why_place(id, c) == "":
 				i.begin(); i.place(id, c, 0); i.commit()
 				return true
+	return false
+
+# Üst kat: konaklar solda, yatakhaneler sağda, aradaki yer yolcunun. Konağın odasına üç süs.
+func loft(rich: Callable) -> bool:
+	var i = g.interior
+	if i.why_raise() == "":
+		if not rich.call(i.raise_cost()): return false
+		i.begin(); i.raise_loft(); i.commit()
+		print("  KAT hafta %d" % g.week); return true
+	if not i.loft_ready(): return false
+	for w in [[Vector2i(20, 0), "oda_konak"], [Vector2i(20, 1), "oda_konak"], [Vector2i(21, 0), "oda_yolcu"], [Vector2i(22, 0), "oda_yatakhane"], [Vector2i(22, 1), "oda_yatakhane"], [Vector2i(23, 0), "oda_yatakhane"]]:
+		if i.why_place(w[1], w[0]) == "" and rich.call(i.item_cost(w[1])):
+			i.begin(); i.place(w[1], w[0], 0); i.commit()
+			if w[1] == "oda_konak":
+				i.begin()
+				for d in [["hali", "rug"], ["samdan", "s0"], ["saksi", "s2"]]: i.place(d[0], w[0], 0, d[1])
+				i.commit()
+			return true
+	if not i.loft_plots().is_empty() and rich.call(i.loft_cost()):
+		i.begin(); i.open_cell(i.loft_plots()[0]); i.commit()
+		print("  KATYERI %d hafta %d" % [i.loft.size(), g.week]); return true
 	return false
 
 # 7'nin altını bir kez daha atar; en az olan malı alır

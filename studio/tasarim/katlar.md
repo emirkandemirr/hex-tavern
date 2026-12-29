@@ -1,4 +1,4 @@
-# Büyüyen misafirhane ve kiler (taslak, 29 Aralık 2026, onay bekliyor)
+# Büyüyen misafirhane ve kiler (29 Aralık 2026; dilim 1 yapıldı, 0.10.0)
 
 Kullanıcı: "kiler ve misafirhane de büyümeli, hatta loft katlar çıkılabilmeli. Oyunun büyüyebilmesi gerekli."
 
@@ -28,3 +28,8 @@ Kullanıcı: "kiler ve misafirhane de büyümeli, hatta loft katlar çıkılabil
 2. Çatı katı ve mahzen, yıllanan şarap.
 3. Katları hedef zincirine bağlamak.
 Eski kayıt: iki yatak zeminde kalır, bir şey silinmez.
+
+## Dilim 1'de tasarımdan sapmalar
+- "Kalan misafir ertesi gün salonda yer" yerine **sabah sofrası**: yatakhane 40 buğday (+200), yolcu 4 bira (+120), konak 2 şarap (+200). Gelen masa sayısı (haftada ~278) salonu zaten doldurduğu için fazladan müşteri para getirmezdi.
+- Yapım bir hafta sürer ama işçi bağlamaz.
+- Oda parası: yatakhane 450, yolcu 380, konak 500 (+%25 her farklı süs, en çok 3; yatakhanenin yanında yarı). En çok 2 konak.

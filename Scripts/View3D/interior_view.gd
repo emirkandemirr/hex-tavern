@@ -16,6 +16,7 @@ const FIRE := Color(1.0, 0.77, 0.53)
 const SHADE := Color("5b5166")                 # mor fon
 const VISIT := 48.0            # gündüz bir masanın gelip gitme süresi (sn)
 const NONE := Vector2i(99, 99)
+const STAIR := Vector2(-0.5, -0.4)      # merdivenin geçit hücresindeki yeri
 const TOP := {"masa_altigen": 0.305, "masa_uzun": 0.305, "masa_fici": 0.365, "zar_masasi": 0.292}      # masa üstünün yüksekliği
 const SEAT := {"masa_altigen": 0.56, "masa_fici": 0.52, "zar_masasi": 0.66}
 const BARD := "merchant"        # etekli model oturamaz, ama ayakta çalar; adı olan misafirlerden değil
@@ -53,6 +54,10 @@ var sconce: Node3D             # sabit aplik: ocak oraya gelince kalkar
 var barrels: Array = []        # soldaki iki fıçı: misafir odasının kapısı açılınca kalkar
 var groups: Array[Group] = []
 var held: Group = null         # eldeki; sync dokunmaz
+var upper := false             # üst kata bakılıyor
+var stairs: Node3D             # zemindeki merdiven ya da iskele
+var stairs_look := ""
+var loft_lamps: Node3D
 var room_plots := false        # raf açık: satın alınabilecek oda hücreleri de görünür
 var room_lights := {}          # açık oda -> ışıkları
 var hung := {}                 # raf veya ocak gelen duvar modülleri (düz duvar olur)
@@ -147,7 +152,7 @@ func _light():
 	add_child(sun)
 	var floor_ := MeshInstance3D.new()       # fon: gölge düşsün
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(80, 60)
+	pm.size = Vector2(160, 60)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color("5f5775")
 	m.roughness = 1.0
@@ -269,6 +274,7 @@ func _furnish():
 func sync(animate := true):
 	rebuild_shell(animate)
 	_light_rooms()
+	_stairs()
 	for b in barrels:
 		b.visible = not rules.is_open(Rules.GUEST_GATE)
 	door.position = Shell.at(Rules.entrance(rules.cells))
@@ -441,7 +447,7 @@ func turns_at(id: String, c: Vector2i) -> Array:
 	if id == "avize":
 		var free := rules.avize_turns(c)
 		return free if not free.is_empty() else [0]
-	if id in Rules.WALL or id in Rules.FURNITURE or id.begins_with("ocak"):
+	if id in Rules.WALL or id in Rules.FURNITURE or id in Rules.LODGE or id.begins_with("ocak"):
 		return [0]
 	return [0, 3] if id == "masa_uzun" and true in walls_of(c) else range(6)
 
@@ -458,7 +464,7 @@ func fit_turn(id: String, c: Vector2i, turn: int, step := 1) -> int:
 # ---------- kabuk ----------
 # Yalnız değişen parçalar kurulur; yenileri yerden yükselir
 func rebuild_shell(animate := true):
-	plan = Shell.tavern(rules.cells + rules.wing, plots(), rules.rooms, rules.hearth)
+	plan = Shell.tavern(rules.cells + rules.wing, plots(), rules.rooms, rules.hearth, rules.loft_floor())
 	var flat := hung.duplicate()      # askı gelen modülde pencere, kapı ve payanda kalkar
 	for i in rules.items + ([{"no": -1, "c": held.cell, "slot": held.slot}] if held != null else []):
 		if (i["slot"] as String).begins_with("w") and (held == null or i["no"] != held.no or i["no"] < 0):
@@ -497,7 +503,31 @@ func rebuild_shell(animate := true):
 
 # Satın alınabilir görünen hücreler
 func plots() -> Array:
-	return rules.hall_plots() + (rules.room_plots() if room_plots else [])
+	return rules.hall_plots() + (rules.room_plots() + rules.loft_plots() if room_plots else [])
+
+
+# Zeminde: yapım sürerken iskele, bitince merdiven. Üstte: sahanlık ve ışığı.
+func _stairs():
+	var want := "" if rules.loft_week == 0 else ("merdiven" if rules.loft_ready() else "merdiven_iskele")
+	if want == stairs_look:
+		return
+	stairs_look = want
+	for n in [stairs, loft_lamps]:
+		if n != null:
+			fires = fires.filter(func(f): return not n.is_ancestor_of(f[0]))
+			n.queue_free()
+	stairs = null
+	loft_lamps = null
+	if want == "":
+		return
+	stairs = _child(self)
+	stairs.position = Shell.at(Rules.GUEST_GATE)
+	put(stairs, want, STAIR.x, STAIR.y)
+	if want == "merdiven":
+		loft_lamps = _child(self)
+		loft_lamps.position = Shell.at(Rules.LOFT_GATE)
+		put(loft_lamps, "merdiven_basi", 0, 0)
+		lamp(loft_lamps, 0, 0.1, 1.0, 9)
 
 
 # Oda açılınca kapısının ve içinin ışığı yanar
@@ -615,24 +645,24 @@ func _stage(n: Node3D, rz: float):
 
 
 # Gece misafiri: başı yastıkta, gövdesi yorganın altında
-func _sleeper(n: Node3D, no: int, rz: float):
+func _sleeper(n: Node3D, no: int, rz: float, off := Vector3.ZERO, wide := 0.58, cloth := "bc5b43"):
 	var r := _child(n)
 	r.rotation.y = rz
 	var who := person(r, SLEEPERS[no % SLEEPERS.size()], 0, 0)
 	who.table = n
 	who.bed = true
-	who.place = Transform3D(Basis(Vector3.RIGHT, -PI / 2), to3(0, -0.28, 0.24))
+	who.place = Transform3D(Basis(Vector3.RIGHT, -PI / 2), to3(off.x, off.y - 0.28, off.z + 0.24))
 	who.body.transform = who.place
 	who.quilt = MeshInstance3D.new()      # modeldeki yorgan düz: yatanın üstüne kabarığı serilir
 	var m := BoxMesh.new()
-	m.size = Vector3(0.58, 0.16, 0.72)
+	m.size = Vector3(wide, 0.16, 0.72 if off == Vector3.ZERO else 0.6)
 	var c := StandardMaterial3D.new()
-	c.albedo_color = Color("bc5b43")
+	c.albedo_color = Color(cloth)
 	c.roughness = 1.0
 	c.metallic_specular = 0.0
 	m.material = c
 	who.quilt.mesh = m
-	who.quilt.position = to3(0, -0.42, 0.27)
+	who.quilt.position = to3(off.x, off.y - (0.42 if off == Vector3.ZERO else 0.45), off.z + 0.27)
 	r.add_child(who.quilt)
 
 
@@ -653,6 +683,15 @@ func layout(g: Group, used := {}):
 				_stage(g.node, g.turn * PI / 3.0)
 			elif g.id == "yatak":
 				_sleeper(g.node, g.no, g.turn * PI / 3.0)
+			elif g.id == "oda_yatakhane":
+				_sleeper(g.node, g.no, 0.0, Vector3(-0.42, 0.24, 0.49), 0.55, "8ec355")
+				_sleeper(g.node, g.no + 1, 0.0, Vector3(0.42, 0.24, 0.49), 0.55, "ffc850")
+			elif g.id == "oda_yolcu":
+				_sleeper(g.node, g.no, 0.0, Vector3(-0.36, 0.22, 0.01), 0.57)
+				lamp(g.node, 0.22, 0.1, 0.5, 4)
+			elif g.id == "oda_konak":
+				_sleeper(g.node, g.no, 0.0, Vector3(0, 0.22, 0.06), 0.63)
+				lamp(g.node, 0, -0.3, 1.0, 7)
 			elif g.id == "samdan":
 				lamp(g.node, 0, 0, 0.95, 3)
 			elif g.id == "aplik":
@@ -724,6 +763,15 @@ func wanted(s: Life.Sitter) -> bool:
 
 # Kapıdan tabureye: hücrelerin kenarından dolaşır, masanın ve tezgâhın içinden geçmez
 func route(to: Vector3) -> PackedVector3Array:
+	if to.x > 15.0 * 2.0 * W:      # üst kat: merdivenin başından odaya
+		var head := Shell.at(Rules.LOFT_GATE) + Vector3(0, 0, 0.55)
+		var up := PackedVector3Array([head])
+		for c in rules.loft_floor():
+			if Vector2(to.x - Shell.at(c).x, to.z - Shell.at(c).z).length() < 1.0 and not Rules.touching(c, Rules.LOFT_GATE):
+				up.append(Shell.at(Rules.LOFT_GATE).lerp(Shell.at(c), 0.5) + Vector3(0, 0, 0.35))
+		up.append(Vector3(to.x, 0, to.z + 0.9))
+		up.append(Vector3(to.x, 0, to.z))
+		return up
 	var gate := Shell.at(Rules.entrance(rules.cells))
 	for c in rules.rooms:      # odanın içi: misafir kapısına kadar salondan, sonra hücreden hücreye
 		if c in Rules.GUEST and Vector2(to.x - Shell.at(c).x, to.z - Shell.at(c).z).length() < 1.0:
@@ -788,7 +836,7 @@ func fit() -> Array:
 	var x0 := INF
 	var x1 := -INF
 	var y0 := INF
-	for c in Rules.START + Rules.GROW + rules.wing + (rules.hall_plots() if room_plots else []) + rules.rooms + (rules.room_plots() if room_plots else []):
+	for c in [Rules.LOFT_GATE] + Rules.LOFT + [Rules.LOFT_FIRST] if upper else Rules.START + Rules.GROW + rules.wing + (rules.hall_plots() if room_plots else []) + rules.rooms + (rules.room_plots() if room_plots else []):
 		var p := Shell.at(c)
 		x0 = minf(x0, p.x - W)
 		x1 = maxf(x1, p.x + W)
@@ -1030,7 +1078,7 @@ static func _flat_of(v: Vector3) -> Vector3:
 
 # Kişinin başının ekrandaki yeri; görünmüyorsa Vector2.INF
 func head_of(body: Node3D) -> Vector2:
-	if not is_instance_valid(body) or not body.is_visible_in_tree():
+	if upper or not is_instance_valid(body) or not body.is_visible_in_tree():
 		return Vector2.INF
 	return cam.unproject_position(body.global_position + Vector3(0, 0.74, 0))
 
