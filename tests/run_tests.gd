@@ -11,6 +11,7 @@ func frames(n: int):
 	for i in n: await process_frame
 # Oyunu temiz kayıtla açar, ana sahneyi döndürür
 func open_game() -> Node:
+	root.get_node("GameManager").inns.now = "yol"
 	root.get_node("GameManager").reset_game()
 	paused = false
 	change_scene_to_file("res://Scenes/UI/main.tscn")

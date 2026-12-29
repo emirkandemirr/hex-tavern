@@ -14,6 +14,9 @@ var box: VBoxContainer
 var go: Button
 var state: Label
 var new_btn: Button
+var inn_btn: Button
+var inn_sign: PanelContainer         # han kartları, tabelanın sağında
+var inn_box: VBoxContainer
 var sound_btn: Button
 var full_btn: Button
 var cam_was := []                    # [konum, yakınlık]
@@ -55,6 +58,7 @@ func _ready():
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(state)
 	go = _button("", "btn_main", close, 28)
+	inn_btn = _button("Hanlar", "btn", _toggle_inns)
 	new_btn = _button("Yeni oyun", "btn", func(): main.ask_new_game())
 	_button("Savaş denemesi", "btn", _battle)
 	sound_btn = _button("", "btn", func():
@@ -62,6 +66,79 @@ func _ready():
 		_refresh())
 	full_btn = _button("", "btn", _toggle_full)
 	_button("Oyundan çık", "btn", _quit)
+	inn_sign = PanelContainer.new()
+	UIStyle.panel(inn_sign, "sign")
+	inn_sign.position = Vector2(680, 118)
+	inn_sign.visible = false
+	root.add_child(inn_sign)
+	inn_box = VBoxContainer.new()
+	inn_box.add_theme_constant_override("separation", 12)
+	inn_sign.add_child(inn_box)
+
+
+func _toggle_inns():
+	inn_sign.visible = not inn_sign.visible
+	if not inn_sign.visible:
+		return
+	_keep()      # kartlardaki hafta güncel olsun
+	for c in inn_box.get_children():
+		inn_box.remove_child(c)
+		c.queue_free()
+	inn_box.add_child(UIStyle.text("Hanlar", 34, false, true))
+	inn_box.add_child(UIStyle.text("Her hanın kaydı ayrıdır. Birini açmak öbürünü silmez.", 19))
+	for id in GameManager.inns.ALL:
+		inn_box.add_child(_inn_card(id))
+	inn_sign.reset_size()
+
+
+func _inn_card(id: String) -> Control:
+	var inns = GameManager.inns
+	var i: Dictionary = inns.ALL[id]
+	var slip := PanelContainer.new()
+	UIStyle.panel(slip, "slip")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	slip.add_child(row)
+	var mid := VBoxContainer.new()
+	mid.add_theme_constant_override("separation", 0)
+	row.add_child(mid)
+	mid.add_child(UIStyle.text(i["name"], 28, true, true))
+	for t in [i["line"], "Kural: " + i["rule"], "Amaç: " + i["aim"]]:
+		var l := UIStyle.text(t, 19, true)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 640
+		mid.add_child(l)
+	var saved: Dictionary = inns.peek(id)
+	var notes := []
+	if not inns.can_open(id):
+		notes.append("Kilitli: önce Yol Hanı'nda ilk sekiz hedefi bitir.")
+	elif not saved.is_empty():
+		notes.append("Sürüyor: hafta %d%s" % [saved["week"], ", " + GameManager.STAGE_NAMES[saved["stage"]] if saved["stage"] > 0 else ""])
+	if inns.done.has(id):
+		notes.append("Tamamlandı, %d. hafta" % int(inns.done[id]))
+	if not notes.is_empty():
+		mid.add_child(UIStyle.text(" · ".join(notes), 19, true, true))
+	var b := Button.new()
+	b.text = "Oynuyorsun" if id == inns.now and not saved.is_empty() else ("Başla" if saved.is_empty() else "Devam et")
+	UIStyle.button(b, 21, "btn_main")
+	UIStyle.set_kind(b, "btn_main", not inns.can_open(id))
+	b.custom_minimum_size = Vector2(170, 58)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(open_inn.bind(id))
+	row.add_child(b)
+	return slip
+
+
+func open_inn(id: String):
+	if not GameManager.inns.can_open(id):
+		return
+	if id == GameManager.inns.now:
+		close()
+		return
+	_keep()
+	if GameManager.inns.switch(id):
+		get_tree().paused = false
+		get_tree().reload_current_scene()
 
 
 func _button(text_: String, kind: String, act: Callable, size := 23) -> Button:
@@ -80,8 +157,9 @@ func _button(text_: String, kind: String, act: Callable, size := 23) -> Button:
 func _refresh():
 	go.text = "Oyuna başla" if fresh else "Devam et"
 	new_btn.visible = not fresh
+	inn_sign.visible = false
 	var g := GameManager
-	state.text = "Tarlanı işlet, biranı yap, misafirini ağırla." if fresh else "Hafta %d%s · %d altın" % [g.week, " · " + g.STAGE_NAMES[g.stage] if g.stage > 0 else "", g.resources["gold"]]
+	state.text = "Tarlanı işlet, biranı yap, misafirini ağırla." if fresh else "%s · Hafta %d%s · %d altın" % [g.inns.ALL[g.inns.now]["name"], g.week, " · " + g.STAGE_NAMES[g.stage] if g.stage > 0 else "", g.resources["gold"]]
 	sound_btn.text = "Ses: Kapalı" if AudioServer.is_bus_mute(0) else "Ses: Açık"
 	full_btn.text = "Tam ekran: Açık" if _is_full() else "Tam ekran: Kapalı"
 

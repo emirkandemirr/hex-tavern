@@ -143,6 +143,8 @@ func next_step():
 		show_legend()
 	elif gm.week_pending and gm.army.all_friends() and not gm.army.sofra:
 		show_sofra()
+	elif gm.week_pending and gm.inns.cheer_due():
+		show_inn_done()
 	elif not gm.medal_offer.is_empty():
 		show_medals()
 	elif gm.week_pending:
@@ -231,6 +233,8 @@ func show_summary():
 		sum_box.add_child(_lbl(fame_text(), 22))
 	if not GameManager.quest_last.is_empty():
 		sum_box.add_child(QuestUI.result_line(GameManager.quest_last))
+	if GameManager.inns.last != "":
+		sum_box.add_child(_lbl(GameManager.inns.last, 22, true))
 	var ahead: String = GameManager.seasons.forecast()
 	if ahead != "":
 		sum_box.add_child(_lbl(ahead, 22, true))
@@ -264,7 +268,19 @@ func show_sofra():
 	sum_box.add_child(_lbl("%d haftada üç komşuyu dost ettin. Flamaları tavernanın içinde, duvar eşyalarında seni bekliyor." % gm.week, 20))
 	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
 		gm.army.sofra = true
+		gm.inns.sofra_done()
 		gm.army.changed.emit()
+		next_step(), "btn_main"))
+
+# Borçlu Han'ın sonu
+func show_inn_done():
+	var inns = GameManager.inns
+	sum_box.add_child(_lbl("Borç kapandı", 42, true))
+	sum_box.add_child(_lbl("Alacaklı defteri kapattı, bir bira içti, parasını da ödedi. Han artık senin.", 24))
+	sum_box.add_child(_lbl("%d haftada kapattın%s." % [inns.won, ", ilk yıl bitmeden" if inns.won <= inns.YEAR else ". Geç oldu ama temiz oldu"], 22))
+	sum_box.add_child(_lbl("En iyi sonucun: %d hafta. Tavernan açık kalıyor, istediğin kadar sürdürebilirsin." % int(inns.done[inns.now]), 20))
+	sum_box.add_child(_btn("Oynamaya devam et", Vector2(300, 64), func():
+		inns.cheered = true
 		next_step(), "btn_main"))
 
 func show_medals():

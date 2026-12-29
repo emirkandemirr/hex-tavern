@@ -117,3 +117,4 @@
 | 2026-12-29 | "Yaprak ve kar": mevsimler A görünümüyle onaylandı, 1. dilim 0.9.7. Sayılar ölçümle yumuşatıldı (kış buğdayı 0,4 yerine 0,6; sıcak yemek 1,3 yerine 1,15; sonbahar 1,3). Sırada 2. dilim: dört mevsim olayı | kullanıcı |
 | 2026-12-29 | "Olaylara geç": dört mevsim olayı, 0.9.8. Görevler tek, olaylar çift haftalarda; kapıya her hafta biri gelebiliyor, kullanıcı çok bulursa olaylar seyreltilir | kullanıcı |
 | 2026-12-29 | Farklı başlangıçlar taslağı yazıldı (`tasarim/hanlar.md`): Borçlu, Dağ, Liman; her hanın ayrı kaydı. Onaysız koda geçilmez | kullanıcıda |
+| 2026-12-29 | "Borçlu Han'a başla": hanlar tasarımı onaylandı, 1. dilim 0.9.9. Taslak taksitler ölçümde tuttu, değişmedi | kullanıcı |

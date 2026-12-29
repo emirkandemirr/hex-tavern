@@ -9,6 +9,7 @@ extends SceneTree
 # Hatır, sevdiği avantaj gelmeyince yeniden çekmeye harcanır; 3 hatır birikince davet de yeniden çekilir.
 # DOSEME=sen: önce sahneyi ve zar masasını alır, masaları yanlarına koyar, her hafta elini atar.
 # DOSEME=sicak | kuytu | karisik: tavernanın içini de döşer; masaları o türe taşır, para ve yer oldukça yenisini alır. Boş: masalara dokunmaz.
+# HAN=borc: Borçlu Han, taksiti ödemek için altın saklar.
 # MEVSIM=0: mevsimler kapalı. STOK=1: sonbahar ve kışın buğday satmaz.
 # ISCI=40: işçi sınırını değiştirir. AYRINTI=1: her hafta kaynak, iş dağılımı ve kasa da yazılır.
 const PROFILES = {
@@ -87,6 +88,7 @@ func _initialize():
 func start():
 	await process_frame
 	g = root.get_node("GameManager")
+	g.inns.now = "borc" if OS.get_environment("HAN") == "borc" else "yol"
 	g.reset_game()
 	g.seasons.on = OS.get_environment("MEVSIM") != "0"
 	change_scene_to_file("res://Scenes/UI/main.tscn")
@@ -141,7 +143,18 @@ func _process(delta: float) -> bool:
 		act()
 	return false
 
+# Borçlu Han: taksit haftasının ikinci yarısında (acemi: son dörtte birinde) altını taksite saklar
+func saving_for_debt() -> bool:
+	return g.inns.debt > 0 and g.week == g.inns.due_week() and g.week_progress() > (0.75 if who == "acemi" else 0.5) and g.resources["gold"] < g.inns.due * 1.05
+
+func serve_all():
+	for i in g.orders.size():
+		var o: Dictionary = g.orders[i]
+		if not o.has("bot"): o["bot"] = rng.randf() < p["order_chance"]
+		if o["bot"] and g.fulfill_order(i): return
+
 func end_week():
+	if g.inns.last != "": print("  BORC hafta %d kalan %d: %s" % [g.week, g.inns.debt, g.inns.last.replace("\n", " ")])
 	if not g.quest_last.is_empty(): tried[g.quest_last["id"]] += 1; earned += g.quest_last["reward"]
 	var s: Dictionary = g.week_stats
 	rows.append({"income": income, "spent": spent, "gold": g.resources["gold"], "goal": g.goal_index, "orders": s["orders"]})
@@ -196,6 +209,7 @@ func finish():
 	for t in bad: print("FAIL ", who, ": ", t)
 	var quests := ", ".join(tried.keys().map(func(k): return "%s %d/%d" % [k, g.quests_done.get(k, 0), tried[k]]))
 	print("HIKAYE %s" % ", ".join(g.stories.state.keys().map(func(k): return "%s %d%s" % [k, g.stories.state[k]["done"], "+" if g.stories.state[k]["on"] else ""])))
+	if g.inns.now == "borc": print("BORC %s bitti hafta %d kalan %d" % [who, g.inns.won, g.inns.debt])
 	print("OLAY %d" % picks_made)
 	print("TUCCAR %d altın" % traded)
 	print("SONUC %s hedef %s, yigilan %d, son hafta gelir %d, efsane %s, yildiz %d, solen %d/%d, ilk bira %.1f sn, gorev %s, hatir +%d -%d" % [who, ("%d sn" % goals_at) if goals_at >= 0.0 else "%d/%d" % [last["goal"], g.GOALS.size()], last["gold"], last["income"],
@@ -216,6 +230,7 @@ func act():
 			if g.quest_offers[i]["id"].begins_with("s_"): pick = i if OS.get_environment("HIKAYE") != "0" else (i + 1) % g.quest_offers.size()
 		g.accept_quest(pick, g.quest_offers[pick].get("choices", g.DICE_CHOICES)[rng.randi() % 3]["value"])
 	tales()
+	if saving_for_debt() and g.token_hand == 0 and g.workers_total >= 5: g.give_feast("goods"); feast_beer += g.give_feast("beer"); serve_all(); return
 	g.give_feast("goods"); feast_beer += g.give_feast("beer")
 	for i in g.orders.size():
 		var o: Dictionary = g.orders[i]

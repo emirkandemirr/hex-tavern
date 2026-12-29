@@ -51,6 +51,8 @@ const Interior = preload("res://Scripts/Managers/interior.gd")
 var interior := Interior.new(self)
 const Seasons = preload("res://Scripts/Managers/seasons.gd")   # mevsimler: hafta sayısından okunur
 var seasons = Seasons.new(self)
+var inns = preload("res://Scripts/Managers/inns.gd").new(self)      # hanlar: seçili han, borç, rekorlar
+var save_locked := false      # han değişirken: eski sahnenin geciken kaydı yeni hanın dosyasına yazılmasın
 var happenings = preload("res://Scripts/Managers/happenings.gd").new(self)      # mevsim olayları
 const Army = preload("res://Scripts/Managers/army.gd")
 var army := Army.new(self)      # kışla, takımlar ve komşu köyler
@@ -147,6 +149,7 @@ func tick_week(delta: float):
 		stories.week_end()
 		resolve_quest()
 		resolve_feast()      # sinyalden önce: özet sonucu göstersin, yeniden yüklemede ikinci kez işlenmesin
+		inns.week_end()      # şölenin altını döndükten sonra
 		week_ended.emit()
 	else:
 		if quest_due and week_time >= QUEST_ARRIVE:
@@ -754,7 +757,7 @@ func tip_mult() -> float:
 # Boş yerler: tezgâh ve siparişi olmayan, yemeyen masalar. Bir köy yolu kestiyse bir yer hep boş kalır.
 func free_seats() -> Array:
 	var all = [{"no": -1, "kind": "bar"}] + interior.order_tables()
-	var shut = int(army.road_cut()) + int(stories.keeps_table()) + int(army.keeps_table()) + int(happenings.keeps_table())      # Nazmi'ye ve ziyafet heyetine ayrılan masa da
+	var shut = int(army.road_cut()) + int(stories.keeps_table()) + int(army.keeps_table()) + int(happenings.keeps_table()) + int(inns.keeps_table())      # Nazmi'ye ve ziyafet heyetine ayrılan masa da
 	if shut > 0 and orders.size() + eating.size() >= maxi(1, all.size() - shut):
 		return []
 	return all.filter(func(t): return not (orders + eating).any(func(o): return o.get("table", -1) == t["no"]))
@@ -1127,6 +1130,8 @@ func check_goals():
 	while goal_index < GOALS.size() and goal_progress(GOALS[goal_index]["id"]) >= GOALS[goal_index]["target"]:
 		goal_index += 1
 		changed = true
+	if goals_done():
+		inns.open_all()
 	if changed:
 		goal_changed.emit()
 
@@ -1194,18 +1199,22 @@ func path_next() -> Dictionary:
 	return {}
 
 # -- KAYIT --
-const SAVE_PATH = "user://economy_save_v1.json"
-const TMP_PATH = SAVE_PATH + ".tmp"
+var SAVE_PATH: String:            # her hanın kendi dosyası
+	get: return inns.path()
+var TMP_PATH: String:
+	get: return SAVE_PATH + ".tmp"
 var save_was_corrupt := false      # açılışta bozuk kayıt bulundu (.bak olarak saklandı)
 # Görülen ipuçları: id -> true. "*" = hepsi (ipuçlarından önceki kayıtlar)
 var tips_seen := {}
 
 func save_game(extra: Dictionary):
+	if save_locked:
+		return
 	var data = {
 		"resources": resources, "tool_level": tool_level, "tavern_level": interior.save_level(), "interior": interior.to_save(),
 		"goal_index": goal_index, "stats": stats,
 		"token_hand": token_hand, "tokens_bought": tokens_bought,
-		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(), "happening": happenings.to_save(),
+		"reputation": reputation, "orders": orders, "eating": eating, "happy": happy, "menu": menu, "traded": traded, "casks": casks, "stage": stage, "founding": founding, "town": town_state(), "army": army.to_save(), "stories": stories.to_save(), "happening": happenings.to_save(), "inn": inns.to_save(),
 		"week": week, "week_time": week_time, "perk": perk, "week_stats": week_stats, "made_last": made_last,
 		"tips_seen": tips_seen, "order_cooldown": order_cooldown, "perk_offer": perk_offer,
 		"feast": feast, "feast_offers": feast_offers, "feast_stars": feast_stars, "feasts_done": feasts_done,
@@ -1235,7 +1244,8 @@ func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(TMP_PATH)
 
 # 0.5.x, taverna içini tanımaz ve ilk kaydında siler: 0.6'nın açtığı ilk eski kaydın bir kopyası kalır
-const OLD_PATH = SAVE_PATH + ".v05"
+var OLD_PATH: String:
+	get: return SAVE_PATH + ".v05"
 
 func keep_old_save(data: Dictionary):
 	if not data.has("interior") and FileAccess.file_exists(SAVE_PATH) and not FileAccess.file_exists(OLD_PATH):
@@ -1243,6 +1253,7 @@ func keep_old_save(data: Dictionary):
 
 # Kayit varsa durumu yukler ve tum veriyi dondurur (yoksa bos sozluk)
 func load_game() -> Dictionary:
+	save_locked = false
 	save_was_corrupt = false
 	if not has_save():
 		return {}
@@ -1278,6 +1289,7 @@ func load_game() -> Dictionary:
 	load_feast(data)
 	stories.from_save(data.get("stories", {}))
 	happenings.from_save(data.get("happening", {}))
+	inns.from_save(data.get("inn", {}))
 	load_quests(data)
 	perk_offer = data.get("perk_offer", []).filter(func(id): return PERKS.has(id))
 	reset_week_stats()
@@ -1329,6 +1341,10 @@ func reset_game():
 	for p in [SAVE_PATH, TMP_PATH]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+	clear()
+
+# Bellekteki oyunu sıfırlar, dosyaya dokunmaz
+func clear():
 	tips_seen = {}
 	resources = {"gold": 500, "wood": 0, "wheat": 0, "stone": 0, "beer": 0, "fish": 0, "game": 0, "grape": 0, "wine": 0}
 	tool_level = 0
@@ -1362,6 +1378,7 @@ func reset_game():
 	load_feast({})
 	stories.reset()
 	happenings.from_save({})
+	inns.start()
 	token_kinds = 0
 	load_quests({})
 	last_roll = 0

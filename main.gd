@@ -347,6 +347,8 @@ func _ready():
 			tips.news("Haritanın kenarında bir göl ve bir av yeri açıldı. İşçi menüsünden balıkçı ve avcı al.")
 	if not save.is_empty() and not save.get("wild", {}).has("grape") and wild.has("grape"):
 		tips.news("Yenilik: şarap. Haritada asma izini bul, bölgeyi aç, bağcı al. Üzüm kilerdeki fıçı istifinde şarap olur.")
+	if GameManager.goals_done():
+		GameManager.inns.open_all()
 	win_seen = GameManager.goals_done()   # kayıt zaten bitmişse tebrik paneli açılmaz
 	setup_audio()
 	setup_goal_ui()
@@ -377,6 +379,9 @@ func _ready():
 	dice_board = preload("res://Scripts/UI/dice_ui.gd").new()
 	dice_board.setup(self)
 	$CanvasLayer.add_child(dice_board)
+	var debt = preload("res://Scripts/UI/debt_ui.gd").new()
+	debt.setup(self)
+	$CanvasLayer.add_child(debt)
 	army_board = preload("res://Scripts/UI/army_ui.gd").new()
 	army_board.setup(self)
 	$CanvasLayer.add_child(army_board)
@@ -392,6 +397,8 @@ func _ready():
 	add_child(guests)
 	if save.is_empty():
 		get_tree().create_timer(1.0, false).timeout.connect(tips.tip.bind("hosgeldin"))
+		if GameManager.inns.debt > 0:
+			tips.news("Borçlu Han: ilk taksit 2. haftanın sonunda, 1.000 altın. Sağ üstteki tabeladan erken de ödeyebilirsin.")
 	if GameManager.save_was_corrupt:
 		tips.notify("Kayıt dosyası bozuk olduğu için açılamadı. Bir kopyası saklandı.", "hata")
 	setup_clouds()
@@ -1793,7 +1800,7 @@ func setup_new_game_panel():
 	var v = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	new_game_panel.add_child(v)
-	for t in [["Yeni oyuna başlansın mı?", 28], ["Şu anki tavernan ve bütün ilerlemen silinir.\nBu geri alınamaz.", 22]]:
+	for t in [["Yeni oyuna başlansın mı?", 28], [{"yol": "Yol Hanı'ndaki", "borc": "Borçlu Han'daki"}[GameManager.inns.now] + " ilerlemen silinir. Öbür hanlar kalır.\nBu geri alınamaz.", 22]]:
 		var l = UIStyle.text(t[0], t[1], false, t[1] == 28)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
@@ -1833,6 +1840,7 @@ func close_new_game_panel():
 func start_new_game():
 	get_tree().paused = false
 	GameManager.reset_game()
+	GameManager.save_locked = true      # yeni sahne açılana dek
 	get_tree().reload_current_scene()
 
 # ---------------- KAYIT ----------------
