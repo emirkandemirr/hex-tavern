@@ -2,6 +2,7 @@ extends PanelContainer
 # Hanın amaç tabelası, sağ üstte: borç, dağda şehir ve sur, limanda satış. Kural Scripts/Managers/inns.gd'de.
 
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
+const Feast = preload("res://Scripts/UI/feast_ui.gd")
 
 var main: Node
 var total: Label
@@ -75,4 +76,6 @@ func _process(dt: float):
 	if acc >= 0.25:
 		acc = 0.0
 		refresh()
-	position = Vector2(get_viewport().get_visible_rect().size.x - size.x - 14.0, 96.0)
+	var feast: Control = get_parent().get_node_or_null("Feast")      # süren şölen varsa onun altına iner
+	var top: float = feast.position.y + feast.size.y + 10.0 if feast != null and feast.visible else Feast.TOP
+	position = Vector2(get_viewport().get_visible_rect().size.x - size.x - 14.0, top)

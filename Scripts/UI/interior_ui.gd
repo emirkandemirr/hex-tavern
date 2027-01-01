@@ -658,7 +658,7 @@ func _leave_layout():
 	hidden.clear()
 	main.orders_panel.set_inside(false)
 	main.place_orders_panel()
-	feast.position = Vector2(1900 - feast.size.x, 92)
+	feast.position = Vector2(1900 - feast.size.x, feast.TOP)
 	week.hud.tooltip_text = ""
 	week.refresh_hud()
 	var tips: Control = layer.get_node_or_null("Tips")

@@ -4,6 +4,8 @@ extends PanelContainer
 const UIStyle = preload("res://Scripts/UI/ui_style.gd")
 const Art = preload("res://Scripts/UI/feast_art.gd")
 
+const TOP := 156.0         # "Hikâye" düğmesinin altı; altına hanın tabelası gelir (inn_ui.gd)
+
 var box: VBoxContainer
 var rows := {}            # "beer"/"goods" -> {label, bar, btn}
 var hold_btn: Button
@@ -12,7 +14,7 @@ var shown = null          # panelin kurulduğu şölen
 
 func _ready():
 	name = "Feast"
-	position = Vector2(1520, 92)
+	position = Vector2(1520, TOP)
 	custom_minimum_size = Vector2(380, 0)
 	UIStyle.panel(self, "parchment")
 	box = VBoxContainer.new()

@@ -207,3 +207,22 @@ func test_liman(t):
 	t.ok(g.trader_prices() == g.TRADER and g.inns.land(5) == "" and g.inns.harvest("stone") == 1.0, "Yol Hanı değişmedi")
 	t.paused = false
 	clean(g)
+
+func test_sag_ust_kose(t):      # 0.13.1: Hikâye düğmesi, şölen kartı ve tabela üst üste binmez
+	var g = t.gm()
+	for id in ["borc", "dag", "liman"]:
+		var m = await debtor(t, id)
+		var btn: Control = m.chapters.btn
+		var feast: Control = m.get_node("CanvasLayer/Feast")
+		var sign_: Control = m.find_children("*", "PanelContainer", true, false).filter(func(c): return c.get_script() == preload("res://Scripts/UI/inn_ui.gd"))[0]
+		for on in [false, true]:
+			g.feast = g.make_feast(3, "stone") if on else {}
+			g.feast_changed.emit()
+			sign_.refresh()
+			await t.frames(4)
+			t.ok(btn.visible and sign_.visible and feast.visible == on, "%s: parçalar görünür" % id)
+			var r: Array = [btn, sign_] + ([feast] if on else [])
+			for a in r.size():
+				t.ok(t.root.get_visible_rect().encloses(r[a].get_global_rect()), "%s: ekrana sığar %s" % [id, r[a].get_global_rect()])
+				for b in a: t.ok(not r[a].get_global_rect().intersects(r[b].get_global_rect()), "%s: üst üste %s %s" % [id, r[a].get_global_rect(), r[b].get_global_rect()])
+	clean(g)
